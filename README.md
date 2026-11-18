@@ -1,0 +1,75 @@
+# Wardrobe Match (web)
+
+The mobile web version of Wardrobe Match, an outfit-matching app. It is a port of the native Android app and works the same way in a phone browser. You can also install it to the home screen.
+
+- **Wardrobe.** Photograph a garment, or pick one or several photos. The app finds the garment's main colours and names them ("navy", "camel"). You confirm the category and can adjust warmth, formality, pattern, water resistance, name and seasons.
+- **Today.** Outfits for today's weather, from Open-Meteo, for your approximate location or a city you search. You can also set the temperature and conditions by hand and then switch back to live weather.
+- **Match this.** Open any item to see outfits built around it, each with a score out of 100 and the reasons behind it. *Better with…* says what would improve the outfit.
+- **Suggestions.** Pieces that would unlock more outfits from what you already own.
+- **Profile.** Your skin tone on the Monk scale (or sampled from a selfie), your undertone, favourite colours and colours to avoid, and a personal palette.
+
+| Score | Label |
+|---|---|
+| 90–100 | Great match |
+| 80–89 | Good match |
+| 65–79 | Fair match |
+| 0–64 | Weak match |
+
+## Run it
+
+Needs Node 20 or newer.
+
+```
+npm install
+npm run dev        # development server
+npm run build      # type-check and production build into dist/
+npm run preview    # serve dist/ at http://localhost:4173/dress-me-web/
+npm test           # unit tests (Vitest)
+npm run test:e2e   # mobile end-to-end test (Playwright, Pixel 5 emulation, Open-Meteo mocked)
+```
+
+Before the first `test:e2e`, run `npx playwright install chromium` once. The app is built for the base path `/dress-me-web/`. `.github/workflows/pages.yml` builds it, runs the unit tests and deploys `dist` to GitHub Pages on every push to `main`.
+
+## Data and privacy
+
+- **Everything stays in this browser on this device.** Garments, photos and saved outfits are kept in IndexedDB. The profile and the last weather are kept in localStorage. There is no account, no server, no analytics and no external fonts.
+- The app asks the browser to keep its storage (`navigator.storage.persist()`). Browsers can still clear it: when you clear site data, sometimes on low disk space, or (Safari) after a period without use. To keep your data safe, use **Profile → Your data → Export backup**. It writes one JSON file with the photos embedded. **Import backup** replaces what is in the browser with the contents of that file.
+- Selfies used to sample your skin tone stay in memory only until you pick your tone. They are never stored or sent anywhere.
+- **The only network calls go to Open-Meteo** (open-meteo.com), for the forecast and the city search:
+  - with your location rounded to 2 decimal places (about 1 km), or
+  - with the city name you typed.
+
+  The service worker caches only the app's own files, never weather responses.
+
+## Install to the home screen
+
+- **Android (Chrome):** open the site, then tap the menu (⋮) → **Add to Home screen** / **Install app**. The app then opens full screen and works offline. Weather still needs a connection.
+- **iPhone / iPad (Safari):** open the site in Safari, tap **Share** → **Add to Home Screen**. You must use Safari, because other iOS browsers cannot install web apps on older iOS versions.
+
+## Parity with the Android app
+
+The outfit engine (`src/engine/`) and the colour extraction (`src/image/`) are line-by-line ports of the Kotlin code. Kotlin `Float` arithmetic is reproduced with `Math.fround`, and `kotlin.random.Random(42)` is reproduced exactly, so the k-means seeding is the same. The parity proof is part of `npm test`:
+
+- `test/golden/kotlin-sample-output.txt` is the stdout of the Android `SampleOutputTest`, run with `gradlew testDebugUnitTest --tests "*SampleOutputTest*"`. `test/parity.test.ts` runs the same three scenarios and the 12 personal palettes and compares them: the same top-5 outfits in the same order, totals within ±1, components within ±0.01, identical reason sentences, the same gap titles and reasons, and identical palettes.
+- `test/golden/kotlin-extraction.json` contains the output of the compiled Kotlin `GarmentColorAnalysis` on the 8 QA photos and 43 synthetic images. The harness is `scripts/kotlin-golden/KotlinExtractionGolden.java`, run against the Android build output. The synthetic pixels come from `DUMP_DIR=… npx vitest run test/dump-synthetic.test.ts`. `test/extraction.test.ts` requires the same colours and proportions (to 5 decimals), and also ports the Kotlin colour and skin-tone unit tests.
+
+There is one known difference. When two owned garments tie in a suggestion's "including your X and Y", Kotlin orders them by `HashMap` iteration, which depends on JVM identity hash codes. The web keeps insertion order, so it can say "your denim blue jeans and navy long-sleeve top" where Android says the reverse.
+
+## Known limitations
+
+- **Colour detection was tested on synthetic images only**, using unit tests and the plain garment silhouettes in `test/qa-images`. Real photos with mixed lighting, shadows and busy backgrounds will sometimes pick a wrong or extra colour.
+- **The background colour can still win sometimes.** Several objects on a plain floor (a pair of shoes, an off-centre bag) are handled, and so is a garment the same colour as its background. Two cases can still go wrong:
+  - a busy or patterned background (rug, cluttered bed);
+  - a large off-centre print on a garment that fills the photo.
+
+  If a colour is wrong, tap it to remove it, or use **Pick from photo** and tap the garment.
+- **The browser downscales photos differently from Android.** The web resizes with canvas before analysis, so on the same photo a colour can differ by a shade from the Android app, although the extraction algorithm itself is identical. The 8 QA photos give the same colour names.
+- **Material is guessed only from the item's name** (e.g. "suede" or "canvas" marks shoes as not water-resistant).
+- **Location was only tested with a mocked browser location and a real city search (London).** Real GPS/network location on a phone was not tested. Browsers only allow location on HTTPS (GitHub Pages is HTTPS) or localhost.
+- **Browser storage can be evicted.** See *Data and privacy*. Private/incognito windows lose everything when closed.
+- **iOS quirks (from WebKit's documented behaviour, not tested on a real device):**
+  - Web apps added to the home screen get their own storage, separate from Safari. Data entered in Safari does not appear in the installed app (use export/import).
+  - Safari may delete site data after 7 days without use unless the app is installed to the home screen.
+  - `capture="environment"` opens the camera directly on iOS. In some installed-app versions the camera sheet asks to choose between camera and library first.
+  - A selfie with `capture="user"` may still open the rear camera on some devices.
+- Tested with Playwright in Chromium using Pixel 5 emulation at 360 px wide, light and dark. It was not tested on real phones, in Firefox or in Safari.

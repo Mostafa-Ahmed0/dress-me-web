@@ -1,0 +1,131 @@
+// App-wide state: everything in browser storage, reloaded whenever a write notifies.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { ClothingItem, SavedOutfit, UserProfile } from '../engine/model';
+import { allItems, allSavedOutfits, getImage, loadProfile, loadWeather, onChange, type StoredWeather } from '../data/db';
+
+let version = 0;
+onChange(() => {
+  version++;
+});
+const subscribe = (fn: () => void) => onChange(fn);
+
+export function useVersion() {
+  return useSyncExternalStore(subscribe, () => version);
+}
+
+export interface AppData {
+  /** Bumped every time fresh data has been loaded; use it as the key for derived computations. */
+  rev: number;
+  loaded: boolean;
+  error: string | null;
+  items: ClothingItem[];
+  saved: SavedOutfit[];
+  profile: UserProfile;
+  weather: StoredWeather;
+}
+
+export function useAppData(): AppData {
+  const v = useVersion();
+  const [data, setData] = useState<AppData>(() => ({
+    rev: 0,
+    loaded: false,
+    error: null,
+    items: [],
+    saved: [],
+    profile: loadProfile(),
+    weather: loadWeather(),
+  }));
+  useEffect(() => {
+    let live = true;
+    Promise.all([allItems(), allSavedOutfits()])
+      .then(([items, saved]) => live && setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, profile: loadProfile(), weather: loadWeather() })))
+      .catch(() => live && setData((d) => ({ ...d, loaded: true, error: "Couldn't load your wardrobe." })));
+    return () => {
+      live = false;
+    };
+  }, [v]);
+  return data;
+}
+
+// ---------------------------------------------------------------- photo URLs
+
+const urlCache = new Map<string, Promise<string | null>>();
+export function photoUrl(imageId: string): Promise<string | null> {
+  let p = urlCache.get(imageId);
+  if (!p) {
+    p = getImage(imageId).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null);
+    urlCache.set(imageId, p);
+  }
+  return p;
+}
+
+export function usePhotoUrl(imageId: string | null | undefined): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!imageId) {
+      setUrl(null);
+      return;
+    }
+    photoUrl(imageId).then((u) => live && setUrl(u));
+    return () => {
+      live = false;
+    };
+  }, [imageId]);
+  return url;
+}
+
+// ---------------------------------------------------------------- async computations
+
+export type Async<T> = { state: 'loading' } | { state: 'ready'; value: T; updating: boolean } | { state: 'error'; message: string };
+
+/** Runs `fn` whenever `key` changes; the previous value stays visible (updating) meanwhile. */
+export function useAsync<T>(key: string | null, fn: () => Promise<T>, errorMessage: string): [Async<T>, () => void] {
+  const [state, setState] = useState<Async<T>>({ state: 'loading' });
+  const [retry, setRetry] = useState(0);
+  const run = useRef(0);
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+  useEffect(() => {
+    if (key == null) return;
+    const id = ++run.current;
+    setState((s) => (s.state === 'ready' ? { ...s, updating: true } : { state: 'loading' }));
+    fnRef.current().then(
+      (value) => id === run.current && setState({ state: 'ready', value, updating: false }),
+      () => id === run.current && setState({ state: 'error', message: errorMessage }),
+    );
+  }, [key, retry, errorMessage]);
+  return [state, useCallback(() => setRetry((r) => r + 1), [])];
+}
+
+// ---------------------------------------------------------------- toast
+
+type ToastFn = (msg: string) => void;
+let toastFn: ToastFn = () => {};
+export const setToastHandler = (fn: ToastFn) => {
+  toastFn = fn;
+};
+export const toast = (msg: string) => toastFn(msg);
+
+// ---------------------------------------------------------------- routing
+
+/** The route encoded in the current location hash, read synchronously (it changes as soon as `go` is called). */
+export const currentRoute = (): string[] => (location.hash.replace(/^#\/?/, '') || 'wardrobe').split('/');
+
+export function useRoute(): string[] {
+  const get = currentRoute;
+  const [r, setR] = useState(get);
+  useEffect(() => {
+    const on = () => setR(get());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return r;
+}
+export const go = (path: string) => {
+  location.hash = '#/' + path;
+};
+export const back = (fallback = 'wardrobe') => {
+  if (history.length > 1 && sessionStorage.getItem('wm.navigated') === '1') history.back();
+  else go(fallback);
+};

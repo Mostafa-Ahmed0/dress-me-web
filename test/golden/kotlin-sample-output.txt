@@ -1,0 +1,114 @@
+=== Scenario 1: 4°C drizzle (feels 4, range 2..8, wind 22 km/h), warm undertone, favourite burgundy ===
+1. [85] White shirt (white) + Tan chinos (tan) + Brown leather boots (brown) + Burgundy jumper (burgundy) + Black puffer (black)
+   harmony=0.89 skin=0.69 fav=0.66 weather=1.00 formality=0.86
+   + Warm enough for 4°C with the black puffer jacket
+   + The black puffer jacket and brown boots will keep you dry
+   + Black and tan let the burgundy jumper stand out
+   + Features your favourite burgundy
+   ~ A scarf or beanie would help at 4°C
+2. [85] White tee (white) + Mid-wash jeans (denim blue) + Brown leather boots (brown) + Burgundy jumper (burgundy) + Black puffer (black)
+   harmony=0.88 skin=0.69 fav=0.66 weather=1.00 formality=0.86
+   + Warm enough for 4°C with the black puffer jacket
+   + The black puffer jacket and brown boots will keep you dry
+   + Black and denim blue let the burgundy jumper stand out
+   + Features your favourite burgundy
+   ~ A scarf or beanie would help at 4°C
+3. [84] Rust linen shirt (rust) + Black jeans (black) + Brown leather boots (brown) + Burgundy jumper (burgundy) + Black puffer (black)
+   harmony=0.83 skin=0.72 fav=0.66 weather=1.00 formality=0.86
+   + Warm enough for 4°C with the black puffer jacket
+   + The black puffer jacket and brown boots will keep you dry
+   + Rust flatters your warm undertone
+   + Features your favourite burgundy
+   + The black keeps the burgundy jumper grounded
+4. [83] Black dress (black) + Brown leather boots (brown) + Mustard jumper (mustard) + Olive raincoat (olive) + Navy beanie (navy)
+   harmony=0.86 skin=0.79 fav=0.45 weather=1.00 formality=0.86
+   + Warm enough for 4°C with the olive raincoat and navy beanie
+   + The olive raincoat and brown boots will keep you dry
+   + Olive flatters your warm undertone
+   + The black keeps the olive raincoat grounded
+5. [83] White shirt (white) + Tan chinos (tan) + Brown leather boots (brown) + Grey jumper (grey) + Olive raincoat (olive) + Navy beanie (navy)
+   harmony=0.87 skin=0.76 fav=0.45 weather=1.00 formality=0.86
+   + Warm enough for 4°C with the olive raincoat and navy beanie
+   + The olive raincoat and brown boots will keep you dry
+   + Olive flatters your warm undertone
+   + Tan and grey let the olive raincoat stand out
+--- Gaps (wardrobe without the camel coat and puffer) ---
+   [HIGH] Burgundy puffer: Nothing you own is warm enough for 4°C; a burgundy puffer jacket would go with almost all of your outfits, including your white shirt and tan chinos
+   [MEDIUM] Brown scarf: A brown scarf would go with almost all of your outfits, including your white shirt and tan chinos, and suit your warm undertone
+   [MEDIUM] Black boots: Black boots would go with most of your outfits, including your navy long-sleeve top and denim blue jeans
+   [MEDIUM] White jeans: White jeans would pair well with 12 of your 13 tops, including your rust shirt and navy long-sleeve top
+
+=== Scenario 2: 30°C sun, cool undertone, avoids orange ===
+1. [94] Navy tee (navy) + Khaki shorts (khaki) + White trainers (white)
+   harmony=0.92 skin=0.91 fav=0.85 weather=0.98 formality=1.00
+   + Navy and khaki is a classic preppy pairing
+   + Navy flatters your cool undertone
+   + Light and breathable for 30°C
+2. [92] Breton top (navy) + Green shorts (green) + Brown sandals (brown)
+   harmony=0.88 skin=0.86 fav=0.85 weather=0.99 formality=1.00
+   + Navy flatters your cool undertone
+   + Navy and brown let the green shorts stand out
+   + Light and breathable for 30°C
+   + The navy striped long-sleeve top is the only pattern, so it stands out without clashing
+3. [92] Navy tee (navy) + Tan chinos (tan) + Brown sandals (brown)
+   harmony=0.91 skin=0.91 fav=0.85 weather=1.00 formality=0.86
+   + Navy and tan are a timeless smart-casual pairing
+   + Navy flatters your cool undertone
+   + Light and breathable for 30°C
+4. [91] White tee (white) + Green shorts (green) + White trainers (white)
+   harmony=0.88 skin=0.81 fav=0.85 weather=0.98 formality=1.00
+   + White flatters your cool undertone
+   + White lets the green shorts stand out
+   + Light and breathable for 30°C
+5. [90] Black dress (black) + Cognac loafers (cognac)
+   harmony=0.90 skin=0.80 fav=0.85 weather=0.92 formality=1.00
+   + Black flatters your cool undertone
+   + The cognac loafers add a touch of colour to the black
+   + Light and breathable for 30°C
+--- Gaps (full wardrobe) ---
+   [MEDIUM] Black loafers: Black loafers would go with almost all of your outfits, including your navy t-shirt and khaki shorts
+   [MEDIUM] White chinos: White chinos would pair well with 12 of your 13 tops, including your navy t-shirt and purple blouse
+   [MEDIUM] Denim blue t-shirt: A denim blue t-shirt would pair well with 6 of your 8 bottoms, including your khaki shorts and green shorts, and suit your cool undertone
+
+=== Scenario 3: outfits around the navy blazer, 16°C, smart casual, no skin profile ===
+1. [90] White shirt (white) + Tan chinos (tan) + Brown leather boots (brown) + Navy blazer (navy)
+   harmony=0.91 skin=null fav=null weather=0.95 formality=0.78
+   + Navy and tan are a timeless smart-casual pairing
+   + The navy blazer is an easy layer for 16°C
+   + Pitched right for a smart casual occasion
+2. [89] Purple blouse (purple) + Tan chinos (tan) + Black oxfords (black) + Navy blazer (navy)
+   harmony=0.89 skin=null fav=null weather=1.00 formality=0.71
+   + Navy and tan let the purple blouse stand out
+   + The navy blazer is an easy layer for 16°C
+3. [87] Black dress (black) + Black oxfords (black) + Navy blazer (navy) + Grey scarf (grey)
+   harmony=0.87 skin=null fav=null weather=0.99 formality=0.66
+   - Dressier than a smart casual occasion needs
+   + The navy blazer is an easy layer for 16°C
+   + Black and navy are a relaxed neutral pairing
+4. [86] Ice blue blouse (ice blue) + Navy suit trousers (navy) + Cognac loafers (cognac) + Navy blazer (navy)
+   harmony=0.87 skin=null fav=null weather=0.95 formality=0.71
+   + The cognac loafers add a touch of colour to the navy and ice blue
+   + The navy blazer is an easy layer for 16°C
+5. [86] Breton top (navy) + Tan chinos (tan) + White trainers (white) + Navy blazer (navy)
+   harmony=0.89 skin=null fav=null weather=1.00 formality=0.50
+   + Navy and tan are a timeless smart-casual pairing
+   + The navy blazer is an easy layer for 16°C
+   + Pitched right for a smart casual occasion
+   ~ Sneakers with a blazer is a relaxed mix some will love and others won't
+   + The navy striped long-sleeve top is the only pattern, so it stands out without clashing
+--- Gaps for the top outfit, then for blazer + white shirt + charcoal trousers with no shoes owned ---
+   [HIGH] Tan loafers: Tan loafers would finish this outfit
+
+=== Personal palettes ===
+   very fair warm: brown, camel, apricot, olive, army green, taupe, mustard, brick red, forest green, charcoal, emerald, light grey, petrol blue
+   very fair cool: dusty blue, dark denim, sky blue, teal, aubergine, mauve, slate, cobalt blue, violet, lavender, black, white
+   fair warm: brown, terracotta, chocolate brown, army green, butter yellow, taupe, mustard, brick red, green, forest green, stone, ivory, petrol blue
+   fair cool: dark denim, cobalt blue, purple, aubergine, violet, sky blue, dusty blue, teal, slate, plum, black, white
+   medium warm: brown, chocolate brown, army green, burnt orange, butter yellow, mustard, brick red, taupe, ivory, forest green, emerald, petrol blue
+   medium cool: cobalt blue, dark denim, purple, denim blue, aubergine, sky blue, violet, plum, bottle green, white, black
+   tan warm: butter yellow, peach, lemon, apricot, brown, orange, ivory, brick red, mint, black, forest green, petrol blue
+   tan cool: indigo, cobalt blue, aubergine, sky blue, purple, lavender, petrol blue, wine, ice blue, black, bottle green
+   deep warm: apricot, yellow, peach, camel, orange, lime, ivory, army green, mint, black, light pink, light denim
+   deep cool: sky blue, lavender, indigo, pink, light denim, royal blue, cobalt blue, aqua, violet, light pink, ice blue, black
+   very deep warm: apricot, orange, camel, peach, butter yellow, stone, mint, red, taupe, brick red, army green, black, dusty blue
+   very deep cool: sky blue, violet, royal blue, dusty blue, lavender, denim blue, cobalt blue, hot pink, pink, turquoise, indigo, ice blue, light grey

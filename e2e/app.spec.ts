@@ -1,0 +1,221 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const QA = (f: string) => fileURLToPath(new URL(`../test/qa-images/${f}`, import.meta.url));
+const SHOTS = (f: string) => fileURLToPath(new URL(`../qa/screenshots/${f}`, import.meta.url));
+
+const FORECAST = {
+  current: { temperature_2m: 11.4, apparent_temperature: 9.8, precipitation: 0, weather_code: 3, wind_speed_10m: 14.2 },
+  hourly: { precipitation_probability: [10, 20, 35, 40, 30, 20, 10, 5, 5, 0, 0, 0] },
+  daily: { temperature_2m_min: [7.1], temperature_2m_max: [13.0], precipitation_probability_max: [40] },
+};
+const GEO = {
+  results: [
+    { name: 'London', latitude: 51.50853, longitude: -0.12574, admin1: 'England', country: 'United Kingdom', country_code: 'GB' },
+    { name: 'London', latitude: 42.98339, longitude: -81.23304, admin1: 'Ontario', country: 'Canada', country_code: 'CA' },
+  ],
+};
+
+const requests: string[] = [];
+
+async function mockOpenMeteo(page: Page) {
+  await page.context().route('https://api.open-meteo.com/**', (r) => {
+    requests.push(r.request().url());
+    return r.fulfill({ json: FORECAST, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.context().route('https://geocoding-api.open-meteo.com/**', (r) => {
+    requests.push(r.request().url());
+    return r.fulfill({ json: GEO, headers: { 'access-control-allow-origin': '*' } });
+  });
+}
+
+async function shot(page: Page, name: string) {
+  await page.waitForTimeout(250);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: SHOTS(`${name}_${scheme}.png`), fullPage: true });
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, `${name}: no horizontal scroll at 360px`).toBeLessThanOrEqual(0);
+}
+
+async function nav(page: Page, label: string) {
+  // Sub-screens (item, match, add) have no bottom bar: go back up with the Back button first.
+  for (let i = 0; i < 3 && !(await page.getByRole('navigation', { name: 'Main' }).isVisible()); i++) {
+    await page.getByRole('button', { name: 'Back', exact: true }).first().click();
+  }
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label }).click();
+}
+
+test.describe.serial('Wardrobe Match on a phone', () => {
+  let page: Page;
+
+  test.beforeAll(async ({ browser }) => {
+    // Pixel 5 emulation (mobile UA, touch, DPR 2.75) at the narrowest supported width, 360 px.
+    const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'allow', acceptDownloads: true });
+    page = await context.newPage();
+    await mockOpenMeteo(page);
+    await page.goto('./');
+  });
+
+  test('empty states have working buttons', async () => {
+    await expect(page.getByRole('heading', { name: 'Your wardrobe is empty' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Set up my colours' })).toBeVisible();
+    await shot(page, '01_wardrobe_empty');
+    await nav(page, 'Today');
+    await expect(page.getByText('Your wardrobe is empty')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dress for the weather outside' })).toBeVisible();
+    await shot(page, '02_today_empty');
+    await nav(page, 'Suggestions');
+    await expect(page.getByRole('heading', { name: 'Add a few items first' })).toBeVisible();
+    await shot(page, '03_suggestions_empty');
+    await page.getByRole('button', { name: 'Go to Wardrobe' }).click();
+    await expect(page).toHaveURL(/#\/wardrobe$/);
+    await page.getByRole('button', { name: 'Set up my colours' }).click();
+    await expect(page.getByRole('heading', { name: 'Skin tone' })).toBeVisible();
+    await expect(page.getByTestId('persist-state')).toBeVisible();
+    await shot(page, '04_profile_empty');
+    expect(requests.length).toBe(0); // no network before the user picks a place
+  });
+
+  test('add 6 items from the gallery with detected colours', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: 'Add your first item' }).click();
+    await expect(page.getByRole('button', { name: 'Take photo' })).toBeVisible();
+    await shot(page, '05_add_item_source');
+    const batch: [string, string, string, string][] = [
+      ['01_navy_jumper_light.png', 'navy', 'Mid layer', 'Jumper / sweater'],
+      ['02_white_shirt_dark.png', 'white', 'Top', 'Shirt (button-up)'],
+      ['03_tan_chinos_light.png', 'tan', 'Bottom', 'Chinos'],
+      ['04_jeans_wood.png', 'denim blue', 'Bottom', 'Jeans'],
+      ['05_black_shoes_light.png', 'black', 'Shoes', 'Dress shoes'],
+      ['06_camel_coat_dark.png', 'camel', 'Outerwear', 'Coat (wool, trench…)'],
+    ];
+    await page.getByTestId('gallery-input').setInputFiles(batch.map((b) => QA(b[0])));
+    for (let i = 0; i < batch.length; i++) {
+      const [file, colour, slot, category] = batch[i];
+      await expect(page.getByRole('heading', { name: `Photo ${i + 1} of 6` })).toBeVisible();
+      const main = page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ });
+      await expect(main, `${file} main colour`).toHaveAccessibleName(`${colour}, main colour`);
+      await page.getByRole('group', { name: 'Slot' }).getByRole('button', { name: slot, exact: true }).click();
+      await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: category, exact: true }).click();
+      if (i === 4) await shot(page, '06_review_black_shoes');
+      await page.getByRole('button', { name: 'Save to wardrobe' }).click();
+    }
+    await expect(page).toHaveURL(/#\/wardrobe$/);
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    // The batch toast survives the navigation back to the wardrobe that raised it.
+    await expect(page.locator('.snackbar')).toHaveText('Saved 6 items.');
+    await shot(page, '07_wardrobe_six_items');
+  });
+
+  test('item detail and match from an item', async () => {
+    await page.getByRole('button', { name: /Jeans, Bottom/ }).click();
+    // ...but is cleared by the next navigation.
+    await expect(page.locator('.snackbar')).toBeEmpty({ timeout: 1000 });
+    await expect(page.getByTestId('item-colours')).toContainText('denim blue');
+    await shot(page, '08_item_detail_jeans');
+    await page.getByRole('button', { name: 'Match this' }).click();
+    await expect(page.getByRole('heading', { name: 'Outfits with this piece' })).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Best match' })).toBeVisible();
+    const best = page.getByRole('article', { name: 'Best match' });
+    await best.getByRole('button', { name: /Better with|What's missing/ }).click();
+    await expect(best.getByText(/This outfit would be better with|Nothing to add/)).toBeVisible();
+    await shot(page, '09_match_jeans');
+  });
+
+  test('Today: city search (mocked Open-Meteo) and manual temperature', async () => {
+    await nav(page, 'Today');
+    await page.getByRole('button', { name: 'Search a city' }).first().click();
+    await page.getByRole('searchbox').fill('London');
+    await page.getByRole('button', { name: 'Use London, England, United Kingdom' }).click();
+    await expect(page.getByTestId('condition')).toHaveText('Cloudy now');
+    await expect(page.getByTestId('weather-facts')).toContainText('40% chance of rain in the next 12 h');
+    expect(requests.some((u) => u.includes('latitude=51.51') && u.includes('longitude=-0.13'))).toBe(true);
+    await expect(page.getByRole('article', { name: 'Top pick' })).toBeVisible();
+    await shot(page, '10_today_london');
+    await page.getByRole('button', { name: 'Set manually' }).click();
+    const slider = page.getByRole('slider', { name: 'Temperature' });
+    await slider.fill('2');
+    await page.getByRole('button', { name: 'Snow', exact: true }).click();
+    await page.getByRole('button', { name: 'Use this weather' }).click();
+    await expect(page.getByTestId('condition')).toHaveText('Snow');
+    await expect(page.getByText(/Set manually/)).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Top pick' })).toContainText(/2°C/);
+    await shot(page, '11_today_manual_snow');
+  });
+
+  test('Suggestions shows gap cards by priority', async () => {
+    await nav(page, 'Suggestions');
+    await expect(page.getByText('Pieces that would unlock more outfits from what you already own.')).toBeVisible();
+    await expect(page.locator('.gap-card').first()).toBeVisible();
+    await shot(page, '12_suggestions');
+  });
+
+  test('profile changes the outfits', async () => {
+    await nav(page, 'Today');
+    const top = page.getByRole('article', { name: 'Top pick' });
+    await expect(top).toBeVisible();
+    const before = await page.locator('.outfit-card').allInnerTexts();
+    await nav(page, 'Profile');
+    await page.getByRole('group', { name: 'Monk Skin Tone scale' }).getByRole('button', { name: 'Monk 3', exact: true }).click();
+    await page.getByRole('radio', { name: 'Cool' }).click();
+    await page.getByRole('button', { name: 'Add colours' }).first().click();
+    await page.getByRole('button', { name: 'burgundy', exact: true }).click();
+    await page.getByRole('button', { name: 'navy', exact: true }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('button', { name: 'Remove burgundy' })).toBeVisible();
+    await expect(page.getByTestId('palette')).toBeVisible();
+    await shot(page, '13_profile_set');
+    await nav(page, 'Today');
+    await expect(page.getByRole('article', { name: 'Top pick' })).toBeVisible();
+    await expect(page.locator('.outfit-card').first()).toContainText(/undertone|favourite|colouring/);
+    const after = await page.locator('.outfit-card').allInnerTexts();
+    expect(after.join('\n')).not.toEqual(before.join('\n'));
+    await shot(page, '14_today_after_profile');
+  });
+
+  test('export then import a backup', async () => {
+    await nav(page, 'Profile');
+    const dl = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export backup' }).click();
+    const download = await dl;
+    const path = fileURLToPath(new URL('../test-results/backup.json', import.meta.url));
+    await download.saveAs(path);
+    const backup = JSON.parse(readFileSync(path, 'utf8'));
+    expect(backup.items.length).toBe(6);
+    expect(Object.keys(backup.images).length).toBe(6);
+    // Remove one item, then restore.
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /Jeans, Bottom/ }).click();
+    await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('5 items', { exact: true })).toBeVisible();
+    await nav(page, 'Profile');
+    await page.getByTestId('import-input').setInputFiles(path);
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click();
+    await expect(page.getByText(/Backup restored: 6 items/)).toBeVisible();
+    // Toasts dismiss themselves after about 3 s without any navigation.
+    await expect(page.locator('.snackbar')).toBeEmpty({ timeout: 5000 });
+    await nav(page, 'Wardrobe');
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    await expect(page.locator('.thumb img')).toHaveCount(6);
+  });
+
+  test('offline reload after the service worker installs', async () => {
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.context().setOffline(true);
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    await shot(page, '15_offline_reload');
+    await page.context().setOffline(false);
+  });
+});

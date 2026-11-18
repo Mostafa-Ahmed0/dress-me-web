@@ -1,0 +1,317 @@
+// Port of app/src/main/java/com/wardrobematch/app/model/*.kt
+// Colours are packed 0xAARRGGBB numbers (unsigned). Only the RGB part is used by the maths.
+
+export const fround = Math.fround;
+
+export type Slot = 'TOP' | 'BOTTOM' | 'ONE_PIECE' | 'MID_LAYER' | 'OUTERWEAR' | 'SHOES' | 'ACCESSORY';
+export const SLOTS: Slot[] = ['TOP', 'BOTTOM', 'ONE_PIECE', 'MID_LAYER', 'OUTERWEAR', 'SHOES', 'ACCESSORY'];
+export const SLOT_NAME: Record<Slot, string> = {
+  TOP: 'Top',
+  BOTTOM: 'Bottom',
+  ONE_PIECE: 'Dress / jumpsuit',
+  MID_LAYER: 'Mid layer',
+  OUTERWEAR: 'Outerwear',
+  SHOES: 'Shoes',
+  ACCESSORY: 'Accessory',
+};
+export const slotOrdinal = (s: Slot) => SLOTS.indexOf(s);
+
+export type Formality = 'CASUAL' | 'SMART_CASUAL' | 'FORMAL';
+export const FORMALITIES: Formality[] = ['CASUAL', 'SMART_CASUAL', 'FORMAL'];
+export const FORMALITY_NAME: Record<Formality, string> = { CASUAL: 'Casual', SMART_CASUAL: 'Smart casual', FORMAL: 'Formal' };
+export const formalityLevel = (f: Formality) => FORMALITIES.indexOf(f);
+
+export type Pattern = 'SOLID' | 'STRIPED' | 'CHECKED' | 'PRINTED' | 'OTHER';
+export const PATTERNS: Pattern[] = ['SOLID', 'STRIPED', 'CHECKED', 'PRINTED', 'OTHER'];
+export const PATTERN_NAME: Record<Pattern, string> = {
+  SOLID: 'Solid',
+  STRIPED: 'Striped',
+  CHECKED: 'Checked / plaid',
+  PRINTED: 'Printed / floral',
+  OTHER: 'Other',
+};
+export const isBusy = (p: Pattern) => p !== 'SOLID';
+
+export type Season = 'SPRING' | 'SUMMER' | 'AUTUMN' | 'WINTER';
+export const SEASONS: Season[] = ['SPRING', 'SUMMER', 'AUTUMN', 'WINTER'];
+export const SEASON_NAME: Record<Season, string> = { SPRING: 'Spring', SUMMER: 'Summer', AUTUMN: 'Autumn', WINTER: 'Winter' };
+
+export interface CategoryInfo {
+  id: Category;
+  displayName: string;
+  slot: Slot;
+  defaultWarmth: number;
+  defaultFormality: Formality;
+  defaultWaterResistant: boolean;
+}
+
+const CATS = [
+  ['T_SHIRT', 'T-shirt', 'TOP', 1, 'CASUAL'],
+  ['TANK_TOP', 'Tank top / camisole', 'TOP', 1, 'CASUAL'],
+  ['POLO', 'Polo shirt', 'TOP', 1, 'SMART_CASUAL'],
+  ['SHIRT', 'Shirt (button-up)', 'TOP', 2, 'SMART_CASUAL'],
+  ['BLOUSE', 'Blouse', 'TOP', 2, 'SMART_CASUAL'],
+  ['LONG_SLEEVE_TOP', 'Long-sleeve top', 'TOP', 2, 'CASUAL'],
+  ['JEANS', 'Jeans', 'BOTTOM', 3, 'CASUAL'],
+  ['TROUSERS', 'Trousers', 'BOTTOM', 3, 'FORMAL'],
+  ['CHINOS', 'Chinos', 'BOTTOM', 2, 'SMART_CASUAL'],
+  ['SHORTS', 'Shorts', 'BOTTOM', 1, 'CASUAL'],
+  ['SKIRT', 'Skirt', 'BOTTOM', 2, 'SMART_CASUAL'],
+  ['LEGGINGS', 'Leggings', 'BOTTOM', 2, 'CASUAL'],
+  ['DRESS', 'Dress', 'ONE_PIECE', 2, 'SMART_CASUAL'],
+  ['JUMPSUIT', 'Jumpsuit', 'ONE_PIECE', 2, 'SMART_CASUAL'],
+  ['SWEATER', 'Jumper / sweater', 'MID_LAYER', 4, 'SMART_CASUAL'],
+  ['CARDIGAN', 'Cardigan', 'MID_LAYER', 3, 'SMART_CASUAL'],
+  ['HOODIE', 'Hoodie / sweatshirt', 'MID_LAYER', 3, 'CASUAL'],
+  ['BLAZER', 'Blazer', 'MID_LAYER', 2, 'FORMAL'],
+  ['COAT', 'Coat (wool, trench…)', 'OUTERWEAR', 5, 'SMART_CASUAL'],
+  ['PUFFER', 'Puffer / down jacket', 'OUTERWEAR', 5, 'CASUAL', true],
+  ['LIGHT_JACKET', 'Light jacket (denim, bomber…)', 'OUTERWEAR', 2, 'CASUAL'],
+  ['LEATHER_JACKET', 'Leather jacket', 'OUTERWEAR', 3, 'SMART_CASUAL'],
+  ['RAINCOAT', 'Raincoat / shell', 'OUTERWEAR', 2, 'CASUAL', true],
+  ['SNEAKERS', 'Sneakers / trainers', 'SHOES', 2, 'CASUAL'],
+  ['BOOTS', 'Boots', 'SHOES', 4, 'SMART_CASUAL', true],
+  ['DRESS_SHOES', 'Dress shoes', 'SHOES', 2, 'FORMAL'],
+  ['LOAFERS', 'Loafers / flats', 'SHOES', 2, 'SMART_CASUAL'],
+  ['SANDALS', 'Sandals', 'SHOES', 1, 'CASUAL'],
+  ['HEELS', 'Heels', 'SHOES', 1, 'FORMAL'],
+  ['SCARF', 'Scarf', 'ACCESSORY', 3, 'SMART_CASUAL'],
+  ['HAT', 'Hat / cap', 'ACCESSORY', 1, 'CASUAL'],
+  ['BEANIE', 'Beanie', 'ACCESSORY', 3, 'CASUAL'],
+  ['GLOVES', 'Gloves', 'ACCESSORY', 3, 'SMART_CASUAL'],
+  ['BAG', 'Bag', 'ACCESSORY', 1, 'SMART_CASUAL'],
+  ['BELT', 'Belt', 'ACCESSORY', 1, 'SMART_CASUAL'],
+] as const;
+
+export type Category = (typeof CATS)[number][0];
+export const CATEGORIES: Category[] = CATS.map((c) => c[0]);
+export const CATEGORY: Record<Category, CategoryInfo> = Object.fromEntries(
+  CATS.map((c) => [
+    c[0],
+    {
+      id: c[0],
+      displayName: c[1],
+      slot: c[2] as Slot,
+      defaultWarmth: c[3],
+      defaultFormality: c[4] as Formality,
+      defaultWaterResistant: (c as readonly unknown[])[5] === true,
+    },
+  ]),
+) as Record<Category, CategoryInfo>;
+
+export const categoryOrdinal = (c: Category) => CATEGORIES.indexOf(c);
+export const slotOf = (c: Category): Slot => CATEGORY[c].slot;
+export const categoriesForSlot = (s: Slot): Category[] => CATEGORIES.filter((c) => CATEGORY[c].slot === s);
+
+/** "coat", "jumper", "puffer", "t-shirt". */
+export function shortName(c: Category): string {
+  let n = CATEGORY[c].displayName;
+  const i = n.indexOf(' (');
+  if (i >= 0) n = n.substring(0, i);
+  const j = n.indexOf(' /');
+  if (j >= 0) n = n.substring(0, j);
+  return n.toLowerCase();
+}
+
+export interface ItemColor {
+  argb: number;
+  /** Stored as a 32-bit float value (Kotlin Float). */
+  proportion: number;
+}
+
+export function itemColor(argb: number, proportion: number): ItemColor {
+  const p = Number.isNaN(proportion) ? 0 : Math.min(1, Math.max(0, proportion));
+  return { argb: argb >>> 0, proportion: fround(p) };
+}
+
+export interface ClothingItem {
+  id: number;
+  /** Key of the photo Blob in IndexedDB (web); "" for hypothetical items. */
+  imageId: string;
+  name: string | null;
+  category: Category;
+  colors: ItemColor[];
+  warmth: number;
+  formality: Formality;
+  pattern: Pattern;
+  waterResistant: boolean;
+  seasons: Season[];
+  favorite: boolean;
+  createdAt: number;
+}
+
+export function newItem(p: Partial<ClothingItem> & { category: Category }): ClothingItem {
+  const info = CATEGORY[p.category];
+  return {
+    id: p.id ?? 0,
+    imageId: p.imageId ?? '',
+    name: p.name ?? null,
+    category: p.category,
+    colors: p.colors ?? [],
+    warmth: p.warmth ?? info.defaultWarmth,
+    formality: p.formality ?? info.defaultFormality,
+    pattern: p.pattern ?? 'SOLID',
+    waterResistant: p.waterResistant ?? info.defaultWaterResistant,
+    seasons: p.seasons ?? [],
+    favorite: p.favorite ?? false,
+    createdAt: p.createdAt ?? 0,
+  };
+}
+
+export const itemSlot = (i: ClothingItem): Slot => CATEGORY[i.category].slot;
+export const dominantColor = (i: ClothingItem): number | null => (i.colors.length ? i.colors[0].argb : null);
+export const displayName = (i: ClothingItem): string =>
+  i.name && i.name.trim() !== '' ? i.name : CATEGORY[i.category].displayName;
+
+export type Undertone = 'WARM' | 'COOL' | 'NEUTRAL';
+export const UNDERTONES: Undertone[] = ['WARM', 'COOL', 'NEUTRAL'];
+export const UNDERTONE_NAME: Record<Undertone, string> = { WARM: 'Warm', COOL: 'Cool', NEUTRAL: 'Neutral' };
+
+export type TemperatureUnit = 'CELSIUS' | 'FAHRENHEIT';
+export const UNIT_SYMBOL: Record<TemperatureUnit, string> = { CELSIUS: '°C', FAHRENHEIT: '°F' };
+export const fromCelsius = (u: TemperatureUnit, c: number) => (u === 'CELSIUS' ? c : (c * 9.0) / 5.0 + 32.0);
+export const toCelsius = (u: TemperatureUnit, v: number) => (u === 'CELSIUS' ? v : ((v - 32.0) * 5.0) / 9.0);
+
+export interface GeoLocation {
+  name: string;
+  latitude: number;
+  longitude: number;
+  region?: string | null;
+  country?: string | null;
+}
+export const geoLabel = (g: GeoLocation) => [g.name, g.region, g.country].filter((x) => x != null && x !== '').join(', ');
+
+export interface UserProfile {
+  skinTone: number | null;
+  undertone: Undertone | null;
+  favoriteColors: number[];
+  avoidColors: number[];
+  temperatureUnit: TemperatureUnit;
+  location: GeoLocation | null;
+  onboardingComplete: boolean;
+}
+
+export const emptyProfile = (): UserProfile => ({
+  skinTone: null,
+  undertone: null,
+  favoriteColors: [],
+  avoidColors: [],
+  temperatureUnit: 'CELSIUS',
+  location: null,
+  onboardingComplete: false,
+});
+
+export type WeatherCondition = 'CLEAR' | 'PARTLY_CLOUDY' | 'CLOUDY' | 'FOG' | 'DRIZZLE' | 'RAIN' | 'SNOW' | 'THUNDERSTORM';
+export const CONDITIONS: WeatherCondition[] = ['CLEAR', 'PARTLY_CLOUDY', 'CLOUDY', 'FOG', 'DRIZZLE', 'RAIN', 'SNOW', 'THUNDERSTORM'];
+export const CONDITION_NAME: Record<WeatherCondition, string> = {
+  CLEAR: 'Clear',
+  PARTLY_CLOUDY: 'Partly cloudy',
+  CLOUDY: 'Cloudy',
+  FOG: 'Fog',
+  DRIZZLE: 'Drizzle',
+  RAIN: 'Rain',
+  SNOW: 'Snow',
+  THUNDERSTORM: 'Thunderstorm',
+};
+export const isWet = (c: WeatherCondition) => c === 'DRIZZLE' || c === 'RAIN' || c === 'SNOW' || c === 'THUNDERSTORM';
+
+export interface WeatherSnapshot {
+  temperatureC: number;
+  feelsLikeC: number;
+  precipitationProbability: number;
+  isRaining: boolean;
+  windKph: number;
+  condition: WeatherCondition;
+  locationName: string | null;
+  fetchedAt: number;
+  isManualOverride: boolean;
+  dailyMinC: number | null;
+  dailyMaxC: number | null;
+}
+export const expectWet = (w: WeatherSnapshot) => w.isRaining || isWet(w.condition) || w.precipitationProbability >= 50;
+
+export type ReasonImpact = 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL';
+export interface ScoreReason {
+  text: string;
+  impact: ReasonImpact;
+}
+
+export interface OutfitScore {
+  total: number;
+  colorHarmony: number | null;
+  skinToneFit: number | null;
+  favoriteColorFit: number | null;
+  weatherFit: number | null;
+  formalityCoherence: number | null;
+  reasons: ScoreReason[];
+}
+export const UNSCORED: OutfitScore = {
+  total: 0,
+  colorHarmony: null,
+  skinToneFit: null,
+  favoriteColorFit: null,
+  weatherFit: null,
+  formalityCoherence: null,
+  reasons: [],
+};
+
+export interface Outfit {
+  items: ClothingItem[];
+  score: OutfitScore;
+  anchorItemId: number | null;
+}
+
+export function makeOutfit(items: ClothingItem[], score: OutfitScore = UNSCORED, anchorItemId: number | null = null): Outfit {
+  const counts = new Map<Slot, number>();
+  for (const i of items) counts.set(itemSlot(i), (counts.get(itemSlot(i)) ?? 0) + 1);
+  for (const [slot, n] of counts) {
+    if (slot !== 'ACCESSORY' && n > 1) throw new Error(`Outfit has ${n} items in slot ${slot}; max 1`);
+  }
+  return { items, score, anchorItemId };
+}
+
+export const idsKey = (items: ClothingItem[]) =>
+  items
+    .map((i) => i.id)
+    .sort((a, b) => a - b)
+    .join('-');
+export const outfitKey = (o: Outfit) => idsKey(o.items);
+
+export function missingSlots(o: Outfit): Slot[] {
+  const present = new Set(o.items.map(itemSlot));
+  const missing: Slot[] = [];
+  if (!present.has('ONE_PIECE')) {
+    if (!present.has('TOP')) missing.push('TOP');
+    if (!present.has('BOTTOM')) missing.push('BOTTOM');
+  }
+  if (!present.has('SHOES')) missing.push('SHOES');
+  return missing;
+}
+export const isComplete = (o: Outfit) => missingSlots(o).length === 0;
+
+export interface SavedOutfit {
+  id: number;
+  name: string | null;
+  itemIds: number[];
+  createdAt: number;
+}
+
+export interface NamedColor {
+  argb: number;
+  name: string;
+}
+
+export type GapPriority = 'HIGH' | 'MEDIUM' | 'LOW';
+export const PRIORITIES: GapPriority[] = ['HIGH', 'MEDIUM', 'LOW'];
+
+export interface GapSuggestion {
+  category: Category;
+  color: NamedColor;
+  reason: string;
+  priority: GapPriority;
+  completesOutfit: Outfit | null;
+}
+
+export const capFirst = (s: string) => (s.length ? s[0].toUpperCase() + s.substring(1) : s);
+export const gapTitle = (g: GapSuggestion) => `${capFirst(g.color.name)} ${shortName(g.category)}`;
+export const gapKey = (g: GapSuggestion) => `${g.category}-${g.color.argb | 0}-${g.completesOutfit ? outfitKey(g.completesOutfit) : ''}`;

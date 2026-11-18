@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, displayName, isComplete, outfitKey, type GapSuggestion, type Outfit } from '../../engine/model';
+import { toggleSavedOutfit } from '../../data/db';
+import { engine } from '../../worker/client';
+import { ColorBar, EmptyState, GapSummary, Icon, InfoCard, ItemThumb, Loading, OutfitCard, TopBar } from '../components';
+import { temperature } from '../format';
+import { back, go, toast, useAsync, type AppData } from '../store';
+
+type GapsState = { state: 'loading' } | { state: 'ready'; gaps: GapSuggestion[] } | { state: 'error' };
+
+export function MatchScreen({ id, data }: { id: number; data: AppData }) {
+  const anchor = data.items.find((i) => i.id === id);
+  const weather = data.weather.override ?? data.weather.fetched;
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const consider = weather != null && (choice ?? true);
+  const ctx = { profile: data.profile, weather: consider ? weather : null, targetFormality: null };
+  const key = data.loaded && anchor ? `${data.rev}|${consider}` : null;
+  const [outfits, retry] = useAsync<Outfit[]>(key, () => engine.outfitsAround(anchor!, data.items, ctx), "Couldn't build outfits right now.");
+  const [gaps, setGaps] = useState<Record<string, GapsState>>({});
+  const [gapsKey, setGapsKey] = useState(key);
+  if (gapsKey !== key) {
+    setGapsKey(key);
+    setGaps({});
+  }
+  const savedKeys = new Set(data.saved.map((s) => [...s.itemIds].sort((a, b) => a - b).join('-')));
+  const toggleSave = (o: Outfit) => toggleSavedOutfit(o.items.map((i) => i.id)).catch(() => toast("Couldn't update saved outfits. Please try again."));
+
+  const loadGaps = (o: Outfit) => {
+    const k = outfitKey(o);
+    if (gaps[k]?.state === 'ready' || gaps[k]?.state === 'loading') return;
+    setGaps((g) => ({ ...g, [k]: { state: 'loading' } }));
+    engine.gapsForOutfit(o, data.items, ctx).then(
+      (r) => setGaps((g) => (k in g ? { ...g, [k]: { state: 'ready', gaps: r } } : g)),
+      () => setGaps((g) => (k in g ? { ...g, [k]: { state: 'error' } } : g)),
+    );
+  };
+
+  return (
+    <div className="screen">
+      <TopBar title="Match this" onBack={() => back()} />
+      <main className="content col gap12">
+        {!data.loaded ? (
+          <Loading text="Loading item…" />
+        ) : !anchor ? (
+          <EmptyState icon="search" title="This item is no longer in your wardrobe" message="It may have been deleted." actionLabel="Go back" onAction={() => back()} />
+        ) : (
+          <>
+            <section className="card tonal">
+              <div className="row gap12 center-v">
+                <div className="anchor-thumb"><ItemThumb item={anchor} showDetails={false} /></div>
+                <div className="col gap4 grow">
+                  <h2 className="title-l">{displayName(anchor)}</h2>
+                  <p className="body-m">{CATEGORY[anchor.category].displayName} · {FORMALITY_NAME[anchor.formality]}</p>
+                  {anchor.colors.length > 0 && <ColorBar colors={anchor.colors} height={8} />}
+                </div>
+              </div>
+              <label className={'switch-row' + (weather ? '' : ' disabled')}>
+                <span className="col grow">
+                  <span className="title-s">Consider today's weather</span>
+                  <span className="body-s">
+                    {weather
+                      ? `${temperature(weather.temperatureC, data.profile.temperatureUnit)}, ${CONDITION_NAME[weather.condition].toLowerCase()}${weather.isManualOverride ? ' (set by you)' : ''}`
+                      : 'No weather yet — set it on the Today tab.'}
+                  </span>
+                </span>
+                <input type="checkbox" role="switch" checked={consider} disabled={!weather} onChange={(e) => setChoice(e.target.checked)} />
+              </label>
+            </section>
+            <h2 className="title-l">Outfits with this piece</h2>
+            {outfits.state === 'loading' ? (
+              <Loading text="Putting outfits together…" />
+            ) : outfits.state === 'error' ? (
+              <InfoCard icon="sparkle" title={outfits.message} message="Try again in a moment." actionLabel="Try again" onAction={retry} />
+            ) : outfits.value.length === 0 ? (
+              <InfoCard icon="wardrobe" title="Nothing to pair it with yet" message="Add a few more pieces, or see what would go with it."
+                actionLabel="Add clothes" onAction={() => go('add')} secondaryLabel="See suggestions" onSecondary={() => go('suggestions')} />
+            ) : (
+              <>
+                {outfits.updating && <div className="progress" role="progressbar" aria-label="Updating outfits" />}
+                {!outfits.value.some(isComplete) && (
+                  <InfoCard icon="sparkle" title="No complete outfit yet" message="These are the closest combinations. Open “Better with…” to see what's missing." />
+                )}
+                {outfits.value.map((o, i) => (
+                  <OutfitCard
+                    key={outfitKey(o)}
+                    outfit={o}
+                    title={i === 0 ? 'Best match' : `Option ${i + 1}`}
+                    saved={savedKeys.has(outfitKey(o))}
+                    onToggleSave={() => toggleSave(o)}
+                    footer={<BetterWith outfit={o} state={gaps[outfitKey(o)]} onLoad={() => loadGaps(o)} />}
+                  />
+                ))}
+              </>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function BetterWith({ outfit, state, onLoad }: { outfit: Outfit; state: GapsState | undefined; onLoad: () => void }) {
+  const [open, setOpen] = useState(false);
+  const toggle = () => {
+    if (!open) onLoad();
+    setOpen(!open);
+  };
+  return (
+    <>
+      <button className="btn text small" aria-expanded={open} onClick={toggle}>
+        {isComplete(outfit) ? 'Better with…' : "What's missing"} <Icon name={open ? 'up' : 'down'} size={18} />
+      </button>
+      {open && (
+        !state || state.state === 'loading' ? <Loading text="Looking for what would help…" />
+          : state.state === 'error' ? (
+            <div className="row center-v"><p className="body-m error-text grow">Couldn't check this outfit.</p><button className="btn text" onClick={onLoad}>Retry</button></div>
+          ) : state.gaps.length === 0 ? (
+            <p className="body-m muted">Nothing to add — this outfit already works.</p>
+          ) : (
+            <div className="col gap12">
+              <p className="label-l muted">This outfit would be better with…</p>
+              {state.gaps.map((g) => <GapSummary key={g.category + g.color.argb} gap={g} swatch={36} />)}
+            </div>
+          )
+      )}
+    </>
+  );
+}

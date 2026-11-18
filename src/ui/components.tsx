@@ -1,0 +1,367 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { nameOf } from '../engine/analyzer';
+import {
+  SLOT_NAME, displayName, gapTitle, isComplete, itemSlot, outfitKey,
+  type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason,
+} from '../engine/model';
+import { components, cssColor, isUnscored, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
+import { go, usePhotoUrl } from './store';
+
+// ---------------------------------------------------------------- icons (inline, no icon font)
+
+const P: Record<string, string> = {
+  wardrobe: 'M12 3a2.5 2.5 0 0 0-1 4.8V9L3.6 14.3A1.8 1.8 0 0 0 4.6 17.6h14.8a1.8 1.8 0 0 0 1-3.3L13 9V8a1 1 0 0 0-1-1 .9.9 0 1 1 .9-.9h2A2.9 2.9 0 0 0 12 3Zm0 7.6 6.6 5H5.4Z',
+  today: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5 1 3h-2Zm0 20-1-3h2ZM2 12l3-1v2Zm20 0-3 1v-2ZM4.9 4.9l2.8 1.4-1.4 1.4Zm14.2 14.2-2.8-1.4 1.4-1.4ZM4.9 19.1l1.4-2.8 1.4 1.4Zm14.2-14.2-1.4 2.8-1.4-1.4Z',
+  suggestions: 'M12 2l2.4 6.6L21 9l-5.2 4.2L17.6 20 12 16.3 6.4 20l1.8-6.8L3 9l6.6-.4Z',
+  profile: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z',
+  back: 'M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20Z',
+  camera: 'M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3Zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+  gallery: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 13h16l-5-6.5-3.8 5-2.7-3.2Z',
+  plus: 'M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7Z',
+  heart: 'M12 21 10.6 19.7C5.4 15 2 12 2 8.3 2 5.3 4.4 3 7.4 3c1.7 0 3.4.8 4.6 2.1A6.2 6.2 0 0 1 16.6 3C19.6 3 22 5.3 22 8.3c0 3.7-3.4 6.7-8.6 11.4Z',
+  heartOutline: 'M16.6 3c-1.7 0-3.4.8-4.6 2.1A6.2 6.2 0 0 0 7.4 3C4.4 3 2 5.3 2 8.3c0 3.7 3.4 6.7 8.6 11.4L12 21l1.4-1.3C18.6 15 22 12 22 8.3 22 5.3 19.6 3 16.6 3Zm-4.5 15.2h-.2C7.1 13.9 4 11.1 4 8.3 4 6.3 5.5 5 7.4 5c1.5 0 3 1 3.6 2.4h2C13.6 6 15.1 5 16.6 5 18.5 5 20 6.3 20 8.3c0 2.8-3.1 5.6-7.9 9.9Z',
+  edit: 'M3 17.2V21h3.8L17.8 10l-3.8-3.8ZM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8Z',
+  trash: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14Z',
+  sparkle: 'M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z',
+  bookmark: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z',
+  bookmarkOutline: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Zm1 2v12.6l5-2.9 5 2.9V5Z',
+  up: 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6Z',
+  down: 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6Z',
+  thumbUp: 'M2 21h4V9H2Zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 1 6.6 7.6C6.2 8 6 8.5 6 9v10a2 2 0 0 0 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7Z',
+  thumbDown: 'M22 3h-4v12h4ZM2 14a2 2 0 0 0 2 2h6.3l-1 4.6v.3c0 .4.2.8.4 1.1l1.1 1 6.6-6.6c.4-.4.6-.9.6-1.4V5a2 2 0 0 0-2-2H7c-.8 0-1.5.5-1.8 1.2l-3 7.1c-.1.2-.2.5-.2.7Z',
+  info: 'M11 7h2v2h-2Zm0 4h2v6h-2Zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z',
+  warning: 'M1 21h22L12 2Zm12-3h-2v-2h2Zm0-4h-2v-4h2Z',
+  place: 'M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z',
+  search: 'M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5Zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z',
+  refresh: 'M17.7 6.3A8 8 0 1 0 19.7 14h-2.1A6 6 0 1 1 12 6c1.7 0 3.1.7 4.2 1.8L13 11h7V4Z',
+  thermo: 'M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0Zm-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1Z',
+  location: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.9 3A9 9 0 0 0 13 3.1V1h-2v2.1A9 9 0 0 0 3.1 11H1v2h2.1a9 9 0 0 0 7.9 7.9V23h2v-2.1a9 9 0 0 0 7.9-7.9H23v-2ZM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z',
+  close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12Z',
+  sort: 'M3 18h6v-2H3Zm0-12v2h18V6Zm0 7h12v-2H3Z',
+  check: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4Z',
+  palette: 'M12 3a9 9 0 0 0 0 18c.8 0 1.5-.7 1.5-1.5 0-.4-.2-.7-.4-1a1.5 1.5 0 0 1 1.1-2.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z',
+  picker: 'M20.7 5.6 18.4 3.3a1 1 0 0 0-1.4 0l-3.1 3.1-1.9-1.9-1.4 1.4 1.4 1.4L3 16.3V21h4.7l9-9 1.4 1.4 1.4-1.4-1.9-1.9 3.1-3.1a1 1 0 0 0 0-1.4ZM6.9 19H5v-1.9l8.1-8.1 1.9 1.9Z',
+  cloudOff: 'M19.4 10A7.5 7.5 0 0 0 12 4c-1.5 0-2.9.4-4 1.2l1.5 1.5A5.5 5.5 0 0 1 17.5 11v.5H19a3 3 0 0 1 1.1 5.8l1.5 1.5A5 5 0 0 0 19.4 10ZM3 5.3l2.8 2.7A6 6 0 0 0 6 20h11.7l2 2 1.3-1.3L4.3 4ZM7.7 10l8 8H6a4 4 0 0 1-.3-8h2Z',
+  lock: 'M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0Z',
+  download: 'M5 20h14v-2H5Zm14-11h-4V3H9v6H5l7 7Z',
+  upload: 'M5 20h14v-2H5Zm4-4h6v-6h4l-7-7-7 7h4Z',
+};
+
+export function Icon({ name, size = 22, className }: { name: keyof typeof P | string; size?: number; className?: string }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={P[name] ?? ''} fill="currentColor" />
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------- layout
+
+export function TopBar({ title, onBack, actions }: { title: string; onBack?: () => void; actions?: ReactNode }) {
+  return (
+    <header className="topbar">
+      {onBack && (
+        <button className="icon-btn" onClick={onBack} aria-label="Back">
+          <Icon name="back" />
+        </button>
+      )}
+      <h1 className="topbar-title">{title}</h1>
+      <div className="topbar-actions">{actions}</div>
+    </header>
+  );
+}
+
+export function Loading({ text }: { text: string }) {
+  return (
+    <div className="loading" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span>{text}</span>
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, message, actionLabel, onAction, secondaryLabel, onSecondary }: {
+  icon: string; title: string; message?: string; actionLabel?: string; onAction?: () => void; secondaryLabel?: string; onSecondary?: () => void;
+}) {
+  return (
+    <div className="empty">
+      <div className="empty-icon"><Icon name={icon} size={40} /></div>
+      <h2>{title}</h2>
+      {message && <p className="muted">{message}</p>}
+      <div className="row wrap center gap8">
+        {actionLabel && onAction && <button className="btn filled" onClick={onAction}>{actionLabel}</button>}
+        {secondaryLabel && onSecondary && <button className="btn text" onClick={onSecondary}>{secondaryLabel}</button>}
+      </div>
+    </div>
+  );
+}
+
+export function InfoCard({ icon, title, message, actionLabel, onAction, secondaryLabel, onSecondary }: {
+  icon: string; title: string; message: string; actionLabel?: string; onAction?: () => void; secondaryLabel?: string; onSecondary?: () => void;
+}) {
+  return (
+    <section className="card info-card">
+      <div className="row gap8 center-v">
+        <Icon name={icon} className="muted" />
+        <h3 className="title-m">{title}</h3>
+      </div>
+      <p className="muted body-m">{message}</p>
+      {(actionLabel || secondaryLabel) && (
+        <div className="row wrap gap8">
+          {actionLabel && onAction && <button className="btn text" onClick={onAction}>{actionLabel}</button>}
+          {secondaryLabel && onSecondary && <button className="btn text" onClick={onSecondary}>{secondaryLabel}</button>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function Swatch({ argb, size = 32, label, selected, onClick }: { argb: number; size?: number; label?: string; selected?: boolean; onClick?: () => void }) {
+  const style = { width: size, height: size, background: cssColor(argb) };
+  if (onClick) {
+    return (
+      <button type="button" className={'swatch' + (selected ? ' selected' : '')} style={style} onClick={onClick} aria-label={label} aria-pressed={selected}>
+        {selected && <Icon name="check" size={Math.min(20, size * 0.5)} className="swatch-check" />}
+      </button>
+    );
+  }
+  return <span className={'swatch' + (selected ? ' selected' : '')} style={style} role={label ? 'img' : undefined} aria-label={label} />;
+}
+
+export function ColorBar({ colors, height = 10, label }: { colors: ItemColor[]; height?: number; label?: string }) {
+  const total = colors.reduce((a, c) => a + c.proportion, 0) || 1;
+  return (
+    <div className="colorbar" style={{ height }} role="img" aria-label={label ?? 'Colour proportions'}>
+      {colors.map((c, i) => (
+        <span key={i} style={{ flexGrow: c.proportion / total, background: cssColor(c.argb) }} />
+      ))}
+    </div>
+  );
+}
+
+export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: string; alt: string; className?: string; fit?: 'cover' | 'contain' }) {
+  const url = usePhotoUrl(imageId);
+  return (
+    <div className={'photo ' + (className ?? '')}>
+      {url ? <img src={url} alt={alt} style={{ objectFit: fit }} draggable={false} /> : <span className="photo-ph" aria-label={alt} role="img" />}
+    </div>
+  );
+}
+
+export function ItemThumb({ item, showDetails = true, onClick }: { item: ClothingItem; showDetails?: boolean; onClick?: () => void }) {
+  return (
+    <button className="thumb" onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${SLOT_NAME[itemSlot(item)]}. Opens the item.`}>
+      <Photo imageId={item.imageId} alt="" className="thumb-photo" />
+      {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
+      {item.colors.length > 0 && <ColorBar colors={item.colors} height={6} />}
+      {showDetails && (
+        <span className="thumb-text">
+          <span className="thumb-name">{displayName(item)}</span>
+          <span className="thumb-sub">{item.colors.length ? nameOf(item.colors[0].argb) : SLOT_NAME[itemSlot(item)]}</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- dialogs / sheets
+
+export function Sheet({ title, onClose, children, labelledBy }: { title: string; onClose: () => void; children: ReactNode; labelledBy?: string }) {
+  const id = useId();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    const onCancel = (e: Event) => {
+      e.preventDefault();
+      onClose();
+    };
+    d?.addEventListener('cancel', onCancel);
+    return () => d?.removeEventListener('cancel', onCancel);
+  }, [onClose]);
+  return (
+    <dialog ref={ref} className="sheet" aria-labelledby={labelledBy ?? id} onClick={(e) => e.target === ref.current && onClose()}>
+      <div className="sheet-body">
+        <div className="sheet-handle" aria-hidden="true" />
+        <div className="row center-v">
+          <h2 id={id} className="title-l grow">{title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function Confirm({ title, message, confirmLabel, cancelLabel = 'Cancel', onConfirm, onCancel }: {
+  title: string; message?: string; confirmLabel: string; cancelLabel?: string; onConfirm: () => void; onCancel: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} className="alert" role="alertdialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onCancel(); }}>
+      <h2 className="title-l">{title}</h2>
+      {message && <p className="body-m muted">{message}</p>}
+      <div className="row end gap8">
+        <button className="btn text" onClick={onCancel}>{cancelLabel}</button>
+        <button className="btn text danger" onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    </dialog>
+  );
+}
+
+export function Chip({ selected, onClick, children, icon }: { selected?: boolean; onClick: () => void; children: ReactNode; icon?: string }) {
+  return (
+    <button type="button" className={'chip' + (selected ? ' selected' : '')} aria-pressed={!!selected} onClick={onClick}>
+      {selected ? <Icon name="check" size={16} /> : icon ? <Icon name={icon} size={16} /> : null}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange, label }: { options: [T, string][]; value: T | null; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+          {value === v && <Icon name="check" size={16} />}
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- outfits
+
+export function ScoreBadge({ total }: { total: number }) {
+  const tier = scoreTier(total);
+  return (
+    <div className={'score-badge tier-' + tier.toLowerCase()} role="img" aria-label={`Score ${total} out of 100, ${scoreLabel(total)}`}>
+      <span className="score-num">{total}</span>
+      <span className="score-den">/ 100</span>
+    </div>
+  );
+}
+
+export function ReasonList({ reasons }: { reasons: ScoreReason[] }) {
+  return (
+    <ul className="reasons">
+      {reasons.map((r, i) => (
+        <li key={i} className={'reason ' + r.impact.toLowerCase()} aria-label={`${r.impact === 'POSITIVE' ? 'Plus' : r.impact === 'NEGATIVE' ? 'Minus' : 'Note'}: ${r.text}`}>
+          <Icon name={r.impact === 'POSITIVE' ? 'thumbUp' : r.impact === 'NEGATIVE' ? 'thumbDown' : 'info'} size={16} />
+          <span>{r.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function OutfitCard({ outfit, title, saved, onToggleSave, footer, maxCollapsed = 3 }: {
+  outfit: Outfit; title?: string; saved?: boolean; onToggleSave?: () => void; footer?: ReactNode; maxCollapsed?: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const score = outfit.score;
+  const scored = !isUnscored(score);
+  const missing = missingText(outfit);
+  const pal = palette(outfit);
+  const regionId = useId();
+  return (
+    <article className="card outfit-card" data-key={outfitKey(outfit)} aria-label={title ?? 'Outfit'}>
+      <div className="row center-v gap12">
+        {scored && <ScoreBadge total={score.total} />}
+        <div className="grow">
+          {title && <h3 className="title-m">{title}</h3>}
+          <p className="body-s muted">{[scored ? scoreLabel(score.total) : null, pieceCount(outfit)].filter(Boolean).join(' · ')}</p>
+        </div>
+        {saved != null && onToggleSave && (
+          <button className="icon-btn" onClick={onToggleSave} aria-pressed={saved} aria-label={saved ? 'Remove from saved outfits' : 'Save outfit'}>
+            <Icon name={saved ? 'bookmark' : 'bookmarkOutline'} />
+          </button>
+        )}
+      </div>
+      {missing && (
+        <p className="row gap6 center-v error-text label-l">
+          <Icon name="warning" size={18} /> {missing} — not a full outfit yet
+        </p>
+      )}
+      <div className="garments">
+        {orderedItems(outfit).map((it) => (
+          <div className="garment" key={it.id}>
+            <ItemThumb item={it} showDetails={false} />
+            <span className="label-s muted">{SLOT_NAME[itemSlot(it)]}</span>
+          </div>
+        ))}
+      </div>
+      {pal.length > 0 && <ColorBar colors={pal} height={12} label="Colour palette of the outfit" />}
+      {score.reasons.length > 0 && <ReasonList reasons={expanded ? score.reasons : score.reasons.slice(0, maxCollapsed)} />}
+      {scored && (
+        <>
+          <button className="btn text small" aria-expanded={expanded} aria-controls={regionId} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Hide score details' : 'Why this score'} <Icon name={expanded ? 'up' : 'down'} size={18} />
+          </button>
+          {expanded && (
+            <div id={regionId} className="breakdown">
+              {components(score).length === 0 && <p className="body-s muted">No detailed breakdown for this outfit.</p>}
+              {components(score).map(([label, v]) => {
+                const pct = Math.round(v * 100);
+                return (
+                  <div key={label} aria-label={`${label} ${pct} percent`} role="group">
+                    <div className="row label-l"><span className="grow">{label}</span><span>{pct}%</span></div>
+                    <div className="bar"><span style={{ width: `${pct}%` }} /></div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+      {footer && <div className="card-footer">{footer}</div>}
+    </article>
+  );
+}
+
+export function PriorityLabel({ priority }: { priority: GapSuggestion['priority'] }) {
+  return <span className={'priority p-' + priority.toLowerCase()}>{priorityLabel(priority)}</span>;
+}
+
+export function GapSummary({ gap, swatch = 44 }: { gap: GapSuggestion; swatch?: number }) {
+  return (
+    <div className="row gap12 top">
+      <Swatch argb={gap.color.argb} size={swatch} label={`Suggested colour: ${gap.color.name}`} />
+      <div className="grow col gap4">
+        <h3 className="title-m">{gapTitle(gap)}</h3>
+        <PriorityLabel priority={gap.priority} />
+        <p className="body-m">{gap.reason}</p>
+      </div>
+    </div>
+  );
+}
+
+export function GapCard({ gap }: { gap: GapSuggestion }) {
+  const o = gap.completesOutfit;
+  return (
+    <section className="card gap-card">
+      <GapSummary gap={gap} />
+      {o && o.items.length > 0 && (
+        <>
+          <p className="label-l muted">Completes this outfit</p>
+          <div className="row gap6 center-v scroll-x">
+            {orderedItems(o).map((it) => (
+              <div className="mini" key={it.id}><ItemThumb item={it} showDetails={false} /></div>
+            ))}
+            <Icon name="plus" className="muted" />
+            <span className="mini mini-gap" role="img" aria-label={`Plus the suggested ${gapTitle(gap)}`}>
+              <Swatch argb={gap.color.argb} size={28} />
+            </span>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+export const outfitIsComplete = isComplete;
