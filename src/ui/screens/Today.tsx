@@ -4,6 +4,7 @@ import {
   type Formality, type GeoLocation, type Outfit, type WeatherCondition, type WeatherSnapshot,
 } from '../../engine/model';
 import { loadProfile, saveProfile, toggleSavedOutfit } from '../../data/db';
+import { localDay, preferFresh, toggleWornToday, wornOn } from '../wear';
 import {
   LocationPermissionError, LocationUnavailableError, OfflineError, clearManualOverride, conditionLabel, currentPosition, fetchCurrent,
   rainLabel, searchCities, setManualOverride,
@@ -139,6 +140,9 @@ export function TodayScreen({ data }: { data: AppData }) {
   );
   const savedKeys = new Set(data.saved.map((s) => [...s.itemIds].sort((a, b) => a - b).join('-')));
   const toggleSave = (o: Outfit) => toggleSavedOutfit(o.items.map((i) => i.id)).catch(() => toast("Couldn't update saved outfits. Please try again."));
+  const today = localDay();
+  const worn = (o: Outfit) => wornOn(data.wears, o.items.map((i) => i.id), today) != null;
+  const wear = { worn, toggle: (o: Outfit) => toggleWornToday(o, data.wears) };
 
   return (
     <div className="screen">
@@ -234,11 +238,14 @@ export function TodayScreen({ data }: { data: AppData }) {
           </section>
         )}
 
+        {data.items.length > 0 && (
+          <button className="btn outlined" onClick={() => go('trip')}><Icon name="luggage" size={18} /> Plan a trip</button>
+        )}
         <h2 className="title-l">Outfits for today</h2>
         <div className="row wrap gap8" role="group" aria-label="Occasion">
           {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}
         </div>
-        <OutfitsSection data={data} state={outfits} retry={retry} savedKeys={savedKeys} toggleSave={toggleSave} />
+        <OutfitsSection data={data} state={outfits} retry={retry} savedKeys={savedKeys} toggleSave={toggleSave} wear={wear} />
 
         {!(data.items.length === 0 && data.saved.length === 0) && (
           <>
@@ -246,7 +253,7 @@ export function TodayScreen({ data }: { data: AppData }) {
             {saved.state === 'loading' ? <Loading text="Loading saved outfits…" />
               : saved.state === 'error' ? <p className="body-m error-text">{saved.message}</p>
                 : saved.value.length === 0 ? <p className="body-m muted">Tap the bookmark on an outfit to keep it here.</p>
-                  : saved.value.map((o) => <OutfitCard key={'s-' + outfitKey(o)} outfit={o} title="Saved outfit" saved onToggleSave={() => toggleSave(o)} />)}
+                  : saved.value.map((o) => <OutfitCard key={'s-' + outfitKey(o)} outfit={o} title="Saved outfit" saved onToggleSave={() => toggleSave(o)} wornToday={worn(o)} onToggleWorn={() => wear.toggle(o)} />)}
           </>
         )}
       </main>
@@ -273,8 +280,9 @@ export function TodayScreen({ data }: { data: AppData }) {
   );
 }
 
-function OutfitsSection({ data, state, retry, savedKeys, toggleSave }: {
+function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear }: {
   data: AppData; state: ReturnType<typeof useAsync<Outfit[]>>[0]; retry: () => void; savedKeys: Set<string>; toggleSave: (o: Outfit) => void;
+  wear: { worn: (o: Outfit) => boolean; toggle: (o: Outfit) => void };
 }) {
   if (data.loaded && data.items.length === 0)
     return (
@@ -283,7 +291,8 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave }: {
     );
   if (state.state === 'loading') return <Loading text="Putting outfits together…" />;
   if (state.state === 'error') return <InfoCard icon="sparkle" title={state.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
-  const outfits = state.value;
+  // Clothes worn in the last few days move down the list (scores are unchanged).
+  const outfits = preferFresh(state.value, data.wears);
   const updating = state.updating && <div className="progress" role="progressbar" aria-label="Updating outfits" />;
   if (outfits.length === 0)
     return (
@@ -308,13 +317,14 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave }: {
     <>
       {updating}
       {outfits.map((o, i) => (
-        <OutfitCard key={outfitKey(o)} outfit={o} title={i === 0 ? 'Top pick' : `Option ${i + 1}`} saved={savedKeys.has(outfitKey(o))} onToggleSave={() => toggleSave(o)} />
+        <OutfitCard key={outfitKey(o)} outfit={o} title={i === 0 ? 'Top pick' : `Option ${i + 1}`} saved={savedKeys.has(outfitKey(o))} onToggleSave={() => toggleSave(o)}
+          wornToday={isComplete(o) ? wear.worn(o) : undefined} onToggleWorn={() => wear.toggle(o)} />
       ))}
     </>
   );
 }
 
-function CitySheet({ canUseDevice, onClose, onSelect, onUseDevice }: {
+export function CitySheet({ canUseDevice, onClose, onSelect, onUseDevice }: {
   canUseDevice: boolean; onClose: () => void; onSelect: (g: GeoLocation) => void; onUseDevice: () => void;
 }) {
   const [query, setQuery] = useState('');

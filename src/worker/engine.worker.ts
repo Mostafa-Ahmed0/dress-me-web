@@ -2,6 +2,7 @@
 // Runs the outfit engine and the pixel analysis off the main thread.
 import { personalPalette } from '../engine/analyzer';
 import { findGaps, gapsForOutfit, outfitsAround, outfitsForWeather, scoreOutfit } from '../engine/engine';
+import { planTrip } from '../engine/trip';
 import { extractColors } from '../image/garment';
 import { regionPixels, robustColor, sampleSkin } from '../image/skin';
 
@@ -12,6 +13,7 @@ const handlers: Record<string, (...a: never[]) => unknown> = {
   gapsForOutfit,
   scoreOutfit,
   personalPalette,
+  planTrip,
   extractColors: (px: Uint32Array, w: number, h: number) => extractColors(px, w, h, 5),
   sampleSkin: (px: Uint32Array, w: number, h: number, l: number, t: number, r: number, b: number) => {
     const reg = regionPixels(px, w, h, l, t, r, b);

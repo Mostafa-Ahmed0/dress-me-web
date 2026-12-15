@@ -1,7 +1,7 @@
 // App-wide state: everything in browser storage, reloaded whenever a write notifies.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { ClothingItem, SavedOutfit, UserProfile } from '../engine/model';
-import { allItems, allSavedOutfits, getImage, loadProfile, loadWeather, onChange, type StoredWeather } from '../data/db';
+import type { ClothingItem, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
+import { allItems, allSavedOutfits, allWears, getImage, loadProfile, loadWeather, onChange, type StoredWeather } from '../data/db';
 
 let version = 0;
 onChange(() => {
@@ -20,6 +20,8 @@ export interface AppData {
   error: string | null;
   items: ClothingItem[];
   saved: SavedOutfit[];
+  /** Wear log, newest day first. */
+  wears: WearEntry[];
   profile: UserProfile;
   weather: StoredWeather;
 }
@@ -32,13 +34,14 @@ export function useAppData(): AppData {
     error: null,
     items: [],
     saved: [],
+    wears: [],
     profile: loadProfile(),
     weather: loadWeather(),
   }));
   useEffect(() => {
     let live = true;
-    Promise.all([allItems(), allSavedOutfits()])
-      .then(([items, saved]) => live && setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, profile: loadProfile(), weather: loadWeather() })))
+    Promise.all([allItems(), allSavedOutfits(), allWears()])
+      .then(([items, saved, wears]) => live && setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, wears, profile: loadProfile(), weather: loadWeather() })))
       .catch(() => live && setData((d) => ({ ...d, loaded: true, error: "Couldn't load your wardrobe." })));
     return () => {
       live = false;

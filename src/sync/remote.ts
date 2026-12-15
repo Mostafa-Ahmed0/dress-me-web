@@ -1,0 +1,60 @@
+// RemoteSync on Supabase (tables and bucket from supabase/migrations). Row level security limits every
+// query to the signed-in user, so user_id is only ever the caller's own.
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PushRow, RemoteRow, RemoteSync, RemoteTable } from './engine';
+
+const PAGE = 500;
+export const PHOTO_BUCKET = 'photos';
+
+export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
+  return {
+    async pull(table: RemoteTable, since: string | null): Promise<RemoteRow[]> {
+      const out: RemoteRow[] = [];
+      const cols = table === 'profiles' ? 'data, modified_at, server_updated_at' : `id, data, deleted, modified_at, server_updated_at${table === 'items' ? ', photo_path' : ''}`;
+      for (let from = 0; ; from += PAGE) {
+        let q = sb.from(table).select(cols).order('server_updated_at', { ascending: true }).range(from, from + PAGE - 1);
+        if (since) q = q.gte('server_updated_at', since);
+        const { data, error } = await q;
+        if (error) throw new Error(error.message);
+        const rows = (data ?? []) as unknown as RemoteRow[];
+        out.push(...(table === 'profiles' ? rows.map((r) => ({ ...r, id: userId, deleted: false })) : rows));
+        if (rows.length < PAGE) return out;
+      }
+    },
+
+    async push(table: RemoteTable, rows: PushRow[]) {
+      if (!rows.length) return;
+      const body =
+        table === 'profiles'
+          ? rows.map((r) => ({ user_id: userId, data: r.data, modified_at: r.modified_at }))
+          : rows.map((r) => ({ user_id: userId, ...r }));
+      const { error } = await sb.from(table).upsert(body, { onConflict: table === 'profiles' ? 'user_id' : 'user_id,id' });
+      if (error) throw new Error(error.message);
+    },
+
+    async uploadPhoto(path: string, photo: Blob) {
+      const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, photo, { upsert: true, contentType: 'image/jpeg' });
+      if (error) throw new Error(error.message);
+    },
+
+    async removePhoto(path: string) {
+      await sb.storage.from(PHOTO_BUCKET).remove([path]);
+    },
+
+    async downloadPhoto(path: string) {
+      const { data, error } = await sb.storage.from(PHOTO_BUCKET).download(path);
+      return error ? null : data;
+    },
+  };
+}
+
+/** Removes every photo of the signed-in user (before deleting the account). */
+export async function removeAllPhotos(sb: SupabaseClient, userId: string) {
+  for (;;) {
+    const { data, error } = await sb.storage.from(PHOTO_BUCKET).list(userId, { limit: 1000 });
+    if (error) throw new Error(error.message);
+    if (!data?.length) return;
+    const { error: e2 } = await sb.storage.from(PHOTO_BUCKET).remove(data.map((f) => `${userId}/${f.name}`));
+    if (e2) throw new Error(e2.message);
+  }
+}

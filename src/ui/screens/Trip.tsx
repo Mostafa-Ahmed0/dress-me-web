@@ -1,0 +1,144 @@
+// Trip packing planner: destination + dates -> daily forecast -> one outfit per day and a small
+// packing list (engine/trip.ts). Nothing is stored; the forecast comes from Open-Meteo.
+import { useState } from 'react';
+import { CONDITION_NAME, SLOT_NAME, displayName, geoLabel, itemSlot, type GeoLocation } from '../../engine/model';
+import type { TripPlan } from '../../engine/trip';
+import { fetchTripForecast, OfflineError, TRIP_HORIZON_DAYS } from '../../data/weather';
+import { engine } from '../../worker/client';
+import { Icon, InfoCard, Loading, OutfitCard, Photo, TopBar } from '../components';
+import { temperature } from '../format';
+import { back, go, type AppData } from '../store';
+import { addDays, localDay, parseDay } from '../wear';
+import { CitySheet } from './Today';
+
+const MAX_DAYS = 14;
+
+type Status = { s: 'idle' } | { s: 'loading' } | { s: 'error'; message: string } | { s: 'done'; plan: TripPlan; place: GeoLocation };
+
+export function TripScreen({ data }: { data: AppData }) {
+  const today = localDay();
+  const lastStart = addDays(today, TRIP_HORIZON_DAYS - 1);
+  const [place, setPlace] = useState<GeoLocation | null>(data.profile.location ?? null);
+  const [start, setStart] = useState(today);
+  const [nights, setNights] = useState(3);
+  const [picking, setPicking] = useState(false);
+  const [status, setStatus] = useState<Status>({ s: 'idle' });
+  const [packed, setPacked] = useState<Set<number>>(new Set());
+  const unit = data.profile.temperatureUnit;
+
+  // Days = nights + 1 (travel days included), capped by the forecast horizon.
+  const wantedEnd = addDays(start, nights);
+  const end = wantedEnd > lastStart ? lastStart : wantedEnd;
+  const clipped = end !== wantedEnd;
+
+  const plan = async () => {
+    if (!place) return;
+    setStatus({ s: 'loading' });
+    setPacked(new Set());
+    try {
+      const days = await fetchTripForecast(place, start, end);
+      const p = await engine.planTrip(data.items, data.profile, days);
+      setStatus({ s: 'done', plan: p, place });
+    } catch (e) {
+      setStatus({ s: 'error', message: e instanceof OfflineError ? "You're offline. Connect to get the forecast." : "Couldn't get the forecast. Try again." });
+    }
+  };
+  const toggle = (id: number) => setPacked((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  });
+  const dayLabel = (d: string) => parseDay(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+  return (
+    <div className="screen">
+      <TopBar title="Plan a trip" onBack={() => back('today')} />
+      <main className="content col gap16">
+        {data.loaded && data.items.length === 0 ? (
+          <InfoCard icon="wardrobe" title="Your wardrobe is empty" message="Add some clothes first; the planner packs from your own wardrobe."
+            actionLabel="Go to Wardrobe" onAction={() => go('wardrobe')} />
+        ) : (
+          <section className="card col gap12" aria-label="Trip details">
+            <button className="row gap8 center-v list-row" onClick={() => setPicking(true)}>
+              <Icon name="place" />
+              <span className="col grow">
+                <span className="label-l muted">Destination</span>
+                <span className="body-l">{place ? geoLabel(place) : 'Choose a city'}</span>
+              </span>
+              <Icon name="search" size={20} />
+            </button>
+            <div className="row gap12 wrap">
+              <label className="field grow">
+                <span className="label-l">First day</span>
+                <input type="date" value={start} min={today} max={lastStart} onChange={(e) => e.target.value && setStart(e.target.value)} />
+              </label>
+              <label className="field">
+                <span className="label-l">Nights</span>
+                <span className="row gap8 center-v">
+                  <button className="icon-btn" onClick={() => setNights(Math.max(0, nights - 1))} disabled={nights <= 0} aria-label="One night fewer">−</button>
+                  <output className="title-m" aria-live="polite">{nights}</output>
+                  <button className="icon-btn" onClick={() => setNights(Math.min(MAX_DAYS - 1, nights + 1))} disabled={nights >= MAX_DAYS - 1} aria-label="One night more">+</button>
+                </span>
+              </label>
+            </div>
+            {clipped && <p className="body-s muted">Forecasts only reach {dayLabel(lastStart)}, so the plan covers up to that day.</p>}
+            <button className="btn filled" disabled={!place || status.s === 'loading'} onClick={plan}><Icon name="luggage" size={18} /> Plan outfits</button>
+          </section>
+        )}
+
+        {status.s === 'loading' && <Loading text="Checking the forecast and packing…" />}
+        {status.s === 'error' && <InfoCard icon="cloudOff" title={status.message} message="Your wardrobe is safe." actionLabel="Try again" onAction={plan} />}
+        {status.s === 'done' && (
+          status.plan.packing.length === 0 ? (
+            <InfoCard icon="sparkle" title="No complete outfit for this weather" message="Add a top, a bottom (or a dress) and shoes that suit the forecast."
+              actionLabel="See what's missing" onAction={() => go('suggestions')} />
+          ) : (
+            <>
+              <section className="col gap8" aria-labelledby="pack-h">
+                <h2 id="pack-h" className="title-l">Pack {status.plan.packing.length} {status.plan.packing.length === 1 ? 'piece' : 'pieces'}</h2>
+                <p className="body-s muted">For {status.plan.days.length} {status.plan.days.length === 1 ? 'day' : 'days'} in {geoLabel(status.place)}. Tick items as they go in the bag.</p>
+                <ul className="col gap4">
+                  {status.plan.packing.map(({ item, days }) => (
+                    <li key={item.id}>
+                      <label className="row gap12 center-v list-row">
+                        <input type="checkbox" checked={packed.has(item.id)} onChange={() => toggle(item.id)} />
+                        <Photo imageId={item.imageId} alt="" className="mini-thumb" />
+                        <span className="col grow">
+                          <span className="body-m">{displayName(item)}</span>
+                          <span className="label-s muted">{SLOT_NAME[itemSlot(item)]} · {days.length === status.plan.days.length ? 'every day' : `${days.length} ${days.length === 1 ? 'day' : 'days'}`}</span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <h2 className="title-l section-gap">Day by day</h2>
+              {status.plan.days.map((d) => (
+                <section key={d.date} className="col gap8" aria-label={dayLabel(d.date)}>
+                  <p className="row gap8 center-v label-l">
+                    <Icon name="calendar" size={18} />
+                    <span className="grow">{dayLabel(d.date)}</span>
+                    <span className="muted">
+                      {d.weather.dailyMinC != null && d.weather.dailyMaxC != null
+                        ? `${temperature(d.weather.dailyMinC, unit)}–${temperature(d.weather.dailyMaxC, unit)}`
+                        : temperature(d.weather.temperatureC, unit)}
+                      , {CONDITION_NAME[d.weather.condition].toLowerCase()}
+                      {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% rain` : ''}
+                    </span>
+                  </p>
+                  {d.outfit ? <OutfitCard outfit={d.outfit} maxCollapsed={2} />
+                    : <p className="body-m muted">No complete outfit in your wardrobe for this day's weather.</p>}
+                </section>
+              ))}
+            </>
+          )
+        )}
+      </main>
+      {picking && (
+        <CitySheet canUseDevice={false} onClose={() => setPicking(false)} onUseDevice={() => setPicking(false)}
+          onSelect={(g) => { setPlace(g); setPicking(false); setStatus({ s: 'idle' }); }} />
+      )}
+    </div>
+  );
+}

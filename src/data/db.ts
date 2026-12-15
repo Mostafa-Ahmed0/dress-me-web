@@ -1,15 +1,32 @@
-// Browser storage: IndexedDB for items, photos (Blobs) and saved outfits; localStorage for the profile,
-// the weather cache and small UI flags. Nothing leaves the browser.
+// Browser storage: IndexedDB for items, photos (Blobs), saved outfits and the wear log; localStorage for the
+// profile, the weather cache and small UI flags. Nothing leaves the browser unless the user signs in to sync
+// (src/sync/): every write here also records a pending change, which the sync pushes when signed in.
 import { openDB, type IDBPDatabase } from 'idb';
-import { emptyProfile, type ClothingItem, type SavedOutfit, type UserProfile, type WeatherSnapshot } from '../engine/model';
+import { emptyProfile, type ClothingItem, type SavedOutfit, type UserProfile, type WearEntry, type WeatherSnapshot } from '../engine/model';
 
 const DB_NAME = 'wardrobe-match';
-const DB_VERSION = 1;
+const DB_VERSION = 3; // 2: wear log; 3: sync ids (uid, modifiedAt) and the pending-changes store
+
+export type SyncTable = 'items' | 'outfits' | 'wears';
+export const SYNC_TABLES: SyncTable[] = ['items', 'outfits', 'wears'];
+
+/** A local change not yet pushed: the record [uid] of [table] was saved or deleted at [modifiedAt]. */
+export interface PendingChange {
+  key: string; // `${table}:${uid}`
+  table: SyncTable;
+  uid: string;
+  deleted: boolean;
+  modifiedAt: number;
+  /** Items only: the photo still has to be uploaded. */
+  photo?: boolean;
+}
 
 interface Schema {
-  items: { key: number; value: ClothingItem };
+  items: { key: number; value: ClothingItem; indexes: { uid: string } };
   images: { key: string; value: { id: string; blob: Blob } };
-  outfits: { key: number; value: SavedOutfit };
+  outfits: { key: number; value: SavedOutfit; indexes: { uid: string } };
+  wears: { key: number; value: WearEntry; indexes: { date: string; uid: string } };
+  pending: { key: string; value: PendingChange };
 }
 
 let dbp: Promise<IDBPDatabase<Schema>> | null = null;
@@ -17,10 +34,27 @@ let dbp: Promise<IDBPDatabase<Schema>> | null = null;
 export function db(): Promise<IDBPDatabase<Schema>> {
   if (!dbp) {
     dbp = openDB<Schema>(DB_NAME, DB_VERSION, {
-      upgrade(d) {
-        d.createObjectStore('items', { keyPath: 'id', autoIncrement: true });
-        d.createObjectStore('images', { keyPath: 'id' });
-        d.createObjectStore('outfits', { keyPath: 'id', autoIncrement: true });
+      upgrade(d, oldVersion, _newVersion, tx) {
+        if (oldVersion < 1) {
+          d.createObjectStore('items', { keyPath: 'id', autoIncrement: true });
+          d.createObjectStore('images', { keyPath: 'id' });
+          d.createObjectStore('outfits', { keyPath: 'id', autoIncrement: true });
+        }
+        if (oldVersion < 2) d.createObjectStore('wears', { keyPath: 'id', autoIncrement: true }).createIndex('date', 'date');
+        if (oldVersion < 3) {
+          d.createObjectStore('pending', { keyPath: 'key' });
+          const now = Date.now();
+          for (const name of SYNC_TABLES) {
+            const store = tx.objectStore(name);
+            store.createIndex('uid', 'uid', { unique: true });
+            // Give existing records a sync id. They are not marked pending: the first sign-in pushes everything.
+            void store.openCursor().then(async function step(c): Promise<void> {
+              if (!c) return;
+              await c.update({ ...c.value, uid: c.value.uid ?? crypto.randomUUID(), modifiedAt: c.value.modifiedAt ?? now });
+              return step(await c.continue());
+            });
+          }
+        }
       },
     });
   }
@@ -33,6 +67,21 @@ export const onChange = (fn: () => void) => {
   return () => listeners.delete(fn);
 };
 export const notify = () => listeners.forEach((l) => l());
+
+// ---------------------------------------------------------------- pending changes
+
+type AnyTx = { objectStore(name: 'pending'): { get(k: string): Promise<PendingChange | undefined>; put(v: PendingChange): Promise<unknown> } };
+
+/** Records that [uid] of [table] changed. Called inside the transaction that makes the change. */
+async function markPending(tx: AnyTx, table: SyncTable, uid: string | undefined, deleted: boolean, modifiedAt: number, photo = false) {
+  if (!uid) return;
+  const key = `${table}:${uid}`;
+  const prev = await tx.objectStore('pending').get(key);
+  // A photo not uploaded yet stays owed until the item is deleted.
+  await tx.objectStore('pending').put({ key, table, uid, deleted, modifiedAt, photo: !deleted && (photo || !!prev?.photo) });
+}
+
+export const pendingTx = markPending;
 
 // ---------------------------------------------------------------- items
 
@@ -48,38 +97,62 @@ export async function getItem(id: number): Promise<ClothingItem | undefined> {
 export async function addItem(item: ClothingItem, photo: Blob): Promise<number> {
   const d = await db();
   const imageId = item.imageId || crypto.randomUUID();
-  const tx = d.transaction(['items', 'images'], 'readwrite');
+  const tx = d.transaction(['items', 'images', 'pending'], 'readwrite');
   await tx.objectStore('images').put({ id: imageId, blob: photo });
   const { id: _omit, ...rest } = item;
   void _omit;
+  const uid = item.uid ?? crypto.randomUUID();
+  const modifiedAt = Date.now();
   // In-line key with a key generator: IndexedDB assigns `id` and writes it into the stored record.
-  const id = (await tx.objectStore('items').add({ ...rest, imageId } as ClothingItem)) as number;
+  const id = (await tx.objectStore('items').add({ ...rest, imageId, uid, modifiedAt } as ClothingItem)) as number;
+  await markPending(tx, 'items', uid, false, modifiedAt, true);
   await tx.done;
   notify();
   return id;
 }
 
 export async function updateItem(item: ClothingItem): Promise<void> {
-  await (await db()).put('items', item);
+  const tx = (await db()).transaction(['items', 'pending'], 'readwrite');
+  const stored = await tx.objectStore('items').get(item.id);
+  const uid = item.uid ?? stored?.uid ?? crypto.randomUUID();
+  const modifiedAt = Date.now();
+  await tx.objectStore('items').put({ ...item, uid, modifiedAt });
+  await markPending(tx, 'items', uid, false, modifiedAt);
+  await tx.done;
   notify();
 }
 
 export async function deleteItem(id: number): Promise<void> {
   const d = await db();
   const item = await d.get('items', id);
-  const tx = d.transaction(['items', 'images', 'outfits'], 'readwrite');
+  const now = Date.now();
+  const tx = d.transaction(['items', 'images', 'outfits', 'wears', 'pending'], 'readwrite');
   await tx.objectStore('items').delete(id);
   if (item?.imageId) await tx.objectStore('images').delete(item.imageId);
+  await markPending(tx, 'items', item?.uid, true, now);
   // Saved outfits lose the deleted garment (they may become incomplete), as on Android.
   let cursor = await tx.objectStore('outfits').openCursor();
   while (cursor) {
     const o = cursor.value;
     if (o.itemIds.includes(id)) {
       const rest = o.itemIds.filter((x: number) => x !== id);
-      if (rest.length) await cursor.update({ ...o, itemIds: rest });
+      if (rest.length) await cursor.update({ ...o, itemIds: rest, modifiedAt: now });
       else await cursor.delete();
+      await markPending(tx, 'outfits', o.uid, !rest.length, now);
     }
     cursor = await cursor.continue();
+  }
+  // Wear entries forget the deleted garment too; an entry with nothing left is removed.
+  let wc = await tx.objectStore('wears').openCursor();
+  while (wc) {
+    const w = wc.value;
+    if (w.itemIds.includes(id)) {
+      const rest = w.itemIds.filter((x: number) => x !== id);
+      if (rest.length) await wc.update({ ...w, itemIds: rest, modifiedAt: now });
+      else await wc.delete();
+      await markPending(tx, 'wears', w.uid, !rest.length, now);
+    }
+    wc = await wc.continue();
   }
   await tx.done;
   notify();
@@ -96,17 +169,59 @@ export async function allSavedOutfits(): Promise<SavedOutfit[]> {
 }
 
 export async function toggleSavedOutfit(itemIds: number[]): Promise<void> {
-  const d = await db();
+  const tx = (await db()).transaction(['outfits', 'pending'], 'readwrite');
   const key = [...itemIds].sort((a, b) => a - b).join('-');
-  const existing = (await d.getAll('outfits')).find((o) => [...o.itemIds].sort((a, b) => a - b).join('-') === key);
-  if (existing) await d.delete('outfits', existing.id);
-  else await d.add('outfits', { itemIds, name: null, createdAt: Date.now() } as unknown as SavedOutfit);
+  const existing = (await tx.objectStore('outfits').getAll()).find((o) => [...o.itemIds].sort((a, b) => a - b).join('-') === key);
+  const now = Date.now();
+  if (existing) {
+    await tx.objectStore('outfits').delete(existing.id);
+    await markPending(tx, 'outfits', existing.uid, true, now);
+  } else {
+    const uid = crypto.randomUUID();
+    await tx.objectStore('outfits').add({ itemIds, name: null, createdAt: now, uid, modifiedAt: now } as unknown as SavedOutfit);
+    await markPending(tx, 'outfits', uid, false, now);
+  }
+  await tx.done;
+  notify();
+}
+
+// ---------------------------------------------------------------- wear log
+
+export async function allWears(): Promise<WearEntry[]> {
+  return (await (await db()).getAll('wears')).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+}
+
+/** Logs [itemIds] as worn on [date]. The same set of items on the same day is stored once. */
+export async function logWear(itemIds: number[], date: string): Promise<number> {
+  const tx = (await db()).transaction(['wears', 'pending'], 'readwrite');
+  const key = [...itemIds].sort((a, b) => a - b).join('-');
+  const sameDay = await tx.objectStore('wears').index('date').getAll(date);
+  const existing = sameDay.find((w) => [...w.itemIds].sort((a, b) => a - b).join('-') === key);
+  if (existing) return existing.id;
+  const now = Date.now();
+  const uid = crypto.randomUUID();
+  const id = (await tx.objectStore('wears').add({ date, itemIds: [...new Set(itemIds)], createdAt: now, uid, modifiedAt: now } as unknown as WearEntry)) as number;
+  await markPending(tx, 'wears', uid, false, now);
+  await tx.done;
+  notify();
+  return id;
+}
+
+export async function deleteWear(id: number): Promise<void> {
+  const tx = (await db()).transaction(['wears', 'pending'], 'readwrite');
+  const w = await tx.objectStore('wears').get(id);
+  await tx.objectStore('wears').delete(id);
+  await markPending(tx, 'wears', w?.uid, true, Date.now());
+  await tx.done;
   notify();
 }
 
 // ---------------------------------------------------------------- profile & small values
 
 const PROFILE_KEY = 'wm.profile';
+/** When the profile was last changed here (epoch ms), and whether that change still has to be pushed. */
+const PROFILE_MODIFIED_KEY = 'wm.profileModifiedAt';
+const PROFILE_DIRTY_KEY = 'wm.profileDirty';
 const WEATHER_KEY = 'wm.weather';
 export const PROMPT_KEY = 'wm.profilePromptDismissed';
 
@@ -132,7 +247,41 @@ export function loadProfile(): UserProfile {
 }
 export function saveProfile(p: UserProfile) {
   writeJson(PROFILE_KEY, p);
+  writeJson(PROFILE_MODIFIED_KEY, Date.now());
+  writeJson(PROFILE_DIRTY_KEY, true);
   notify();
+}
+
+/** The profile's sync state: when it was last changed here and whether that is not pushed yet. */
+export function profileSyncState(): { modifiedAt: number; dirty: boolean } {
+  return { modifiedAt: readJson<number>(PROFILE_MODIFIED_KEY) ?? 0, dirty: readJson<boolean>(PROFILE_DIRTY_KEY) ?? false };
+}
+/** Marks the profile as pushed, unless it changed again since [modifiedAt]. */
+export function profilePushed(modifiedAt: number) {
+  if ((readJson<number>(PROFILE_MODIFIED_KEY) ?? 0) === modifiedAt) writeJson(PROFILE_DIRTY_KEY, null);
+}
+/** Stores a profile pulled from the account (not a local change). */
+export function storePulledProfile(p: UserProfile, modifiedAt: number) {
+  writeJson(PROFILE_KEY, p);
+  writeJson(PROFILE_MODIFIED_KEY, modifiedAt);
+  writeJson(PROFILE_DIRTY_KEY, null);
+  notify();
+}
+/** Marks the profile as changed so that the next sync pushes it (first sign-in). */
+export function markProfileDirty() {
+  if (readJson<number>(PROFILE_MODIFIED_KEY) == null) writeJson(PROFILE_MODIFIED_KEY, 0);
+  writeJson(PROFILE_DIRTY_KEY, true);
+}
+/** Forgets the profile (sign-out with "remove from this device"). */
+export function clearProfile() {
+  for (const k of [PROFILE_KEY, PROFILE_MODIFIED_KEY, PROFILE_DIRTY_KEY]) writeJson(k, null);
+}
+
+export function readJsonValue<T>(key: string): T | null {
+  return readJson<T>(key);
+}
+export function writeJsonValue(key: string, value: unknown) {
+  writeJson(key, value);
 }
 
 export interface StoredWeather {
@@ -176,9 +325,11 @@ export async function requestPersistence(): Promise<'persisted' | 'best-effort' 
   }
 }
 
+/** Empties every store, pending changes included (nothing is pushed for what was cleared). */
 export async function clearAll(): Promise<void> {
   const d = await db();
-  const tx = d.transaction(['items', 'images', 'outfits'], 'readwrite');
-  await Promise.all([tx.objectStore('items').clear(), tx.objectStore('images').clear(), tx.objectStore('outfits').clear()]);
+  const names = ['items', 'images', 'outfits', 'wears', 'pending'] as const;
+  const tx = d.transaction([...names], 'readwrite');
+  await Promise.all(names.map((s) => tx.objectStore(s).clear()));
   await tx.done;
 }

@@ -2,6 +2,7 @@
 // stale result never overwrites a newer one (like transformLatest on Android).
 import type { ClothingItem, GapSuggestion, ItemColor, NamedColor, Outfit, OutfitScore, UserProfile } from '../engine/model';
 import type { MatchContext } from '../engine/scorer';
+import type { TripDay, TripPlan } from '../engine/trip';
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -42,6 +43,7 @@ export const engine = {
   gapsForOutfit: (o: Outfit, items: ClothingItem[], ctx: MatchContext) => call<GapSuggestion[]>('gapsForOutfit', [o, items, ctx]),
   scoreOutfit: (o: Outfit, ctx: MatchContext) => call<OutfitScore>('scoreOutfit', [o, ctx]),
   personalPalette: (p: UserProfile) => call<NamedColor[]>('personalPalette', [p]),
+  planTrip: (items: ClothingItem[], p: UserProfile, days: TripDay[]) => call<TripPlan>('planTrip', [items, p, days]),
   extractColors: (px: Uint32Array, w: number, h: number) => call<ItemColor[]>('extractColors', [px, w, h]),
   sampleSkin: (px: Uint32Array, w: number, h: number, r: { left: number; top: number; right: number; bottom: number }) =>
     call<number | null>('sampleSkin', [px, w, h, r.left, r.top, r.right, r.bottom]),

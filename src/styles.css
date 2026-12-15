@@ -164,6 +164,7 @@ img { display: block; max-width: 100%; }
 .btn.small { min-height: 44px; padding: 0 8px; align-self: flex-start; }
 .btn.filled { background: var(--primary); color: var(--on-primary); }
 .btn.outlined { border: 1px solid var(--outline); }
+.btn.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
 .btn.text { padding: 0 12px; }
 .btn.danger { color: var(--error); }
 .btn.wide { width: 100%; max-width: 360px; }
@@ -305,7 +306,7 @@ input[type='checkbox'][role='switch']::after { content: ''; position: absolute; 
 input[type='checkbox'][role='switch']:checked { background: var(--primary); border-color: var(--primary); }
 input[type='checkbox'][role='switch']:checked::after { transform: translateX(20px); background: var(--on-primary); }
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field input[type='text'], .input-wrap { min-height: 52px; border: 1px solid var(--outline); border-radius: 6px; padding: 0 12px; background: transparent; font-size: 16px; }
+.field input[type='text'], .field input[type='date'], .input-wrap { min-height: 52px; border: 1px solid var(--outline); border-radius: 6px; padding: 0 12px; background: transparent; font-size: 16px; }
 .input-wrap { display: flex; align-items: center; gap: 8px; }
 .input-wrap input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 16px; min-height: 48px; }
 .list-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; background: transparent; cursor: pointer; text-align: left; border-bottom: 1px solid var(--outline-variant); }
@@ -345,3 +346,25 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---------------------------------------------------------------- wear history */
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-head { text-align: center; padding-bottom: 2px; }
+.cal-day { position: relative; aspect-ratio: 1; border: 0; border-radius: var(--radius-s); background: var(--sc-low); color: var(--on-bg); padding: 0; overflow: hidden; font: inherit; cursor: pointer; }
+.cal-day:disabled { opacity: .35; cursor: default; }
+.cal-day.today { outline: 2px solid var(--outline); outline-offset: -2px; }
+.cal-day.sel { outline: 3px solid var(--primary); outline-offset: -3px; }
+.cal-thumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cal-num { position: absolute; left: 4px; top: 2px; font-size: 12px; font-weight: 600; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+.icon-btn.flip svg { transform: scaleX(-1); }
+.btn.start { align-self: flex-start; }
+.list-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 6px 0; min-height: 48px; cursor: pointer; }
+.mini-thumb { width: 44px; height: 44px; border-radius: var(--radius-s); object-fit: cover; flex: none; }
+
+/* Account and sync */
+.btn.filled.danger { background: var(--error); color: var(--surface); }
+.divider-text { display: flex; align-items: center; gap: 12px; }
+.divider-text::before, .divider-text::after { content: ''; flex: 1; border-top: 1px solid var(--outline-variant, var(--outline)); }
+fieldset.plain { border: 0; padding: 0; margin: 0; }
+fieldset.plain label { min-height: 44px; }
+.sync-chip { display: inline-flex; align-items: center; gap: 6px; }

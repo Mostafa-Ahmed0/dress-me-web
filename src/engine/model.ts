@@ -138,6 +138,10 @@ export interface ClothingItem {
   seasons: Season[];
   favorite: boolean;
   createdAt: number;
+  /** Sync id (UUID), the same on every device; set by the storage layer. */
+  uid?: string;
+  /** When the user last changed this record (epoch ms); set by the storage layer. */
+  modifiedAt?: number;
 }
 
 export function newItem(p: Partial<ClothingItem> & { category: Category }): ClothingItem {
@@ -294,6 +298,22 @@ export interface SavedOutfit {
   name: string | null;
   itemIds: number[];
   createdAt: number;
+  /** Sync id (UUID), the same on every device; set by the storage layer. */
+  uid?: string;
+  /** When the user last changed this record (epoch ms); set by the storage layer. */
+  modifiedAt?: number;
+}
+
+/** One "I wore this" entry: the items worn on a local calendar day (YYYY-MM-DD). */
+export interface WearEntry {
+  id: number;
+  date: string;
+  itemIds: number[];
+  createdAt: number;
+  /** Sync id (UUID), the same on every device; set by the storage layer. */
+  uid?: string;
+  /** When the user last changed this record (epoch ms); set by the storage layer. */
+  modifiedAt?: number;
 }
 
 export interface NamedColor {

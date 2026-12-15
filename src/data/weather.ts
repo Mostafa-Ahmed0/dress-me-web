@@ -117,6 +117,67 @@ export async function searchCities(query: string, signal?: AbortSignal, max = 10
   return parseGeocoding(await getJson(geocodingUrl(q, Math.min(100, Math.max(1, max)), lang), signal));
 }
 
+// ---------------------------------------------------------------- trip forecast (daily, up to 16 days)
+
+/** Open-Meteo forecasts at most 16 days ahead (today + 15). */
+export const TRIP_HORIZON_DAYS = 16;
+
+export function tripForecastUrl(lat: number, lon: number, startDate: string, endDate: string): string {
+  const q = new URLSearchParams({
+    latitude: roundCoordinate(lat),
+    longitude: roundCoordinate(lon),
+    daily: 'weather_code,temperature_2m_min,temperature_2m_max,apparent_temperature_min,apparent_temperature_max,precipitation_probability_max,precipitation_sum,wind_speed_10m_max',
+    start_date: startDate,
+    end_date: endDate,
+    timezone: 'auto',
+  });
+  return `${FORECAST_URL}?${q}`;
+}
+
+/** Daily forecast -> one snapshot per day, weighted to daytime (0.6 max + 0.4 min). */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function parseTripForecast(body: any, locationName: string | null, fetchedAt: number): { date: string; weather: WeatherSnapshot }[] {
+  if (!body || typeof body !== 'object') throw new WeatherServiceError('Unexpected response from Open-Meteo');
+  if (body.error) throw new WeatherServiceError(body.reason ?? 'Open-Meteo returned an error');
+  const d = body.daily;
+  const dates: unknown[] = d?.time ?? [];
+  const num = (k: string, i: number): number | null => (typeof d?.[k]?.[i] === 'number' ? d[k][i] : null);
+  const out: { date: string; weather: WeatherSnapshot }[] = [];
+  dates.forEach((date, i) => {
+    const lo = num('temperature_2m_min', i);
+    const hi = num('temperature_2m_max', i);
+    if (typeof date !== 'string' || lo == null || hi == null) return;
+    const alo = num('apparent_temperature_min', i) ?? lo;
+    const ahi = num('apparent_temperature_max', i) ?? hi;
+    const condition = wmoToCondition(num('weather_code', i));
+    const p = num('precipitation_probability_max', i) ?? 0;
+    out.push({
+      date,
+      weather: {
+        temperatureC: 0.6 * hi + 0.4 * lo,
+        feelsLikeC: 0.6 * ahi + 0.4 * alo,
+        precipitationProbability: Math.min(100, Math.max(0, Math.round(p))),
+        isRaining: isWet(condition) || (num('precipitation_sum', i) ?? 0) >= 1,
+        // The daily maximum overstates the wind most of the day.
+        windKph: 0.7 * (num('wind_speed_10m_max', i) ?? 0),
+        condition,
+        locationName,
+        fetchedAt,
+        isManualOverride: false,
+        dailyMinC: lo,
+        dailyMaxC: hi,
+      },
+    });
+  });
+  if (!out.length) throw new WeatherServiceError('Forecast has no days');
+  return out;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export async function fetchTripForecast(place: GeoLocation, startDate: string, endDate: string) {
+  return parseTripForecast(await getJson(tripForecastUrl(place.latitude, place.longitude, startDate, endDate)), place.name, Date.now());
+}
+
 export function setManualOverride(temperatureC: number, condition: WeatherCondition) {
   const s = loadWeather();
   const wet = isWet(condition);

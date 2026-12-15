@@ -4,6 +4,7 @@ import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME
 import { deleteItem, getImage, updateItem } from '../../data/db';
 import { photoPixels } from '../../image/photo';
 import { engine } from '../../worker/client';
+import { relativeDay, wearStats } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, Loading, Photo, Swatch, TopBar } from '../components';
 import { warmthLabel } from '../format';
 import { back, go, toast, usePhotoUrl, type AppData } from '../store';
@@ -122,6 +123,10 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               {attr('Seasons', item.seasons.length === 0 ? 'Any season' : SEASONS.filter((s) => item.seasons.includes(s)).map((s) => SEASON_NAME[s]).join(', '))}
               {attr('Favourite', item.favorite ? 'Yes' : 'No')}
               {attr('Added', new Date(item.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }))}
+              {(() => {
+                const s = wearStats(data.wears).get(item.id);
+                return attr('Worn', s ? `${s.count} ${s.count === 1 ? 'time' : 'times'} · last ${relativeDay(s.last)}` : 'Not logged yet');
+              })()}
             </section>
           </div>
         )}

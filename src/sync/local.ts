@@ -1,0 +1,188 @@
+// LocalSync on this browser's storage (src/data/db.ts).
+import {
+  SYNC_TABLES,
+  db,
+  getImage,
+  loadProfile,
+  markProfileDirty,
+  notify,
+  pendingTx,
+  profilePushed,
+  profileSyncState,
+  readJsonValue,
+  storePulledProfile,
+  writeJsonValue,
+  type PendingChange,
+  type SyncTable,
+} from '../data/db';
+import type { ClothingItem, SavedOutfit, WearEntry } from '../engine/model';
+import type { LocalSync, RemoteRow, RemoteTable } from './engine';
+import {
+  decodeItem,
+  decodeOutfit,
+  decodeProfile,
+  decodeWear,
+  encodeItem,
+  encodeOutfit,
+  encodeProfile,
+  encodeWear,
+  type ItemData,
+  type OutfitData,
+  type ProfileData,
+  type WearData,
+} from './format';
+
+const STATE_KEY = 'wm.sync';
+type State = ReturnType<LocalSync['state']>;
+
+async function uidMaps() {
+  const items = await (await db()).getAll('items');
+  const uidOf = new Map(items.map((i) => [i.id, i.uid]));
+  const idOf = new Map(items.filter((i) => i.uid).map((i) => [i.uid as string, i.id]));
+  return { uidOf: (id: number) => uidOf.get(id), idOf: (uid: string) => idOf.get(uid) };
+}
+
+export const browserLocalSync: LocalSync = {
+  state() {
+    return readJsonValue<State>(STATE_KEY) ?? { userId: null, cursors: {} };
+  },
+  setState(s) {
+    writeJsonValue(STATE_KEY, s);
+  },
+
+  async markAllPending() {
+    const tx = (await db()).transaction([...SYNC_TABLES, 'pending'], 'readwrite');
+    for (const table of SYNC_TABLES) {
+      for (const r of await tx.objectStore(table).getAll()) {
+        let uid = r.uid;
+        if (!uid) {
+          uid = crypto.randomUUID();
+          await tx.objectStore(table).put({ ...r, uid, modifiedAt: r.modifiedAt ?? Date.now() } as never);
+        }
+        await pendingTx(tx, table, uid, false, r.modifiedAt ?? Date.now(), table === 'items');
+      }
+    }
+    await tx.done;
+    markProfileDirty();
+  },
+
+  async pending() {
+    return (await db()).getAll('pending');
+  },
+
+  async read(p, withPhoto) {
+    const d = await db();
+    const rec = await d.getFromIndex(p.table, 'uid', p.uid);
+    if (!rec) return null;
+    if (p.table === 'items') {
+      const it = rec as ClothingItem;
+      return { data: encodeItem(it), photo: withPhoto ? ((await getImage(it.imageId)) ?? null) : undefined };
+    }
+    const { uidOf } = await uidMaps();
+    return { data: p.table === 'outfits' ? encodeOutfit(rec as SavedOutfit, uidOf) : encodeWear(rec as WearEntry, uidOf) };
+  },
+
+  async pushed(p) {
+    const tx = (await db()).transaction('pending', 'readwrite');
+    const now = await tx.store.get(p.key);
+    if (now && now.modifiedAt === p.modifiedAt && now.deleted === p.deleted) await tx.store.delete(p.key);
+    await tx.done;
+  },
+
+  async apply(table, rows, photo) {
+    // Photos are fetched before the write transaction (IndexedDB transactions cannot wait on the network).
+    const d = await db();
+    const photos = new Map<string, Blob>();
+    if (table === 'items') {
+      for (const r of rows) {
+        if (r.deleted || !r.photo_path) continue;
+        const local = await d.getFromIndex('items', 'uid', r.id);
+        if (local && (await getImage(local.imageId))) continue;
+        const pend = await d.get('pending', `items:${r.id}`);
+        if (pend && pend.modifiedAt > Date.parse(r.modified_at)) continue;
+        const b = await photo(r.photo_path);
+        if (b) photos.set(r.id, b);
+      }
+    }
+    const { idOf } = await uidMaps();
+    const tx = d.transaction([table, 'images', 'pending', 'outfits', 'wears'], 'readwrite');
+    const store = tx.objectStore(table);
+    for (const r of rows) {
+      const remoteAt = Date.parse(r.modified_at);
+      const key = `${table}:${r.id}`;
+      const pend = await tx.objectStore('pending').get(key);
+      if (pend && pend.modifiedAt > remoteAt) continue; // a newer local edit wins; it is pushed next
+      if (pend) await tx.objectStore('pending').delete(key);
+      const local = (await store.index('uid').get(r.id)) as (ClothingItem & SavedOutfit & WearEntry) | undefined;
+      if (local && (local.modifiedAt ?? 0) > remoteAt) continue;
+      if (r.deleted) {
+        if (local) {
+          await store.delete(local.id);
+          if (table === 'items') await removeItemLocally(tx, local.id, local.imageId, remoteAt);
+        }
+        continue;
+      }
+      const base = { uid: r.id, modifiedAt: remoteAt };
+      if (table === 'items') {
+        const imageId = local?.imageId ?? crypto.randomUUID();
+        const it = decodeItem(r.data as ItemData, { ...base, id: local?.id as number, imageId });
+        if (!it) continue;
+        const b = photos.get(r.id);
+        if (b) await tx.objectStore('images').put({ id: imageId, blob: b });
+        const { id, ...rest } = it;
+        await store.put((local ? it : rest) as never);
+        void id;
+      } else {
+        const decoded =
+          table === 'outfits'
+            ? decodeOutfit(r.data as OutfitData, idOf, { ...base, id: local?.id as number })
+            : decodeWear(r.data as WearData, idOf, { ...base, id: local?.id as number });
+        if (!decoded) {
+          if (local) await store.delete(local.id); // all of its items are gone
+          continue;
+        }
+        const { id, ...rest } = decoded;
+        await store.put((local ? decoded : rest) as never);
+        void id;
+      }
+    }
+    await tx.done;
+    notify();
+  },
+
+  profile() {
+    const s = profileSyncState();
+    return { data: encodeProfile(loadProfile()), modifiedAt: s.modifiedAt, dirty: s.dirty };
+  },
+  applyProfile(row: RemoteRow) {
+    const s = profileSyncState();
+    const remoteAt = Date.parse(row.modified_at);
+    if (s.dirty && s.modifiedAt > remoteAt) return;
+    if (!s.dirty && s.modifiedAt >= remoteAt) return;
+    storePulledProfile(decodeProfile(row.data as ProfileData, loadProfile()), remoteAt);
+  },
+  profilePushed(modifiedAt) {
+    profilePushed(modifiedAt);
+  },
+};
+
+/** An item deleted on another device: drop its photo, and drop it from saved outfits and the wear log. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function removeItemLocally(t: any, id: number, imageId: string, at: number) {
+  if (imageId) await t.objectStore('images').delete(imageId);
+  for (const name of ['outfits', 'wears'] as SyncTable[]) {
+    let c = await t.objectStore(name).openCursor();
+    while (c) {
+      const v = c.value as { itemIds: number[]; uid?: string };
+      if (v.itemIds.includes(id)) {
+        const rest = v.itemIds.filter((x) => x !== id);
+        if (rest.length) await c.update({ ...v, itemIds: rest, modifiedAt: at });
+        else await c.delete();
+        await pendingTx(t, name, v.uid, !rest.length, at);
+      }
+      c = await c.continue();
+    }
+  }
+}
+
+export type { PendingChange, RemoteTable };

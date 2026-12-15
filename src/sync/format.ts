@@ -1,0 +1,153 @@
+// The JSON stored in the account's `data` column, shared by the web and Android apps (see
+// supabase/SYNC_FORMAT.md). Colours travel as "#RRGGBB" so that signed (Kotlin Int) and unsigned (JS)
+// ARGB values agree; items are referred to by sync id (uid), never by a device's local numeric id.
+import {
+  CATEGORIES,
+  type Category,
+  type ClothingItem,
+  type Formality,
+  type GeoLocation,
+  type Pattern,
+  type SavedOutfit,
+  type Season,
+  type TemperatureUnit,
+  type Undertone,
+  type UserProfile,
+  type WearEntry,
+} from '../engine/model';
+
+export const FORMAT_VERSION = 1;
+
+export interface ItemData {
+  v: number;
+  name: string | null;
+  category: Category;
+  colors: { color: string; proportion: number }[];
+  warmth: number;
+  formality: Formality;
+  pattern: Pattern;
+  waterResistant: boolean;
+  seasons: Season[];
+  favorite: boolean;
+  createdAt: number;
+}
+
+export interface OutfitData {
+  v: number;
+  name: string | null;
+  items: string[];
+  createdAt: number;
+}
+
+export interface WearData {
+  v: number;
+  date: string;
+  items: string[];
+  createdAt: number;
+}
+
+export interface ProfileData {
+  v: number;
+  skinTone: string | null;
+  undertone: Undertone | null;
+  favoriteColors: string[];
+  avoidColors: string[];
+  temperatureUnit: TemperatureUnit;
+  location: GeoLocation | null;
+  onboardingComplete: boolean;
+}
+
+export const toHex = (argb: number) => '#' + ((argb >>> 0) & 0xffffff).toString(16).padStart(6, '0').toUpperCase();
+export function fromHex(hex: string): number {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(hex);
+  if (!m) throw new Error(`Bad colour ${hex}`);
+  return (0xff000000 | parseInt(m[1], 16)) >>> 0;
+}
+
+export function encodeItem(it: ClothingItem): ItemData {
+  return {
+    v: FORMAT_VERSION,
+    name: it.name,
+    category: it.category,
+    colors: it.colors.map((c) => ({ color: toHex(c.argb), proportion: c.proportion })),
+    warmth: it.warmth,
+    formality: it.formality,
+    pattern: it.pattern,
+    waterResistant: it.waterResistant,
+    seasons: it.seasons,
+    favorite: it.favorite,
+    createdAt: it.createdAt,
+  };
+}
+
+/** The item described by [d], or null if it cannot be used here (e.g. a category from a newer app). */
+export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId' | 'uid' | 'modifiedAt'>): ClothingItem | null {
+  if (!d || !CATEGORIES.includes(d.category)) return null;
+  try {
+    return {
+      ...base,
+      name: d.name ?? null,
+      category: d.category,
+      colors: (d.colors ?? []).map((c) => ({ argb: fromHex(c.color), proportion: Math.fround(Math.min(1, Math.max(0, c.proportion))) })),
+      warmth: Math.min(5, Math.max(1, Math.round(d.warmth))),
+      formality: d.formality,
+      pattern: d.pattern,
+      waterResistant: !!d.waterResistant,
+      seasons: d.seasons ?? [],
+      favorite: !!d.favorite,
+      createdAt: d.createdAt ?? Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function encodeOutfit(o: SavedOutfit, uidOf: (id: number) => string | undefined): OutfitData {
+  return { v: FORMAT_VERSION, name: o.name, items: o.itemIds.map(uidOf).filter((u): u is string => !!u), createdAt: o.createdAt };
+}
+
+export function decodeOutfit(d: OutfitData, idOf: (uid: string) => number | undefined, base: Pick<SavedOutfit, 'id' | 'uid' | 'modifiedAt'>): SavedOutfit | null {
+  const itemIds = (d?.items ?? []).map(idOf).filter((x): x is number => x != null);
+  if (!itemIds.length) return null;
+  return { ...base, name: d.name ?? null, itemIds, createdAt: d.createdAt ?? Date.now() };
+}
+
+export function encodeWear(w: WearEntry, uidOf: (id: number) => string | undefined): WearData {
+  return { v: FORMAT_VERSION, date: w.date, items: w.itemIds.map(uidOf).filter((u): u is string => !!u), createdAt: w.createdAt };
+}
+
+export function decodeWear(d: WearData, idOf: (uid: string) => number | undefined, base: Pick<WearEntry, 'id' | 'uid' | 'modifiedAt'>): WearEntry | null {
+  const itemIds = (d?.items ?? []).map(idOf).filter((x): x is number => x != null);
+  if (!itemIds.length || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
+  return { ...base, date: d.date, itemIds, createdAt: d.createdAt ?? Date.now() };
+}
+
+export function encodeProfile(p: UserProfile): ProfileData {
+  return {
+    v: FORMAT_VERSION,
+    skinTone: p.skinTone == null ? null : toHex(p.skinTone),
+    undertone: p.undertone,
+    favoriteColors: p.favoriteColors.map(toHex),
+    avoidColors: p.avoidColors.map(toHex),
+    temperatureUnit: p.temperatureUnit,
+    location: p.location,
+    onboardingComplete: p.onboardingComplete,
+  };
+}
+
+export function decodeProfile(d: ProfileData, current: UserProfile): UserProfile {
+  try {
+    return {
+      ...current,
+      skinTone: d.skinTone == null ? null : fromHex(d.skinTone),
+      undertone: d.undertone ?? null,
+      favoriteColors: (d.favoriteColors ?? []).map(fromHex),
+      avoidColors: (d.avoidColors ?? []).map(fromHex),
+      temperatureUnit: d.temperatureUnit ?? current.temperatureUnit,
+      location: d.location ?? null,
+      onboardingComplete: !!d.onboardingComplete,
+    };
+  } catch {
+    return current;
+  }
+}

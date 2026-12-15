@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, displayName, isComplete, outfitKey, type GapSuggestion, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
+import { localDay, preferFresh, toggleWornToday, wornOn } from '../wear';
 import { engine } from '../../worker/client';
 import { ColorBar, EmptyState, GapSummary, Icon, InfoCard, ItemThumb, Loading, OutfitCard, TopBar } from '../components';
 import { temperature } from '../format';
@@ -80,13 +81,15 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
                 {!outfits.value.some(isComplete) && (
                   <InfoCard icon="sparkle" title="No complete outfit yet" message="These are the closest combinations. Open “Better with…” to see what's missing." />
                 )}
-                {outfits.value.map((o, i) => (
+                {preferFresh(outfits.value, data.wears).map((o, i) => (
                   <OutfitCard
                     key={outfitKey(o)}
                     outfit={o}
                     title={i === 0 ? 'Best match' : `Option ${i + 1}`}
                     saved={savedKeys.has(outfitKey(o))}
                     onToggleSave={() => toggleSave(o)}
+                    wornToday={isComplete(o) ? wornOn(data.wears, o.items.map((x) => x.id), localDay()) != null : undefined}
+                    onToggleWorn={() => toggleWornToday(o, data.wears)}
                     footer={<BetterWith outfit={o} state={gaps[outfitKey(o)]} onLoad={() => loadGaps(o)} />}
                   />
                 ))}

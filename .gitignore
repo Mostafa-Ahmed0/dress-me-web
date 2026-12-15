@@ -6,3 +6,12 @@ test-results/
 blob-report/
 *.log
 *.tsbuildinfo
+
+# Real-photo test set (third-party photos, kept local)
+qa/realphotos/
+qa/myphotos/
+qa/realphotos-report.*
+
+# Local Supabase settings (see .env.example)
+.env.local
+.env.*.local

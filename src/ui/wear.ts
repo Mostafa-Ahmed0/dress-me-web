@@ -1,0 +1,118 @@
+// Wear log helpers (same rules as Android ui/wear/WearRules.kt). Not part of the engine: the engine's
+// scores stay untouched; the UI only re-orders suggestions so that clothes worn in the last few days
+// come later, and shows wear counts.
+import { itemSlot, type ClothingItem, type Outfit, type WearEntry } from '../engine/model';
+import { deleteWear, logWear } from '../data/db';
+import { toast } from './store';
+
+/** Local calendar day as YYYY-MM-DD. */
+export function localDay(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export function parseDay(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+export function addDays(day: string, n: number): string {
+  const d = parseDay(day);
+  d.setDate(d.getDate() + n);
+  return localDay(d);
+}
+
+/** Whole days from [from] to [to] (both YYYY-MM-DD). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000);
+}
+
+export interface WearStat {
+  count: number;
+  /** Most recent day worn. */
+  last: string;
+}
+
+export function wearStats(wears: WearEntry[]): Map<number, WearStat> {
+  const out = new Map<number, WearStat>();
+  for (const w of wears) {
+    for (const id of new Set(w.itemIds)) {
+      const s = out.get(id);
+      if (!s) out.set(id, { count: 1, last: w.date });
+      else {
+        s.count++;
+        if (w.date > s.last) s.last = w.date;
+      }
+    }
+  }
+  return out;
+}
+
+/** Score points an item worn [days] ago costs when re-ordering. Only visible clothing counts. */
+const RECENCY_PENALTY = [6, 5, 3, 2];
+const MAX_PENALTY = 10;
+const COUNTED_SLOTS = new Set(['TOP', 'BOTTOM', 'ONE_PIECE', 'MID_LAYER']);
+
+export function recencyPenalty(items: ClothingItem[], stats: Map<number, WearStat>, today: string): number {
+  let p = 0;
+  for (const it of items) {
+    if (!COUNTED_SLOTS.has(itemSlot(it))) continue;
+    const s = stats.get(it.id);
+    if (!s) continue;
+    const days = daysBetween(s.last, today);
+    if (days >= 0 && days < RECENCY_PENALTY.length) p += RECENCY_PENALTY[days];
+  }
+  return Math.min(MAX_PENALTY, p);
+}
+
+/** Stable re-order: score minus the recency penalty. Scores shown to the user are unchanged. */
+export function preferFresh(outfits: Outfit[], wears: WearEntry[], today = localDay()): Outfit[] {
+  if (!wears.length) return outfits;
+  const stats = wearStats(wears);
+  return outfits
+    .map((o, i) => ({ o, i, k: o.score.total - recencyPenalty(o.items, stats, today) }))
+    .sort((a, b) => b.k - a.k || a.i - b.i)
+    .map((x) => x.o);
+}
+
+/** Wear entry for exactly these items on [day], if logged. */
+export function wornOn(wears: WearEntry[], itemIds: number[], day: string): WearEntry | undefined {
+  const key = [...itemIds].sort((a, b) => a - b).join('-');
+  return wears.find((w) => w.date === day && [...w.itemIds].sort((a, b) => a - b).join('-') === key);
+}
+
+/** "today", "yesterday", "3 days ago", "on 4 Nov". */
+export function relativeDay(day: string, today = localDay()): string {
+  const n = daysBetween(day, today);
+  if (n === 0) return 'today';
+  if (n === 1) return 'yesterday';
+  if (n > 1 && n < 7) return `${n} days ago`;
+  return 'on ' + parseDay(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: n > 300 ? 'numeric' : undefined });
+}
+
+/** Items not worn in [days] days (or never), oldest-added first among never-worn. */
+export function idleItems(items: ClothingItem[], wears: WearEntry[], days = 30, today = localDay()) {
+  const stats = wearStats(wears);
+  return items
+    .map((it) => ({ it, s: stats.get(it.id) }))
+    .filter(({ s }) => !s || daysBetween(s.last, today) >= days)
+    .sort((a, b) => (a.s?.last ?? '').localeCompare(b.s?.last ?? '') || a.it.createdAt - b.it.createdAt);
+}
+
+/** Logs the outfit as worn today, or removes today's entry if it is already logged. */
+export async function toggleWornToday(o: Outfit, wears: WearEntry[]): Promise<void> {
+  const ids = o.items.map((i) => i.id);
+  const today = localDay();
+  try {
+    const existing = wornOn(wears, ids, today);
+    if (existing) {
+      await deleteWear(existing.id);
+      toast('Removed from today.');
+    } else {
+      await logWear(ids, today);
+      toast('Logged as worn today.');
+    }
+  } catch {
+    toast("Couldn't update your wear log. Please try again.");
+  }
+}

@@ -8,7 +8,8 @@ import { circleToNormRect, fitImage } from '../../image/skin';
 import { engine } from '../../worker/client';
 import { Confirm, Icon, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
-import { toast, useAsync, type AppData } from '../store';
+import { accountsConfigured, useAccount } from '../../sync/account';
+import { go, toast, useAsync, type AppData } from '../store';
 
 const colourName = (argb: number) => knownName(argb) ?? nameOf(argb);
 
@@ -371,6 +372,7 @@ function ColorGridSheet({ kind, selected, other, onToggle, onClose }: { kind: 'F
 }
 
 function DataCard({ count }: { count: number }) {
+  const acct = useAccount();
   const [persist, setPersist] = useState<string | null>(null);
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [pending, setPending] = useState<File | null>(null);
@@ -409,7 +411,10 @@ function DataCard({ count }: { count: number }) {
     }
   };
   return (
-    <Section title="Your data" subtitle="Everything is stored only in this browser on this device. Clearing site data or uninstalling the browser deletes it.">
+    <Section title="Your data" subtitle={acct.user ? 'Stored in this browser and synced to your account.' : 'Everything is stored only in this browser on this device. Clearing site data or uninstalling the browser deletes it.'}>
+      <button className="btn tonal start" onClick={() => go('account')} data-testid="open-account">
+        <Icon name={acct.user ? 'cloud' : 'account'} size={18} /> {acct.user ? `Account and sync: ${acct.user.email ?? 'signed in'}` : accountsConfigured ? 'Sign in to sync across devices' : 'Account and sync'}
+      </button>
       <p className="body-s muted" data-testid="persist-state">
         {persist === 'persisted' ? 'The browser has agreed to keep this data.' : persist === 'best-effort' ? 'The browser may clear this data if space runs low. Export a backup now and then.' : 'Export a backup now and then; browser storage can be cleared.'}
       </p>

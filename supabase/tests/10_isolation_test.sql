@@ -1,0 +1,97 @@
+-- Isolation and sync-rule tests. Each check raises an exception on failure; the run stops at the first.
+\set ON_ERROR_STOP on
+insert into auth.users values ('00000000-0000-0000-0000-00000000000a'), ('00000000-0000-0000-0000-00000000000b');
+
+create function pg_temp.as_user(u text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(u, ''), false);
+  execute 'set role ' || case when u is null then 'anon' else 'authenticated' end;
+end $$;
+create function pg_temp.expect(ok boolean, what text) returns void language plpgsql as $$
+begin
+  if not ok then raise exception 'FAILED: %', what; end if;
+  raise notice 'ok - %', what;
+end $$;
+
+-- A writes an item, an outfit, a wear and a profile.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.items (user_id, id, data, photo_path, modified_at)
+  values ('00000000-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111', '{"name":"navy tee"}', '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.jpg', '2026-12-01 10:00+00');
+insert into public.outfits (user_id, id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', gen_random_uuid(), '{}', now());
+insert into public.wears (user_id, id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', gen_random_uuid(), '{}', now());
+insert into public.profiles (user_id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', '{}', now());
+insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.jpg');
+select pg_temp.expect((select count(*) from public.items) = 1, 'owner sees own item');
+reset role;
+
+-- B sees and changes nothing of A's.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect((select count(*) from public.items) = 0, 'other user sees no items');
+select pg_temp.expect((select count(*) from public.outfits) + (select count(*) from public.wears) + (select count(*) from public.profiles) = 0, 'other user sees no outfits, wears or profile');
+select pg_temp.expect((select count(*) from storage.objects) = 0, 'other user sees no photos');
+update public.items set data = '{"name":"hacked"}', modified_at = now() + interval '1 minute';
+delete from public.items;
+delete from storage.objects;
+do $$ begin
+  insert into public.items (user_id, id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', gen_random_uuid(), '{}', now());
+  raise exception 'FAILED: insert as another user was allowed';
+exception when insufficient_privilege then raise notice 'ok - cannot insert rows for another user';
+end $$;
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000a/x.jpg');
+  raise exception 'FAILED: upload into another user''s folder was allowed';
+exception when insufficient_privilege then raise notice 'ok - cannot upload into another user''s folder';
+end $$;
+insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000b/own.jpg');
+select pg_temp.expect(true, 'can upload into own folder');
+reset role;
+select pg_temp.expect((select data->>'name' from public.items) = 'navy tee', 'other user could not update or delete');
+select pg_temp.expect((select count(*) from storage.objects where name like '00000000-0000-0000-0000-00000000000a/%') = 1, 'other user could not delete photos');
+
+-- Anonymous: nothing.
+select pg_temp.as_user(null);
+do $$ begin
+  perform count(*) from public.items;
+  raise exception 'FAILED: anon could read items';
+exception when insufficient_privilege then raise notice 'ok - anon cannot read';
+end $$;
+do $$ begin
+  perform public.delete_account();
+  raise exception 'FAILED: anon could call delete_account';
+exception when insufficient_privilege then raise notice 'ok - anon cannot delete accounts';
+end $$;
+reset role;
+
+-- Newest edit wins.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update public.items set data = '{"name":"older edit"}', modified_at = '2026-12-01 09:00+00';
+select pg_temp.expect((select data->>'name' from public.items) = 'navy tee', 'older edit is ignored');
+insert into public.items (user_id, id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111', '{"name":"older upsert"}', '2026-12-01 08:00+00')
+  on conflict (user_id, id) do update set data = excluded.data, modified_at = excluded.modified_at;
+select pg_temp.expect((select data->>'name' from public.items) = 'navy tee', 'older upsert is ignored');
+update public.items set data = '{"name":"newer edit"}', modified_at = '2026-12-01 11:00+00';
+select pg_temp.expect((select data->>'name' from public.items) = 'newer edit', 'newer edit is applied');
+update public.items set data = null, deleted = true, modified_at = '2026-12-01 12:00+00';
+select pg_temp.expect((select deleted from public.items), 'tombstone is stored');
+update public.items set data = '{"name":"stale resurrect"}', deleted = false, modified_at = '2026-12-01 11:30+00';
+select pg_temp.expect((select deleted from public.items), 'an older edit cannot undo a deletion');
+update public.items set modified_at = now() + interval '1 day';
+select pg_temp.expect((select modified_at from public.items) <= now() + interval '10 minutes', 'future client clocks are clamped');
+do $$ begin
+  update public.items set user_id = '00000000-0000-0000-0000-00000000000b';
+  raise exception 'FAILED: user_id could change';
+exception when others then
+  if sqlerrm like 'FAILED%' then raise; end if;
+  raise notice 'ok - user_id cannot change';
+end $$;
+select pg_temp.expect((select server_updated_at from public.items) > now() - interval '1 minute', 'server_updated_at is set by the server');
+reset role;
+
+-- Delete account removes everything of A's and nothing of B's.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.delete_account();
+reset role;
+select pg_temp.expect((select count(*) from auth.users where id = '00000000-0000-0000-0000-00000000000a') = 0, 'account deleted');
+select pg_temp.expect((select count(*) from public.items) + (select count(*) from public.outfits) + (select count(*) from public.wears) + (select count(*) from public.profiles) = 0, 'all of the user''s rows deleted');
+select pg_temp.expect((select count(*) from auth.users) = 1, 'other accounts untouched');
+\echo ALL SUPABASE TESTS PASSED

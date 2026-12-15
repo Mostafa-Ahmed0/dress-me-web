@@ -45,6 +45,12 @@ const P: Record<string, string> = {
   lock: 'M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0Z',
   download: 'M5 20h14v-2H5Zm14-11h-4V3H9v6H5l7 7Z',
   upload: 'M5 20h14v-2H5Zm4-4h6v-6h4l-7-7-7 7h4Z',
+  hanger: 'M12 4a2.5 2.5 0 0 0-1 4.8V10L3 15.8A1.2 1.2 0 0 0 3.7 18h16.6a1.2 1.2 0 0 0 .7-2.2L13 10V8.9a1 1 0 0 0-.4-.8.6.6 0 0 1-.1-.1A.6.6 0 1 1 13.1 7h2A3 3 0 0 0 12 4Zm0 8.2 5.9 4.3H6.1Z',
+  history: 'M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2 4.9l-1.4 1.4A9 9 0 1 0 13 3Zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8Z',
+  calendar: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14Zm0-12H5V6h14Z',
+  luggage: 'M17 6h-2V3a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2 1 1 0 0 0 2 0h6a1 1 0 0 0 2 0 2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Zm-6-2h2v2h-2Zm-2 14H8V9h1Zm3.5 0h-1V9h1Zm3.5 0h-1V9h1Z',
+  cloud: 'M19.4 10A7.5 7.5 0 0 0 5.4 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10Z',
+  account: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 14a8 8 0 0 1-6-2.8c.1-2 4-3.1 6-3.1s5.9 1.1 6 3.1A8 8 0 0 1 12 20Z',
 };
 
 export function Icon({ name, size = 22, className }: { name: keyof typeof P | string; size?: number; className?: string }) {
@@ -260,8 +266,11 @@ export function ReasonList({ reasons }: { reasons: ScoreReason[] }) {
   );
 }
 
-export function OutfitCard({ outfit, title, saved, onToggleSave, footer, maxCollapsed = 3 }: {
-  outfit: Outfit; title?: string; saved?: boolean; onToggleSave?: () => void; footer?: ReactNode; maxCollapsed?: number;
+export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onToggleWorn, footer, maxCollapsed = 3 }: {
+  outfit: Outfit; title?: string; saved?: boolean; onToggleSave?: () => void;
+  /** Wear log: whether exactly this outfit is logged for today, and the toggle. */
+  wornToday?: boolean; onToggleWorn?: () => void;
+  footer?: ReactNode; maxCollapsed?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const score = outfit.score;
@@ -297,6 +306,11 @@ export function OutfitCard({ outfit, title, saved, onToggleSave, footer, maxColl
         ))}
       </div>
       {pal.length > 0 && <ColorBar colors={pal} height={12} label="Colour palette of the outfit" />}
+      {wornToday != null && onToggleWorn && (
+        <button className={'btn small ' + (wornToday ? 'tonal' : 'outlined')} aria-pressed={wornToday} onClick={onToggleWorn}>
+          <Icon name={wornToday ? 'check' : 'hanger'} size={18} /> {wornToday ? 'Worn today' : 'Wear today'}
+        </button>
+      )}
       {score.reasons.length > 0 && <ReasonList reasons={expanded ? score.reasons : score.reasons.slice(0, maxCollapsed)} />}
       {scored && (
         <>

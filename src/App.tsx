@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './ui/components';
 import { currentRoute, go, setToastHandler, useAppData, useRoute } from './ui/store';
+import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
+import { HistoryScreen } from './ui/screens/History';
 import { ItemDetailScreen } from './ui/screens/ItemDetail';
 import { MatchScreen } from './ui/screens/Match';
 import { ProfileScreen } from './ui/screens/Profile';
 import { SuggestionsScreen } from './ui/screens/Suggestions';
 import { TodayScreen } from './ui/screens/Today';
+import { TripScreen } from './ui/screens/Trip';
 import { WardrobeScreen } from './ui/screens/Wardrobe';
 
 const TABS = [
@@ -60,6 +63,9 @@ export function App() {
     case 'profile': screen = <ProfileScreen data={data} />; break;
     case 'add': screen = <AddItemScreen />; tab = null; break;
     case 'item': screen = <ItemDetailScreen key={id} id={id} data={data} />; tab = null; break;
+    case 'trip': screen = <TripScreen data={data} />; tab = null; break;
+    case 'history': screen = <HistoryScreen data={data} />; tab = null; break;
+    case 'account': screen = <AccountScreen />; tab = null; break;
     case 'match': screen = <MatchScreen key={id} id={id} data={data} />; tab = null; break;
     default: screen = <WardrobeScreen data={data} />; tab = 'wardrobe';
   }

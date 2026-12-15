@@ -1,0 +1,42 @@
+# Sync format (version 1), shared by web and Android
+
+Each synced record is a row `(user_id, id uuid, data jsonb, deleted, modified_at, server_updated_at)`;
+the profile is one row per user without `id`/`deleted`. `id` is the record's **uid**, created on the
+device that made the record and the same everywhere. Local numeric ids never leave a device.
+
+## `data`
+
+Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Kotlin enum names.
+
+```jsonc
+// items (+ column photo_path = "<user_id>/<uid>.jpg", in bucket "photos", JPEG)
+{ "v": 1, "name": "Navy tee" | null, "category": "T_SHIRT",
+  "colors": [{ "color": "#1F2A44", "proportion": 0.82 }],   // dominant first
+  "warmth": 1..5, "formality": "CASUAL", "pattern": "SOLID", "waterResistant": false,
+  "seasons": ["SUMMER"], "favorite": false, "createdAt": 1765800000000 }
+// outfits
+{ "v": 1, "name": null, "items": ["<item uid>", ...], "createdAt": 1765800000000 }
+// wears
+{ "v": 1, "date": "2026-12-15", "items": ["<item uid>", ...], "createdAt": 1765800000000 }
+// profiles
+{ "v": 1, "skinTone": "#C68E6A" | null, "undertone": "WARM" | "COOL" | "NEUTRAL" | null,
+  "favoriteColors": ["#..."], "avoidColors": ["#..."], "temperatureUnit": "CELSIUS" | "FAHRENHEIT",
+  "location": { "name", "latitude", "longitude", "region"?, "country"? } | null, "onboardingComplete": true }
+```
+
+Readers ignore unknown fields, and skip records they cannot use (e.g. a category from a newer app).
+An outfit or wear entry whose items are all unknown is skipped.
+
+## Rules
+
+- `modified_at` is when the user made the change (device clock). **Newest edit wins**: the server ignores
+  an upsert older than the stored row (trigger `sync_stamp`), and a device ignores pulled rows older than
+  its own unpushed change. Clocks more than 10 minutes ahead are clamped by the server.
+- Deletions are tombstones (`deleted = true`, `data = null`); deleting an item also removes its photo.
+- `server_updated_at` is set by the server. Devices pull rows with `server_updated_at >= cursor - 5 s`
+  (overlap for rows committed out of order; applying a row twice is harmless), items first.
+- Each run: pull items, outfits, wears, profile; then push pending changes (items with photos first).
+- First sync of a device with an account (or with a different account than last time): every local
+  record is marked pending, so the device's wardrobe is merged into the account.
+- Sign-out: the device forgets the account and cursors; the user chooses to keep or remove local data.
+- Delete account: remove `photos/<user_id>/*` through the Storage API, then `rpc('delete_account')`.

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { requestPersistence } from './data/db';
+import { startAccount } from './sync/account';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -14,3 +15,5 @@ createRoot(document.getElementById('root')!).render(
 // Offline app shell. The service worker caches only the app's own files; Open-Meteo calls are never cached.
 if ('serviceWorker' in navigator) registerSW({ immediate: true });
 void requestPersistence();
+// Optional account: restores a signed-in session and starts background sync (no-op when signed out).
+void startAccount();

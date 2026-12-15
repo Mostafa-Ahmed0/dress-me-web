@@ -1,0 +1,137 @@
+// One sync run: pull what changed on the account since the last run, then push local changes.
+// Pure logic over two interfaces, so the rules can be tested with in-memory fakes (test/sync.test.ts);
+// local.ts implements LocalSync on IndexedDB, remote.ts implements RemoteSync on Supabase.
+//
+// Rules (the same on Android):
+// - The local database stays the source of truth for the UI; the account is a copy that devices merge into.
+// - Newest edit wins, by the time the user made the edit (modifiedAt). The server ignores older edits too.
+// - Deletions are rows with deleted = true (tombstones), so they reach every device.
+// - First sign-in on a device (or a different account than last time): everything local is pushed, merging
+//   it into the account; nothing is lost on either side.
+// - Items before outfits and wear entries, which refer to items by uid.
+import type { PendingChange, SyncTable } from '../data/db';
+
+export type RemoteTable = SyncTable | 'profiles';
+
+export interface RemoteRow {
+  id: string;
+  data: unknown;
+  deleted: boolean;
+  modified_at: string;
+  server_updated_at: string;
+  photo_path?: string | null;
+}
+
+export interface PushRow {
+  id: string;
+  data: unknown;
+  deleted: boolean;
+  modified_at: string;
+  photo_path?: string | null;
+}
+
+export interface LocalSync {
+  /** The account this device last synced with, and the pull cursors (server_updated_at) per table. */
+  state(): { userId: string | null; cursors: Partial<Record<RemoteTable, string>> };
+  setState(s: { userId: string | null; cursors: Partial<Record<RemoteTable, string>> }): void;
+  /** Marks every local record (and the profile) as changed, so that the next push sends everything. */
+  markAllPending(): Promise<void>;
+  pending(): Promise<PendingChange[]>;
+  /** The record's data in the wire format, its photo if [withPhoto], or null if it no longer exists. */
+  read(p: PendingChange, withPhoto: boolean): Promise<{ data: unknown; photo?: Blob | null } | null>;
+  /** Forgets [p] unless the record changed again after it was read. */
+  pushed(p: PendingChange): Promise<void>;
+  /**
+   * Applies rows pulled from the account, skipping any record with a newer local change.
+   * [photo] downloads an item's photo; it returns null if the photo is missing.
+   */
+  apply(table: SyncTable, rows: RemoteRow[], photo: (path: string) => Promise<Blob | null>): Promise<void>;
+  profile(): { data: unknown; modifiedAt: number; dirty: boolean };
+  applyProfile(row: RemoteRow): void;
+  profilePushed(modifiedAt: number): void;
+}
+
+export interface RemoteSync {
+  /** Rows changed at or after [since] (all of them if null), oldest first. */
+  pull(table: RemoteTable, since: string | null): Promise<RemoteRow[]>;
+  push(table: RemoteTable, rows: PushRow[]): Promise<void>;
+  uploadPhoto(path: string, photo: Blob): Promise<void>;
+  removePhoto(path: string): Promise<void>;
+  downloadPhoto(path: string): Promise<Blob | null>;
+}
+
+/**
+ * Pulls look back this far before the last cursor: a row committed slightly out of order (its
+ * server_updated_at is set before commit) is then still seen. Applying a row twice is harmless.
+ */
+export const PULL_OVERLAP_MS = 5000;
+const PUSH_BATCH = 100;
+
+export const photoPath = (userId: string, uid: string) => `${userId}/${uid}.jpg`;
+const iso = (ms: number) => new Date(ms).toISOString();
+
+export interface SyncResult {
+  pulled: number;
+  pushed: number;
+  firstSync: boolean;
+}
+
+export async function runSync(local: LocalSync, remote: RemoteSync, userId: string): Promise<SyncResult> {
+  let state = local.state();
+  const firstSync = state.userId !== userId;
+  if (firstSync) {
+    await local.markAllPending();
+    state = { userId, cursors: {} };
+    local.setState(state);
+  }
+
+  // ---- pull
+  let pulled = 0;
+  for (const table of ['items', 'outfits', 'wears', 'profiles'] as const) {
+    const cursor = state.cursors[table];
+    const since = cursor ? iso(Date.parse(cursor) - PULL_OVERLAP_MS) : null;
+    const rows = await remote.pull(table, since);
+    if (!rows.length) continue;
+    pulled += rows.length;
+    if (table === 'profiles') local.applyProfile(rows[rows.length - 1]);
+    else await local.apply(table, rows, (path) => remote.downloadPhoto(path));
+    const newest = rows.reduce((m, r) => (Date.parse(r.server_updated_at) > Date.parse(m) ? r.server_updated_at : m), rows[0].server_updated_at);
+    state = { ...state, cursors: { ...state.cursors, [table]: newest } };
+    local.setState(state);
+  }
+
+  // ---- push
+  let pushed = 0;
+  const pending = await local.pending();
+  for (const table of ['items', 'outfits', 'wears'] as const) {
+    const changes = pending.filter((p) => p.table === table);
+    for (let i = 0; i < changes.length; i += PUSH_BATCH) {
+      const batch = changes.slice(i, i + PUSH_BATCH);
+      const rows: PushRow[] = [];
+      const done: PendingChange[] = [];
+      for (const p of batch) {
+        const rec = p.deleted ? null : await local.read(p, table === 'items' && !!p.photo);
+        const path = table === 'items' ? photoPath(userId, p.uid) : undefined;
+        if (!rec) {
+          // Deleted here (or gone since the change was recorded): push a tombstone.
+          rows.push({ id: p.uid, data: null, deleted: true, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: null } : {}) });
+          if (path) await remote.removePhoto(path).catch(() => undefined);
+        } else {
+          if (path && p.photo && rec.photo) await remote.uploadPhoto(path, rec.photo);
+          rows.push({ id: p.uid, data: rec.data, deleted: false, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: path } : {}) });
+        }
+        done.push(p);
+      }
+      await remote.push(table, rows);
+      for (const p of done) await local.pushed(p);
+      pushed += rows.length;
+    }
+  }
+  const prof = local.profile();
+  if (prof.dirty) {
+    await remote.push('profiles', [{ id: userId, data: prof.data, deleted: false, modified_at: iso(prof.modifiedAt) }]);
+    local.profilePushed(prof.modifiedAt);
+    pushed++;
+  }
+  return { pulled, pushed, firstSync };
+}

@@ -1,0 +1,29 @@
+// Naming-only colours (engine/color.ts NAMING_ONLY); the same cases run on Android in ColorNamingTest.kt.
+import { describe, expect, it } from 'vitest';
+import { nameOf, personalPalette } from '../src/engine/analyzer';
+import { emptyProfile } from '../src/engine/model';
+
+const c = (rgb: number) => (0xff000000 | rgb) >>> 0;
+
+describe('naming-only colours', () => {
+  it('name muted tones from real photos', () => {
+    expect(nameOf(c(0x4a3933))).toBe('dark brown'); // brown leather boots on white
+    expect(nameOf(c(0x768499))).toBe('grey blue'); // light-blue tee in shade
+    expect(nameOf(c(0x957743))).toBe('dark khaki'); // sand cargo trousers
+  });
+  it('leave table colours unchanged', () => {
+    expect(nameOf(c(0x3a3b3d))).toBe('charcoal');
+    expect(nameOf(c(0x6f4a2f))).toBe('brown');
+    expect(nameOf(c(0x8e8e8e))).toBe('grey');
+    expect(nameOf(c(0x8a8450))).toBe('khaki green');
+  });
+  it('are never palette colours', () => {
+    const names = new Set<string>();
+    for (const skin of [0xfff1d9c8, 0xffd7a982, 0xffa1694a, 0xff5c3a28]) {
+      for (const undertone of ['WARM', 'COOL', 'NEUTRAL'] as const)
+        personalPalette({ ...emptyProfile(), skinTone: skin, undertone }).forEach((p) => names.add(p.name));
+    }
+    personalPalette(emptyProfile()).forEach((p) => names.add(p.name));
+    for (const n of ['dark brown', 'grey blue', 'dark khaki']) expect(names.has(n)).toBe(false);
+  });
+});

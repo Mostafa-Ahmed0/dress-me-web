@@ -1,0 +1,221 @@
+// The optional account: sign-in (Google or email + password) through Supabase Auth, and background sync.
+// Signed out, the app works exactly as before and makes no calls to Supabase. The Supabase client is only
+// loaded when this build is configured (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time; the
+// anon key is public by design, row level security protects the data).
+import { useSyncExternalStore } from 'react';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
+import { clearAll, clearProfile, onChange, profileSyncState } from '../data/db';
+import { runSync } from './engine';
+import { browserLocalSync } from './local';
+import { removeAllPhotos, supabaseRemote } from './remote';
+
+const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+export const accountsConfigured = !!(URL_ && KEY);
+
+const AUTO_SYNC_DELAY_MS = 3000;
+const PERIODIC_SYNC_MS = 5 * 60 * 1000;
+
+export type SyncStatus = 'idle' | 'syncing' | 'error' | 'offline';
+
+export interface AccountState {
+  ready: boolean;
+  user: { id: string; email: string | null; provider: string | null } | null;
+  status: SyncStatus;
+  lastSync: number | null;
+  error: string | null;
+  /** Signed in from a password-reset link: the user should choose a new password. */
+  recovering: boolean;
+}
+
+let state: AccountState = { ready: !accountsConfigured, user: null, status: 'idle', lastSync: null, error: null, recovering: false };
+const listeners = new Set<() => void>();
+function set(patch: Partial<AccountState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+
+export function useAccount(): AccountState {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+  );
+}
+
+let clientP: Promise<SupabaseClient> | null = null;
+function client(): Promise<SupabaseClient> {
+  if (!accountsConfigured) return Promise.reject(new Error('Accounts are not available in this version.'));
+  clientP ??= import('@supabase/supabase-js').then(({ createClient }) =>
+    createClient(URL_ as string, KEY as string, {
+      auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    }),
+  );
+  return clientP;
+}
+
+/** Where Supabase sends the browser back after Google sign-in or an email link. */
+const returnUrl = () => `${location.origin}${location.pathname}`;
+
+function userOf(s: Session | null): AccountState['user'] {
+  if (!s) return null;
+  return { id: s.user.id, email: s.user.email ?? null, provider: (s.user.app_metadata?.provider as string | undefined) ?? null };
+}
+
+// ---------------------------------------------------------------- sync scheduling
+
+let running: Promise<void> | null = null;
+let again = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+export function syncNow(): Promise<void> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    try {
+      do {
+        again = false;
+        const user = state.user;
+        if (!user) return;
+        if (!navigator.onLine) {
+          set({ status: 'offline' });
+          return;
+        }
+        set({ status: 'syncing', error: null });
+        try {
+          const sb = await client();
+          await runSync(browserLocalSync, supabaseRemote(sb, user.id), user.id);
+          set({ status: 'idle', lastSync: Date.now() });
+        } catch (e) {
+          set({ status: navigator.onLine ? 'error' : 'offline', error: friendlyError(e) });
+        }
+      } while (again);
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+async function hasLocalChanges() {
+  return (await browserLocalSync.pending()).length > 0 || profileSyncState().dirty;
+}
+
+function scheduleSync() {
+  if (!state.user) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    void hasLocalChanges().then((yes) => { if (yes) void syncNow(); });
+  }, AUTO_SYNC_DELAY_MS);
+}
+
+let started = false;
+
+/** Restores a signed-in session (if any) and starts background sync. Call once at app start. */
+export async function startAccount() {
+  if (!accountsConfigured || started) return;
+  started = true;
+  const sb = await client();
+  sb.auth.onAuthStateChange((event, session) => {
+    const before = state.user?.id;
+    set({ user: userOf(session), ready: true, ...(event === 'PASSWORD_RECOVERY' ? { recovering: true } : {}) });
+    if (session && session.user.id !== before) setTimeout(() => void syncNow(), 0);
+  });
+  const { data } = await sb.auth.getSession();
+  set({ user: userOf(data.session), ready: true });
+  // Back from Google or an email link: drop ?code=… from the address and show the account screen.
+  if (new URLSearchParams(location.search).has('code') || location.search.includes('error')) {
+    history.replaceState(null, '', `${location.pathname}#/account`);
+    dispatchEvent(new HashChangeEvent('hashchange'));
+  }
+  onChange(scheduleSync);
+  addEventListener('online', () => void syncNow());
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void syncNow());
+  setInterval(() => document.visibilityState === 'visible' && void syncNow(), PERIODIC_SYNC_MS);
+  if (state.user) void syncNow();
+}
+
+// ---------------------------------------------------------------- sign-in and account actions
+
+/** A readable message for an error from Supabase or the network. */
+export function friendlyError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
+    return "Couldn't reach the account server. Check your connection and try again.";
+  }
+  return msg;
+}
+
+function fail(error: { message: string } | null) {
+  if (error) throw new Error(friendlyError(error));
+}
+
+export async function signInWithGoogle() {
+  const sb = await client();
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
+  fail(error);
+}
+
+/** Creates an account. Returns true if the user must confirm their email address first. */
+export async function signUpWithEmail(email: string, password: string): Promise<boolean> {
+  const sb = await client();
+  const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: returnUrl() } });
+  fail(error);
+  return !data.session;
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  const sb = await client();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  fail(error);
+}
+
+export async function sendPasswordReset(email: string) {
+  const sb = await client();
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: returnUrl() });
+  fail(error);
+}
+
+export async function setNewPassword(password: string) {
+  const sb = await client();
+  const { error } = await sb.auth.updateUser({ password });
+  fail(error);
+  set({ recovering: false });
+}
+
+async function forgetLocal(keepOnDevice: boolean) {
+  browserLocalSync.setState({ userId: null, cursors: {} });
+  if (!keepOnDevice) {
+    await clearAll();
+    clearProfile();
+  }
+}
+
+/** Signs out. With [keepOnDevice] false, the wardrobe is also removed from this browser. */
+export async function signOut(keepOnDevice: boolean) {
+  const sb = await client();
+  if (keepOnDevice) await syncNow().catch(() => undefined);
+  const { error } = await sb.auth.signOut({ scope: 'local' });
+  fail(error);
+  set({ user: null, status: 'idle', lastSync: null, error: null });
+  await forgetLocal(keepOnDevice);
+  location.reload();
+}
+
+/** Deletes the account, its synced data and photos. With [keepOnDevice], this browser keeps its copy. */
+export async function deleteAccount(keepOnDevice: boolean) {
+  const sb = await client();
+  const user = state.user;
+  if (!user) throw new Error('Not signed in.');
+  await removeAllPhotos(sb, user.id);
+  const { error } = await sb.rpc('delete_account');
+  fail(error);
+  await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  set({ user: null, status: 'idle', lastSync: null, error: null });
+  await forgetLocal(keepOnDevice);
+  location.reload();
+}

@@ -140,10 +140,24 @@ const RAW_NAMES: [string, number][] = [
   ['violet', 0x8a5cc8], ['plum', 0x6e2f56], ['aubergine', 0x3e1f3a],
 ];
 
-export const COLOR_NAMES: NameEntry[] = RAW_NAMES.map(([name, rgb]) => {
+const entry = ([name, rgb]: [string, number]): NameEntry => {
   const argb = (0xff000000 | rgb) >>> 0;
   return { name, argb, lab: lab(argb) };
-});
+};
+
+/** Named colours; also the candidates for personal palettes and gap suggestions. */
+export const COLOR_NAMES: NameEntry[] = RAW_NAMES.map(entry);
+
+/**
+ * Extra names used only for naming (never suggested as palette or gap colours): muted tones that real
+ * photos of garments produce and that the main table would otherwise call a neutral (dark leather ->
+ * "charcoal", a light-blue shirt in shade -> "grey", sand cargo trousers -> "khaki green").
+ * Checked against real photos (web test/realphotos.test.ts).
+ */
+const NAMING_ONLY: [string, number][] = [
+  ['dark brown', 0x4a3a32], ['grey blue', 0x76869c], ['dark khaki', 0x9b7d4a],
+];
+const NAMING_TABLE: NameEntry[] = [...COLOR_NAMES, ...NAMING_ONLY.map(entry)];
 
 function weightedDistance(x: Lab, y: Lab): number {
   const dl = (x.l - y.l) * 0.85;
@@ -153,9 +167,9 @@ function weightedDistance(x: Lab, y: Lab): number {
 }
 
 export function nearestName(l: Lab): NameEntry {
-  let best = COLOR_NAMES[0];
+  let best = NAMING_TABLE[0];
   let bestD = Number.MAX_VALUE;
-  for (const e of COLOR_NAMES) {
+  for (const e of NAMING_TABLE) {
     const d = weightedDistance(l, e.lab);
     if (d < bestD) {
       bestD = d;

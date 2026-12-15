@@ -32,10 +32,11 @@ Before the first `test:e2e`, run `npx playwright install chromium` once. The app
 
 ## Data and privacy
 
-- **Everything stays in this browser on this device.** Garments, photos and saved outfits are kept in IndexedDB. The profile and the last weather are kept in localStorage. There is no account, no server, no analytics and no external fonts.
+- **Without an account (the default), everything stays in this browser on this device.** Garments, photos, saved outfits and the wear log are kept in IndexedDB. The profile and the last weather are kept in localStorage. No analytics, no external fonts.
+- **Optional account and sync** (Profile → Your data → Account and sync): sign in with Google or email + password to sync the wardrobe, photos, saved outfits, wear log and profile between devices (this app and the Android app). Data is stored in Supabase with row level security (each account can only read its own rows and photos). Signing out lets you keep or remove the copy in this browser; **Delete account** removes the account and everything synced to it. See the [privacy policy](https://mostafa-ahmed0.github.io/dress-me-web/privacy.html) and [`supabase/README.md`](supabase/README.md) for the backend and its one-time setup. A build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` has no sign-in at all.
 - The app asks the browser to keep its storage (`navigator.storage.persist()`). Browsers can still clear it: when you clear site data, sometimes on low disk space, or (Safari) after a period without use. To keep your data safe, use **Profile → Your data → Export backup**. It writes one JSON file with the photos embedded. **Import backup** replaces what is in the browser with the contents of that file.
 - Selfies used to sample your skin tone stay in memory only until you pick your tone. They are never stored or sent anywhere.
-- **The only network calls go to Open-Meteo** (open-meteo.com), for the forecast and the city search:
+- **Signed out, the only network calls go to Open-Meteo** (open-meteo.com), for the forecast and the city search:
   - with your location rounded to 2 decimal places (about 1 km), or
   - with the city name you typed.
 

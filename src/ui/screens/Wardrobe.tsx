@@ -64,6 +64,8 @@ export function WardrobeScreen({ data }: { data: AppData }) {
       <TopBar
         title="Wardrobe"
         actions={total > 0 && (
+          <>
+          <button className="icon-btn" onClick={() => go('history')} aria-label="Wear history"><Icon name="history" /></button>
           <div className="menu-wrap">
             <button className="icon-btn" aria-haspopup="menu" aria-expanded={sortOpen} aria-label={`Sort, currently by ${SORT_LABEL[sort].toLowerCase()}`} onClick={() => setSortOpen(!sortOpen)}>
               <Icon name="sort" />
@@ -78,6 +80,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
               </div>
             )}
           </div>
+          </>
         )}
       />
       <main className="content">
