@@ -94,4 +94,16 @@ reset role;
 select pg_temp.expect((select count(*) from auth.users where id = '00000000-0000-0000-0000-00000000000a') = 0, 'account deleted');
 select pg_temp.expect((select count(*) from public.items) + (select count(*) from public.outfits) + (select count(*) from public.wears) + (select count(*) from public.profiles) = 0, 'all of the user''s rows deleted');
 select pg_temp.expect((select count(*) from auth.users) = 1, 'other accounts untouched');
+-- server_time: the server clock, for signed-in users only.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect(abs(extract(epoch from (public.server_time() - clock_timestamp()))) < 5, 'server_time is the server clock');
+reset role;
+set role anon;
+do $$ begin
+  perform public.server_time();
+  raise exception 'FAIL: anon can call server_time';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
 \echo ALL SUPABASE TESTS PASSED
+

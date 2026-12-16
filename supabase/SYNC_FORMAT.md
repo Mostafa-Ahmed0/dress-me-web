@@ -32,6 +32,10 @@ An outfit or wear entry whose items are all unknown is skipped.
 - `modified_at` is when the user made the change (device clock). **Newest edit wins**: the server ignores
   an upsert older than the stored row (trigger `sync_stamp`), and a device ignores pulled rows older than
   its own unpushed change. Clocks more than 10 minutes ahead are clamped by the server.
+- Edit times use the device clock **corrected to the server's**: each sync starts with `rpc('server_time')`,
+  the client stores `offset = server − (sent + received) / 2` (ignored under 1 s; kept across restarts) and
+  stamps later edits with `now + offset`. Without this, a device whose clock runs behind loses edits to
+  older ones made elsewhere. A server without `server_time()` leaves the offset unchanged.
 - Deletions are tombstones (`deleted = true`, `data = null`); deleting an item also removes its photo.
 - `server_updated_at` is set by the server. Devices pull rows with `server_updated_at >= cursor - 5 s`
   (overlap for rows committed out of order; applying a row twice is harmless), items first.

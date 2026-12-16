@@ -1,5 +1,6 @@
 // Export / import of everything in one JSON file, photos embedded as base64 data URLs.
 import type { ClothingItem, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
+import { editClock } from './clock';
 import { SYNC_TABLES, allItems, allSavedOutfits, allWears, clearAll, db, getImage, loadProfile, notify, pendingTx, saveProfile, type SyncTable } from './db';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
@@ -71,7 +72,7 @@ export async function importBackup(file: Blob): Promise<number> {
   for (const [id, url] of Object.entries(data.images ?? {})) blobs.set(id, await dataUrlToBlob(url));
   const d = await db();
   // Sync: what the import replaces is deleted on the account too; everything imported is pushed.
-  const now = Date.now();
+  const now = editClock();
   const before: { table: SyncTable; uid: string }[] = [];
   for (const table of SYNC_TABLES) for (const r of await d.getAll(table)) if (r.uid) before.push({ table, uid: r.uid });
   const withSync = <T extends { uid?: string }>(r: T): T => ({ ...r, uid: r.uid ?? crypto.randomUUID(), modifiedAt: now });

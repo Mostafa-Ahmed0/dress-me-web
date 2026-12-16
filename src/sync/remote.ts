@@ -45,6 +45,12 @@ export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
       const { data, error } = await sb.storage.from(PHOTO_BUCKET).download(path);
       return error ? null : data;
     },
+
+    async serverTime() {
+      const { data, error } = await sb.rpc('server_time');
+      if (error) throw new Error(error.message);
+      return Date.parse(data as string);
+    },
   };
 }
 

@@ -6,6 +6,7 @@ without the two settings below simply has no sign-in.
 | File | What |
 |---|---|
 | `migrations/20261215000000_sync.sql` | Tables `profiles`, `items`, `outfits`, `wears`; newest-edit-wins trigger; row level security; private `photos` bucket; `delete_account()` |
+| `migrations/20261217000000_server_time.sql` | `server_time()`: the server clock, so clients can correct their own edit times |
 | `tests/` + `../scripts/test-supabase.sh` | Isolation and sync-rule tests on a throwaway local Postgres with a stub of Supabase's `auth`/`storage` schemas |
 | `SYNC_FORMAT.md` | The JSON both apps store in `data`, and the sync rules |
 
@@ -15,7 +16,7 @@ without the two settings below simply has no sign-in.
    you. Free projects pause after 7 days without requests; restart them from the dashboard. The "Data access"
    defaults are fine: the migration grants the signed-in role what it needs itself, and turns on row level
    security, so "Grant API access to new tables automatically" can stay off.
-2. **Run the migration**: Dashboard > SQL Editor > paste `migrations/20261215000000_sync.sql` > Run.
+2. **Run the migrations**, oldest first: Dashboard > SQL Editor > paste each file in `migrations/` > Run.
    (Or, with the Supabase CLI: `supabase link` then `supabase db push`.)
 3. **Auth > URL configuration**:
    - Site URL: `https://mostafa-ahmed0.github.io/dress-me-web/`

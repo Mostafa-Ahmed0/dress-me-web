@@ -205,6 +205,30 @@ describe('sync', () => {
     expect(r.firstSync).toBe(true);
     expect(server.all('user-b', 'items').map((x) => (x.data as ItemData).name)).toEqual(['imported scarf']);
   });
+
+  it('a device whose clock runs behind still wins with a later edit (server clock offset)', async () => {
+    const { clockOffset, setClockOffset } = await import('../src/data/clock');
+    const truth = Date.now();
+    const [scarf] = await D.allItems();
+    // Another device, with a correct clock, edits the scarf now.
+    await server.remote('user-b').push('items', [{ id: scarf.uid!, data: encodeItem({ ...scarf, name: 'renamed elsewhere' }), deleted: false, modified_at: new Date(truth).toISOString(), photo_path: photoPath('user-b', scarf.uid!) }]);
+    // This device's clock is two minutes behind; the server reports the true time.
+    vi.setSystemTime(truth - 120_000 + 1_000);
+    const remote: RemoteSync = { ...server.remote('user-b'), serverTime: async () => Date.now() + 120_000 };
+    await runSync(local, remote, 'user-b');
+    expect(Math.abs(clockOffset() - 120_000)).toBeLessThan(1_000);
+    expect((await D.getItem(scarf.id))!.name).toBe('renamed elsewhere');
+    // A later edit here must beat the other device's, although this clock still reads earlier.
+    await D.updateItem({ ...(await D.getItem(scarf.id))!, name: 'renamed here, later' });
+    await runSync(local, remote, 'user-b');
+    expect((server.get('user-b', 'items', scarf.uid!)!.data as ItemData).name).toBe('renamed here, later');
+    setClockOffset(0);
+  });
+
+  it('a server without server_time() keeps syncing', async () => {
+    const remote: RemoteSync = { ...server.remote('user-b'), serverTime: async () => { throw new Error('function public.server_time() does not exist'); } };
+    await expect(runSync(local, remote, 'user-b')).resolves.toBeTruthy();
+  });
 });
 
 afterAll(() => vi.useRealTimers());

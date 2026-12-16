@@ -49,6 +49,8 @@ export interface LocalSync {
   profile(): { data: unknown; modifiedAt: number; dirty: boolean };
   applyProfile(row: RemoteRow): void;
   profilePushed(modifiedAt: number): void;
+  /** Stores the difference between the server's clock and this device's, used to stamp later edits. */
+  setClockOffset?(ms: number): void;
 }
 
 export interface RemoteSync {
@@ -58,6 +60,8 @@ export interface RemoteSync {
   uploadPhoto(path: string, photo: Blob): Promise<void>;
   removePhoto(path: string): Promise<void>;
   downloadPhoto(path: string): Promise<Blob | null>;
+  /** The server's clock (ms since the epoch). */
+  serverTime?(): Promise<number>;
 }
 
 /**
@@ -77,6 +81,7 @@ export interface SyncResult {
 }
 
 export async function runSync(local: LocalSync, remote: RemoteSync, userId: string): Promise<SyncResult> {
+  await measureClock(local, remote);
   let state = local.state();
   const firstSync = state.userId !== userId;
   if (firstSync) {
@@ -134,4 +139,21 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
     pushed++;
   }
   return { pulled, pushed, firstSync };
+}
+
+/**
+ * Newest edit wins by the device's own clock, so a clock that runs behind would lose edits. Measures the
+ * offset to the server's clock (half the round trip is assumed for the reply) for later edit times.
+ * A server without server_time() simply leaves the offset as it was.
+ */
+async function measureClock(local: LocalSync, remote: RemoteSync) {
+  if (!remote.serverTime || !local.setClockOffset) return;
+  try {
+    const sent = Date.now();
+    const server = await remote.serverTime();
+    const received = Date.now();
+    if (Number.isFinite(server)) local.setClockOffset(server - (sent + received) / 2);
+  } catch {
+    // keep the last offset
+  }
 }

@@ -16,6 +16,7 @@ import {
   type SyncTable,
 } from '../data/db';
 import type { ClothingItem, SavedOutfit, WearEntry } from '../engine/model';
+import { editClock, setClockOffset } from '../data/clock';
 import type { LocalSync, RemoteRow, RemoteTable } from './engine';
 import {
   decodeItem,
@@ -57,9 +58,9 @@ export const browserLocalSync: LocalSync = {
         let uid = r.uid;
         if (!uid) {
           uid = crypto.randomUUID();
-          await tx.objectStore(table).put({ ...r, uid, modifiedAt: r.modifiedAt ?? Date.now() } as never);
+          await tx.objectStore(table).put({ ...r, uid, modifiedAt: r.modifiedAt ?? editClock() } as never);
         }
-        await pendingTx(tx, table, uid, false, r.modifiedAt ?? Date.now(), table === 'items');
+        await pendingTx(tx, table, uid, false, r.modifiedAt ?? editClock(), table === 'items');
       }
     }
     await tx.done;
@@ -164,6 +165,7 @@ export const browserLocalSync: LocalSync = {
   profilePushed(modifiedAt) {
     profilePushed(modifiedAt);
   },
+  setClockOffset,
 };
 
 /** An item deleted on another device: drop its photo, and drop it from saved outfits and the wear log. */
