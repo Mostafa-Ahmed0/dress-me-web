@@ -18,5 +18,5 @@ alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated;
 grant all on storage.objects to anon, authenticated;
 grant usage on schema public to anon, authenticated;
--- Supabase grants table privileges to these roles by default; RLS is what protects the data.
-alter default privileges in schema public grant all on tables to anon, authenticated;
+-- New Supabase projects no longer grant table privileges by default; the migration grants
+-- what the app needs explicitly, so the stub grants nothing here.

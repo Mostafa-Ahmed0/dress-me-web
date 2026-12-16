@@ -12,7 +12,9 @@ without the two settings below simply has no sign-in.
 ## One-time setup (by the project owner)
 
 1. **Create a Supabase project** (free tier is enough) at https://supabase.com/dashboard. Pick a region near
-   you. Free projects pause after 7 days without requests; opening the app wakes them.
+   you. Free projects pause after 7 days without requests; restart them from the dashboard. The "Data access"
+   defaults are fine: the migration grants the signed-in role what it needs itself, and turns on row level
+   security, so "Grant API access to new tables automatically" can stay off.
 2. **Run the migration**: Dashboard > SQL Editor > paste `migrations/20261215000000_sync.sql` > Run.
    (Or, with the Supabase CLI: `supabase link` then `supabase db push`.)
 3. **Auth > URL configuration**:
@@ -26,12 +28,11 @@ without the two settings below simply has no sign-in.
    - Credentials > Create OAuth client ID > **Web application**; authorised redirect URI:
      `https://<project-ref>.supabase.co/auth/v1/callback`. Put its client ID and secret into Supabase >
      Auth > Providers > Google.
-   - For Android: Credentials > Create OAuth client ID > **Android**, package `com.wardrobematch.app` and the
-     SHA-1 of the release keystore (see the Android README, "Release signing"). Then add the **web** client ID
-     to Supabase > Auth > Providers > Google > "Authorized Client IDs" too (Android sends a Google ID token
-     whose audience is the web client).
-6. **Give the apps the public settings** (Project Settings > API: Project URL and the anon / publishable key;
-   **never** the service_role / secret key):
+   - Android needs nothing extra: it signs in through the browser (PKCE) with the same web client and returns
+     via `com.wardrobematch.app://auth-callback`.
+6. **Give the apps the public settings** (Project Settings > API Keys: Project URL and the **publishable**
+   key `sb_publishable_…`; the legacy anon key also works until Supabase retires it in 2027. **Never** the
+   secret / service_role key):
    - Web, GitHub: repository *variables* (not secrets) `SUPABASE_URL` and `SUPABASE_ANON_KEY`:
      `gh variable set SUPABASE_URL --repo Mostafa-Ahmed0/dress-me-web` (and the same for the key).
      Locally: copy `.env.example` to `.env.local`.

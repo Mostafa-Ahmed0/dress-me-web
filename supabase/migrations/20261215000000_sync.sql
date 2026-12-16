@@ -102,6 +102,10 @@ create policy "own wears" on public.wears for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 
 revoke all on public.profiles, public.items, public.outfits, public.wears from anon;
+-- New projects no longer grant API access to new tables automatically, so grant it here.
+-- Row level security above still limits every row to its owner.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.profiles, public.items, public.outfits, public.wears to authenticated;
 
 -- ---------------------------------------------------------------- photos bucket
 
