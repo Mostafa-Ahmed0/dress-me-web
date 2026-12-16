@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   accountsConfigured,
   deleteAccount,
@@ -6,6 +6,7 @@ import {
   sendPasswordReset,
   setNewPassword,
   signInWithEmail,
+  googleEnabled,
   signInWithGoogle,
   signOut,
   signUpWithEmail,
@@ -138,6 +139,13 @@ function SignInCard() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [google, setGoogle] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void googleEnabled().then((on) => live && setGoogle(on));
+    return () => { live = false; };
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -170,10 +178,14 @@ function SignInCard() {
         <h2 className="title-m">Sync across your devices</h2>
         <p className="body-s muted">Sign in to back up your wardrobe and use it on your phone, tablet and computer. What's already in this browser is added to your account.</p>
       </div>
-      <button className="btn outlined" onClick={() => signInWithGoogle().catch((e) => setError(friendlyError(e)))} disabled={busy}>
-        <Icon name="account" size={18} /> Continue with Google
-      </button>
-      <div className="divider-text body-s muted">or with email</div>
+      {google && (
+        <>
+          <button className="btn outlined" onClick={() => signInWithGoogle().catch((e) => setError(friendlyError(e)))} disabled={busy}>
+            <Icon name="account" size={18} /> Continue with Google
+          </button>
+          <div className="divider-text body-s muted">or with email</div>
+        </>
+      )}
       <form className="col gap12" onSubmit={submit} noValidate>
         <label className="field">
           <span className="body-s">Email</span>

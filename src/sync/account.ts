@@ -154,6 +154,22 @@ function fail(error: { message: string } | null) {
   if (error) throw new Error(friendlyError(error));
 }
 
+let googleCheck: Promise<boolean> | null = null;
+
+/** Whether the project has Google sign-in switched on (public auth settings). False when offline or unknown. */
+export function googleEnabled(): Promise<boolean> {
+  if (!accountsConfigured) return Promise.resolve(false);
+  googleCheck ??= fetch(`${URL_!.replace(/\/$/, '')}/auth/v1/settings`, { headers: { apikey: KEY! } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { external?: { google?: boolean } } | null) => d?.external?.google === true)
+    .catch(() => false)
+    .then((on) => {
+      if (!on) googleCheck = null; // ask again next time the screen opens
+      return on;
+    });
+  return googleCheck;
+}
+
 export async function signInWithGoogle() {
   const sb = await client();
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
