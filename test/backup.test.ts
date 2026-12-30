@@ -41,9 +41,19 @@ describe('importing a backup', () => {
     expect((await allWears()).map((w) => w.date)).toEqual(['2026-12-01']);
   });
 
+  it('replaces sync ids that the account server would refuse', async () => {
+    const good = 'AAAAAAAA-0000-4000-8000-000000000001';
+    await importBackup(file({ items: [tee({ uid: 'not-a-uuid' }), tee({ id: 2, uid: good })], outfits: [{ id: 1, uid: 'x', itemIds: [1], name: null, createdAt: 1 }] }));
+    const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+    const uids = (await allItems()).map((i) => i.uid!);
+    for (const u of [...uids, (await allSavedOutfits())[0].uid!]) expect(u).toMatch(uuid);
+    expect(uids).toContain(good.toLowerCase()); // the server's spelling, or the item would come back twice
+  });
+
   it('changes nothing and says so when the file cannot be stored', async () => {
     await addItem(newItem({ category: 'JEANS' }), new Blob(['x']));
-    const twice = [tee({ uid: 'same' }), tee({ id: 2, uid: 'same' })];
+    const uid = crypto.randomUUID();
+    const twice = [tee({ uid }), tee({ id: 2, uid })];
     await expect(importBackup(file({ items: twice }))).rejects.toThrow('Nothing was changed');
     await expect(importBackup(file({ items: [tee()], images: { a: 'not a photo' } }))).rejects.toThrow('Nothing was changed');
     expect((await allItems()).map((i) => i.category)).toEqual(['JEANS']);

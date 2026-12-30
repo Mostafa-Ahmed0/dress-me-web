@@ -69,6 +69,9 @@ const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.is
 const oneOf = <T>(list: readonly T[], x: unknown): T | undefined => (list.includes(x as T) ? (x as T) : undefined);
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 
+/** The sync id as the account server writes it (it takes only UUIDs), or a new one. */
+const syncId = (x: unknown) => (typeof x === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x) ? x.toLowerCase() : crypto.randomUUID());
+
 /** An item with every field the screens rely on: what is missing or unknown gets the category's default. */
 function repairItem(i: ClothingItem): ClothingItem {
   return {
@@ -86,7 +89,7 @@ function repairItem(i: ClothingItem): ClothingItem {
       favorite: i.favorite === true,
       createdAt: isNumber(i.createdAt) ? i.createdAt : Date.now(),
     }),
-    ...(typeof i.uid === 'string' ? { uid: i.uid } : {}),
+    uid: i.uid,
   };
 }
 
@@ -143,7 +146,7 @@ export async function importBackup(file: Blob): Promise<number> {
       newest = Math.max(newest, p.modifiedAt);
     }
     const now = nextEditTime(newest);
-    const withSync = <T extends { uid?: string }>(r: T): T => ({ ...r, uid: r.uid ?? crypto.randomUUID(), modifiedAt: now });
+    const withSync = <T extends { uid?: string }>(r: T): T => ({ ...r, uid: syncId(r.uid), modifiedAt: now });
     const items = data.items.map(repairItem).map(withSync);
     const known = new Set(items.map((i) => i.id));
     const withItems = <T extends { itemIds: number[] }>(r: T): T => ({ ...r, itemIds: r.itemIds.filter((id) => known.has(id)) });
