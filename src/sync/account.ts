@@ -318,8 +318,8 @@ export async function signOut(keepOnDevice: boolean, discardUnsynced = false): P
     resumeSync();
     fail(error);
   }
+  await forgetLocal(keepOnDevice); // first: closing the app now must not leave the wardrobe behind
   set({ user: null, status: 'idle', lastSync: null, error: null });
-  await forgetLocal(keepOnDevice);
   location.reload();
   return true;
 }
@@ -339,7 +339,7 @@ export async function deleteAccount(keepOnDevice: boolean) {
     throw e;
   }
   await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  await forgetLocal(keepOnDevice); // first: closing the app now must not leave the wardrobe behind
   set({ user: null, status: 'idle', lastSync: null, error: null });
-  await forgetLocal(keepOnDevice);
   location.reload();
 }

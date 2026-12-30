@@ -169,7 +169,9 @@ test.describe.serial('Accounts and sync', () => {
   });
 
   test('signing out can empty this device, and signing in brings everything back', async () => {
+    const reloaded = two.waitForEvent('load');
     await askToSignOut(two);
+    await reloaded;
     await expect(two.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await go(two, 'wardrobe');
     await expect(two.getByRole('heading', { name: 'Your wardrobe is empty' })).toBeVisible();
@@ -183,7 +185,9 @@ test.describe.serial('Accounts and sync', () => {
     await go(one, 'account');
     await one.getByRole('button', { name: 'Delete account…' }).click();
     await one.getByRole('button', { name: 'Continue' }).click();
+    const reloaded = one.waitForEvent('load');
     await one.getByRole('alertdialog').getByRole('button', { name: 'Delete account' }).click();
+    await reloaded;
     await expect(one.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     expect(server.photos.size).toBe(0);
     await go(two, 'account');

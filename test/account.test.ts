@@ -129,6 +129,20 @@ describe('account', () => {
     await vi.waitFor(() => expect(log).toEqual(['sync start', 'sync end']));
   });
 
+  it('has removed the wardrobe by the time it says signed out', async () => {
+    await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+    const order: string[] = [];
+    const clear = IDBObjectStore.prototype.clear;
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'clear').mockImplementation(function (this: IDBObjectStore) {
+      order.push(A.accountState().user ? 'removed while signed in' : 'removed after signing out');
+      return clear.call(this);
+    });
+    await A.signOut(false);
+    spy.mockRestore();
+    expect(new Set(order)).toEqual(new Set(['removed while signed in']));
+    expect(A.accountState().user).toBeNull();
+  });
+
   it('does not remove unsynced changes offline without asking', async () => {
     await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
     vi.stubGlobal('navigator', { onLine: false });
