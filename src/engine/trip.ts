@@ -3,7 +3,7 @@
 // that the suitcase stays small: a new item costs points, re-wearing a top on several days costs a few,
 // and no day may drop far below its best possible outfit.
 import { outfitsForWeather } from './engine';
-import { isComplete, itemSlot, type ClothingItem, type Outfit, type UserProfile, type WeatherSnapshot } from './model';
+import { isComplete, itemSlot, type ClothingItem, type Formality, type Outfit, type UserProfile, type WeatherSnapshot } from './model';
 
 export interface TripDay {
   date: string; // YYYY-MM-DD
@@ -36,25 +36,43 @@ export const MAX_DROP = 8;
 export const NEW_ITEM_COST = 6;
 /** Cost of wearing the same top or one-piece again on another day of the trip. */
 export const REWEAR_COST = 4;
+
+/** How to weigh a small suitcase against wearing something twice. */
+export interface PackingRules {
+  candidates: number;
+  maxDrop: number;
+  rewearCost: number;
+}
+/** As on Android. */
+export const LIGHT: PackingRules = { candidates: CANDIDATES, maxDrop: MAX_DROP, rewearCost: REWEAR_COST };
+/** Web only: a fresh top every day as long as there are enough good ones. */
+export const FRESH: PackingRules = { candidates: 40, maxDrop: 18, rewearCost: 40 };
+
+export type PackingStyle = 'LIGHT' | 'FRESH';
+export interface TripOptions {
+  style: PackingStyle;
+  occasion: Formality | null;
+}
+
 const REWEAR_SLOTS = new Set(['TOP', 'ONE_PIECE']);
 const PACK_ORDER = ['OUTERWEAR', 'MID_LAYER', 'ONE_PIECE', 'TOP', 'BOTTOM', 'SHOES', 'ACCESSORY'];
 
-function cost(o: Outfit, packed: Map<number, number>, best: number): number {
+function cost(o: Outfit, packed: Map<number, number>, best: number, rewearCost: number): number {
   let c = best - o.score.total;
   for (const it of o.items) {
     const uses = packed.get(it.id) ?? 0;
     if (uses === 0) c += NEW_ITEM_COST;
-    else if (REWEAR_SLOTS.has(itemSlot(it))) c += REWEAR_COST * uses;
+    else if (REWEAR_SLOTS.has(itemSlot(it))) c += rewearCost * uses;
   }
   return c;
 }
 
 /** Picks one outfit per day from [candidates] (best first); deterministic. Exported for tests. */
-export function choose(candidates: Outfit[][]): (Outfit | null)[] {
+export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT): (Outfit | null)[] {
   const n = candidates.length;
   const pools = candidates.map((list) => {
     const best = list[0]?.score.total ?? 0;
-    return { best, list: list.filter((o) => o.score.total >= best - MAX_DROP) };
+    return { best, list: list.filter((o) => o.score.total >= best - rules.maxDrop) };
   });
   const picks: (Outfit | null)[] = Array(n).fill(null);
   const usage = new Map<number, number>();
@@ -63,7 +81,7 @@ export function choose(candidates: Outfit[][]): (Outfit | null)[] {
     let bestO: Outfit | null = null;
     let bestC = Infinity;
     for (const o of pools[day].list) {
-      const c = cost(o, usage, pools[day].best);
+      const c = cost(o, usage, pools[day].best, rules.rewearCost);
       if (c < bestC) {
         bestC = c;
         bestO = o;
@@ -88,11 +106,18 @@ export function choose(candidates: Outfit[][]): (Outfit | null)[] {
   return picks;
 }
 
-export function planTrip(wardrobe: ClothingItem[], profile: UserProfile, days: TripDay[]): TripPlan {
+/** On how many days a top or one-piece is worn that was already worn on another day of the trip. */
+export function rewornTops(picks: (Outfit | null)[]): number {
+  const worn = picks.flatMap((o) => o?.items.filter((i) => REWEAR_SLOTS.has(itemSlot(i))).map((i) => i.id) ?? []);
+  return worn.length - new Set(worn).size;
+}
+
+export function planTrip(wardrobe: ClothingItem[], profile: UserProfile, days: TripDay[], options: TripOptions = { style: 'LIGHT', occasion: null }): TripPlan {
+  const rules = options.style === 'FRESH' ? FRESH : LIGHT;
   const candidates = days.map((d) =>
-    outfitsForWeather(wardrobe, { profile, weather: d.weather, targetFormality: null }, CANDIDATES).filter(isComplete),
+    outfitsForWeather(wardrobe, { profile, weather: d.weather, targetFormality: options.occasion }, rules.candidates).filter(isComplete),
   );
-  const picks = choose(candidates);
+  const picks = choose(candidates, rules);
   const packed = new Map<number, PackItem>();
   picks.forEach((o, d) => o?.items.forEach((it) => {
     const p = packed.get(it.id) ?? { item: it, days: [] };

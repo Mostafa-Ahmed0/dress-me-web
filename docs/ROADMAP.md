@@ -9,10 +9,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   `@imgly/background-removal` is AGPL and was not used. Good on the test images; narrow gaps (between trouser legs)
   can keep a little background, so each item has a preview and the photo is always kept.
 - **Taste** (thumbs, swipe round) and **What if I bought…**
-
-## Doing now
-
-1. **Trip packing modes:** fresh tops every day or pack light; an occasion for the trip.
+- **Trip packing modes:** pack light (as on Android) or fresh tops, an occasion, and a packing list to share.
 
 ## Next
 

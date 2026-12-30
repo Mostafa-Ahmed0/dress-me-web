@@ -1,19 +1,20 @@
 // Trip packing planner: destination + dates -> daily forecast -> one outfit per day and a small
 // packing list (engine/trip.ts). Nothing is stored; the forecast comes from Open-Meteo.
 import { useRef, useState } from 'react';
-import { CONDITION_NAME, SLOT_NAME, displayName, geoLabel, itemSlot, type GeoLocation } from '../../engine/model';
-import type { TripPlan } from '../../engine/trip';
+import { nameOf } from '../../engine/analyzer';
+import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, displayName, geoLabel, itemSlot, type Formality, type GeoLocation } from '../../engine/model';
+import { rewornTops, type PackingStyle, type TripPlan } from '../../engine/trip';
 import { fetchTripForecast, OfflineError, TRIP_HORIZON_DAYS } from '../../data/weather';
 import { engine } from '../../worker/client';
-import { Icon, InfoCard, Loading, OutfitCard, Photo, TopBar } from '../components';
+import { Icon, InfoCard, Loading, OutfitCard, Photo, Segmented, TopBar } from '../components';
 import { temperature } from '../format';
-import { back, go, type AppData } from '../store';
+import { back, go, toast, type AppData } from '../store';
 import { addDays, localDay, parseDay } from '../wear';
 import { CitySheet } from './Today';
 
 const MAX_DAYS = 14;
 
-type Status = { s: 'idle' } | { s: 'loading' } | { s: 'error'; message: string } | { s: 'done'; plan: TripPlan; place: GeoLocation };
+type Status = { s: 'idle' } | { s: 'loading' } | { s: 'error'; message: string } | { s: 'done'; plan: TripPlan; place: GeoLocation; fresh: boolean };
 
 export function TripScreen({ data }: { data: AppData }) {
   const today = localDay();
@@ -21,6 +22,8 @@ export function TripScreen({ data }: { data: AppData }) {
   const [place, setPlace] = useState<GeoLocation | null>(data.profile.location ?? null);
   const [start, setStart] = useState(today);
   const [nights, setNights] = useState(3);
+  const [style, setStyle] = useState<PackingStyle>('LIGHT');
+  const [occasion, setOccasion] = useState<Formality | null>(null);
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status>({ s: 'idle' });
   const [packed, setPacked] = useState<Set<number>>(new Set());
@@ -39,10 +42,22 @@ export function TripScreen({ data }: { data: AppData }) {
     setPacked(new Set());
     try {
       const days = await fetchTripForecast(place, start, end);
-      const p = await engine.planTrip(data.items, data.profile, days);
-      if (id === run.current) setStatus({ s: 'done', plan: p, place });
+      const p = await engine.planTrip(data.items, data.profile, days, { style, occasion });
+      if (id === run.current) setStatus({ s: 'done', plan: p, place, fresh: style === 'FRESH' });
     } catch (e) {
       if (id === run.current) setStatus({ s: 'error', message: e instanceof OfflineError ? "You're offline. Connect to get the forecast." : "Couldn't get the forecast. Try again." });
+    }
+  };
+  const share = async (p: TripPlan, g: GeoLocation) => {
+    const text = [`Packing for ${geoLabel(g)}, ${dayLabel(p.days[0].date)} to ${dayLabel(p.days[p.days.length - 1].date)}`, ...p.packing.map(({ item }) => `${packed.has(item.id) ? '☑' : '☐'} ${displayName(item)}${item.colors.length ? ` (${nameOf(item.colors[0].argb)})` : ''}`)].join('\n');
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else {
+        await navigator.clipboard.writeText(text);
+        toast('Packing list copied.');
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') toast("Couldn't share the list."); // Abort: the user closed the share sheet
     }
   };
   const toggle = (id: number) => setPacked((s) => {
@@ -85,6 +100,15 @@ export function TripScreen({ data }: { data: AppData }) {
               </div>
             </div>
             {clipped && <p className="body-s muted">Forecasts only reach {dayLabel(lastStart)}, so the plan covers up to that day.</p>}
+            <Segmented<PackingStyle> label="Packing" options={[['LIGHT', 'Pack light'], ['FRESH', 'Fresh tops']]} value={style} onChange={setStyle} />
+            <p className="body-s muted">{style === 'LIGHT' ? 'As few pieces as possible; tops may be worn twice.' : 'A different top or dress every day, if you have enough that suit.'}</p>
+            <label className="field">
+              <span className="label-l">Occasion</span>
+              <select className="select" value={occasion ?? ''} onChange={(e) => setOccasion((e.target.value || null) as Formality | null)}>
+                <option value="">Any occasion</option>
+                {FORMALITIES.map((f) => <option key={f} value={f}>{FORMALITY_NAME[f]}</option>)}
+              </select>
+            </label>
             <button className="btn filled" disabled={!place || status.s === 'loading'} onClick={plan}><Icon name="luggage" size={18} /> Plan outfits</button>
           </section>
         )}
@@ -100,6 +124,9 @@ export function TripScreen({ data }: { data: AppData }) {
               <section className="col gap8" aria-labelledby="pack-h">
                 <h2 id="pack-h" className="title-l">Pack {status.plan.packing.length} {status.plan.packing.length === 1 ? 'piece' : 'pieces'}</h2>
                 <p className="body-s muted">For {status.plan.days.length} {status.plan.days.length === 1 ? 'day' : 'days'} in {geoLabel(status.place)}. Tick items as they go in the bag.</p>
+                {status.fresh && rewornTops(status.plan.days.map((d) => d.outfit)) > 0 && (
+                  <p className="body-m">You don't have enough tops that suit this weather for a fresh one every day, so some are worn twice. Plan a wash, or pack an extra one.</p>
+                )}
                 <ul className="col gap4">
                   {status.plan.packing.map(({ item, days }) => (
                     <li key={item.id}>
@@ -114,6 +141,7 @@ export function TripScreen({ data }: { data: AppData }) {
                     </li>
                   ))}
                 </ul>
+                <button className="btn outlined" onClick={() => void share(status.plan, status.place)}><Icon name="upload" size={18} /> Share packing list</button>
               </section>
               <h2 className="title-l section-gap">Day by day</h2>
               {status.plan.days.map((d) => (

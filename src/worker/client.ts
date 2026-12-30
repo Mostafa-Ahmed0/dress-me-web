@@ -2,7 +2,7 @@
 // superseded (useAsync, the add-item flow) drop stale results themselves.
 import type { Category, ClothingItem, GapSuggestion, ItemColor, NamedColor, Outfit, OutfitScore, UserProfile } from '../engine/model';
 import type { MatchContext } from '../engine/scorer';
-import type { TripDay, TripPlan } from '../engine/trip';
+import type { TripDay, TripOptions, TripPlan } from '../engine/trip';
 import type { WhatIf } from '../engine/whatif';
 
 let worker: Worker | null = null;
@@ -44,7 +44,7 @@ export const engine = {
   gapsForOutfit: (o: Outfit, items: ClothingItem[], ctx: MatchContext) => call<GapSuggestion[]>('gapsForOutfit', [o, items, ctx]),
   scoreOutfit: (o: Outfit, ctx: MatchContext) => call<OutfitScore>('scoreOutfit', [o, ctx]),
   personalPalette: (p: UserProfile) => call<NamedColor[]>('personalPalette', [p]),
-  planTrip: (items: ClothingItem[], p: UserProfile, days: TripDay[]) => call<TripPlan>('planTrip', [items, p, days]),
+  planTrip: (items: ClothingItem[], p: UserProfile, days: TripDay[], options?: TripOptions) => call<TripPlan>('planTrip', [items, p, days, options]),
   whatIf: (items: ClothingItem[], p: UserProfile, c: Category, argb: number) => call<WhatIf>('whatIf', [items, p, c, argb]),
   extractColors: (px: Uint32Array, w: number, h: number) => call<ItemColor[]>('extractColors', [px, w, h]),
   sampleSkin: (px: Uint32Array, w: number, h: number, r: { left: number; top: number; right: number; bottom: number }) =>

@@ -325,6 +325,20 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.locator('.thumb-btn.on').first()).toBeVisible();
   });
 
+  test('packs for a trip: light or with fresh tops, for an occasion', async () => {
+    await nav(page, 'Today');
+    await page.getByRole('button', { name: 'Plan a trip' }).click();
+    await page.getByRole('radio', { name: 'Fresh tops' }).click();
+    await page.getByLabel('Occasion').selectOption('SMART_CASUAL');
+    await page.getByRole('button', { name: 'Plan outfits' }).click();
+    await expect(page.getByRole('heading', { name: /^Pack \d pieces$/ })).toBeVisible();
+    await expect(page.getByText("You don't have enough tops", { exact: false })).toBeVisible(); // there is only one shirt
+    await page.evaluate(() => Object.assign(navigator, { share: async (d: ShareData) => void Object.assign(window, { shared: d.text }) }));
+    await page.getByRole('button', { name: 'Share packing list' }).click();
+    expect(await page.evaluate(() => (window as unknown as { shared: string }).shared)).toMatch(/^Packing for London.*\n☐ .*Shirt/s);
+    await shot(page, '21_trip');
+  });
+
   test('plans a week that stays, and changes one day on request', async () => {
     await nav(page, 'Today');
     await page.getByRole('button', { name: 'Plan my week' }).click();

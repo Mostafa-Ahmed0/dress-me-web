@@ -1,7 +1,7 @@
 // Trip planner (engine/trip.ts); the same cases run on Android in TripPlannerTest.kt.
 import { describe, expect, it } from 'vitest';
 import { emptyProfile, isComplete, makeOutfit, type Outfit } from '../src/engine/model';
-import { choose, MAX_DROP, planTrip } from '../src/engine/trip';
+import { choose, FRESH, MAX_DROP, planTrip, rewornTops } from '../src/engine/trip';
 import { parseTripForecast, tripForecastUrl } from '../src/data/weather';
 import { wardrobe, weather, whiteTee, navyTee, greyTee } from './fixtures';
 
@@ -28,6 +28,19 @@ describe('trip planner', () => {
     picks.forEach((p) => counts.set(p!.items[0].id, (counts.get(p!.items[0].id) ?? 0) + 1));
     // Each new top costs 6; wearing one twice costs 4, three times 8: two tops twice each is cheapest.
     expect([...counts.values()].sort()).toEqual([2, 2]);
+  });
+  it('fresh tops: a different top every day while there are enough, then repeats evenly', () => {
+    const tees = [whiteTee, navyTee, greyTee].map((t, i) => scored(makeOutfit([t]), 90 - 5 * i));
+    const tops = (n: number) => choose(Array(n).fill(tees), FRESH).map((p) => p!.items[0].id);
+    expect(new Set(tops(3)).size).toBe(3);
+    expect(tops(5).map((id, _i, all) => all.filter((x) => x === id).length).sort()).toEqual([1, 2, 2, 2, 2]);
+    expect(rewornTops(choose(Array(3).fill(tees), FRESH))).toBe(0);
+    expect(rewornTops(choose(Array(5).fill(tees), FRESH))).toBe(2);
+  });
+  it('plans for the occasion of the trip', () => {
+    const days = [0, 1].map((i) => ({ date: `2026-12-${16 + i}`, weather: weather(18, { min: 13, max: 21 }) }));
+    const level = (f: 'CASUAL' | 'FORMAL') => planTrip(wardrobe, emptyProfile(), days, { style: 'LIGHT', occasion: f }).days.flatMap((d) => d.outfit!.items).filter((i) => i.formality === 'FORMAL').length;
+    expect(level('FORMAL')).toBeGreaterThan(level('CASUAL'));
   });
   it('plans a mixed-weather trip from the fixture wardrobe', () => {
     const days = [weather(24, { min: 18, max: 27 }), weather(12, { condition: 'RAIN', precip: 80, min: 9, max: 14 }), weather(18, { min: 13, max: 21 })]
