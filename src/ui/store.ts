@@ -1,7 +1,7 @@
 // App-wide state: everything in browser storage, reloaded whenever a write notifies.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { ClothingItem, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
-import { allItems, allSavedOutfits, allWears, getImage, loadProfile, loadWeather, onChange, saveProfile, type StoredWeather } from '../data/db';
+import type { ClothingItem, Rating, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
+import { allItems, allRatings, allSavedOutfits, allWears, getImage, loadProfile, loadWeather, onChange, saveProfile, type StoredWeather } from '../data/db';
 import { holdReload } from './reload';
 
 let version = 0;
@@ -23,6 +23,8 @@ export interface AppData {
   saved: SavedOutfit[];
   /** Wear log, newest day first. */
   wears: WearEntry[];
+  /** Thumbs up and down on outfits. */
+  ratings: Rating[];
   profile: UserProfile;
   weather: StoredWeather;
 }
@@ -36,16 +38,17 @@ export function useAppData(): AppData {
     items: [],
     saved: [],
     wears: [],
+    ratings: [],
     profile: loadProfile(),
     weather: loadWeather(),
   }));
   useEffect(() => {
     let live = true;
-    Promise.all([allItems(), allSavedOutfits(), allWears()])
-      .then(([items, saved, wears]) => {
+    Promise.all([allItems(), allSavedOutfits(), allWears(), allRatings()])
+      .then(([items, saved, wears, ratings]) => {
         if (!live) return;
         prunePhotoUrls(new Set(items.map((i) => i.imageId)));
-        setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, wears, profile: loadProfile(), weather: loadWeather() }));
+        setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, wears, ratings, profile: loadProfile(), weather: loadWeather() }));
       })
       .catch(() => live && setData((d) => ({ ...d, loaded: true, error: "Couldn't load your wardrobe." })));
     return () => {
@@ -125,12 +128,16 @@ export function useAsync<T>(key: string | null, fn: () => Promise<T>, errorMessa
 
 // ---------------------------------------------------------------- toast
 
-type ToastFn = (msg: string) => void;
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+type ToastFn = (msg: string, action?: ToastAction) => void;
 let toastFn: ToastFn = () => {};
 export const setToastHandler = (fn: ToastFn) => {
   toastFn = fn;
 };
-export const toast = (msg: string) => toastFn(msg);
+export const toast = (msg: string, action?: ToastAction) => toastFn(msg, action);
 
 // ---------------------------------------------------------------- routing
 

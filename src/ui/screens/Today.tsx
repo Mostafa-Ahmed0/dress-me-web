@@ -4,7 +4,10 @@ import {
   type Formality, type GeoLocation, type Outfit, type WeatherCondition, type WeatherSnapshot,
 } from '../../engine/model';
 import { loadProfile, loadWeather, saveWeather, toggleSavedOutfit } from '../../data/db';
-import { localDay, preferFresh, toggleWornToday, wornOn } from '../wear';
+import { localDay, toggleWornToday, wornOn } from '../wear';
+import { poolSize, rank, thumbs } from '../rank';
+import { learned } from '../taste';
+import { Taught } from './Taste';
 import {
   LocationPermissionError, LocationUnavailableError, OfflineError, clearManualOverride, conditionLabel, currentPosition, fetchCurrent,
   rainLabel, searchCities, setManualOverride,
@@ -169,7 +172,7 @@ export function TodayScreen({ data }: { data: AppData }) {
   const ctx = { profile, weather: snapshot, targetFormality: occasion };
   const [outfits, retry] = useAsync<Outfit[]>(
     data.loaded ? `${data.rev}|${occasion}` : null,
-    () => (data.items.length ? engine.outfitsForWeather(data.items, ctx) : Promise.resolve([])),
+    () => (data.items.length ? engine.outfitsForWeather(data.items, ctx, poolSize(data)) : Promise.resolve([])),
     "Couldn't build outfits right now.",
   );
   const [saved] = useAsync<{ id: number; outfit: Outfit }[]>(
@@ -292,7 +295,13 @@ export function TodayScreen({ data }: { data: AppData }) {
         <div className="row wrap gap8" role="group" aria-label="Occasion">
           {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}
         </div>
-        <OutfitsSection data={data} state={outfits} retry={retry} savedKeys={savedKeys} toggleSave={toggleSave} wear={wear} />
+        <OutfitsSection data={data} state={outfits} retry={retry} savedKeys={savedKeys} toggleSave={toggleSave} wear={wear} occasion={occasion} />
+        {data.items.length > 0 && (
+          <>
+            <Taught {...learned(data.items, data.ratings)} />
+            <button className="btn outlined" onClick={() => go('taste')}><Icon name="thumbUp" size={18} /> {data.ratings.length ? 'Rate more outfits' : 'Teach it your taste'}</button>
+          </>
+        )}
 
         {!(data.items.length === 0 && data.saved.length === 0) && (
           <>
@@ -330,9 +339,9 @@ export function TodayScreen({ data }: { data: AppData }) {
   );
 }
 
-function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear }: {
+function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occasion }: {
   data: AppData; state: ReturnType<typeof useAsync<Outfit[]>>[0]; retry: () => void; savedKeys: Set<string>; toggleSave: (o: Outfit) => void;
-  wear: { worn: (o: Outfit) => boolean; toggle: (o: Outfit) => void };
+  wear: { worn: (o: Outfit) => boolean; toggle: (o: Outfit) => void }; occasion: Formality | null;
 }) {
   if (data.loaded && data.items.length === 0)
     return (
@@ -341,8 +350,8 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear }: {
     );
   if (state.state === 'loading') return <Loading text="Putting outfits together…" />;
   if (state.state === 'error') return <InfoCard icon="sparkle" title={state.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
-  // Clothes worn in the last few days move down the list (scores are unchanged).
-  const outfits = preferFresh(state.value, data.wears);
+  // Clothes worn in the last few days move down the list, those to the user's taste up (scores are unchanged).
+  const outfits = rank(state.value, data, occasion);
   const updating = state.updating && <div className="progress" role="progressbar" aria-label="Updating outfits" />;
   if (outfits.length === 0)
     return (
@@ -368,7 +377,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear }: {
       {updating}
       {outfits.map((o, i) => (
         <OutfitCard key={outfitKey(o)} outfit={o} title={i === 0 ? 'Top pick' : `Option ${i + 1}`} saved={savedKeys.has(outfitKey(o))} onToggleSave={() => toggleSave(o)}
-          wornToday={isComplete(o) ? wear.worn(o) : undefined} onToggleWorn={() => wear.toggle(o)} />
+          wornToday={isComplete(o) ? wear.worn(o) : undefined} onToggleWorn={() => wear.toggle(o)} rating={isComplete(o) ? thumbs(o, data, occasion) : undefined} />
       ))}
     </>
   );

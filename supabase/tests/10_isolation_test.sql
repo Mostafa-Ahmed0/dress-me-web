@@ -19,6 +19,7 @@ insert into public.items (user_id, id, data, photo_path, modified_at)
   values ('00000000-0000-0000-0000-00000000000a', '11111111-1111-1111-1111-111111111111', '{"name":"navy tee"}', '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.jpg', '2026-12-01 10:00+00');
 insert into public.outfits (user_id, id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', gen_random_uuid(), '{}', now());
 insert into public.wears (user_id, id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', gen_random_uuid(), '{}', now());
+insert into public.ratings (user_id, id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', gen_random_uuid(), '{}', now());
 insert into public.profiles (user_id, data, modified_at) values ('00000000-0000-0000-0000-00000000000a', '{}', now());
 insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000a/11111111-1111-1111-1111-111111111111.jpg');
 select pg_temp.expect((select count(*) from public.items) = 1, 'owner sees own item');
@@ -27,7 +28,7 @@ reset role;
 -- B sees and changes nothing of A's.
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect((select count(*) from public.items) = 0, 'other user sees no items');
-select pg_temp.expect((select count(*) from public.outfits) + (select count(*) from public.wears) + (select count(*) from public.profiles) = 0, 'other user sees no outfits, wears or profile');
+select pg_temp.expect((select count(*) from public.outfits) + (select count(*) from public.wears) + (select count(*) from public.ratings) + (select count(*) from public.profiles) = 0, 'other user sees no outfits, wears, thumbs or profile');
 select pg_temp.expect((select count(*) from storage.objects) = 0, 'other user sees no photos');
 update public.items set data = '{"name":"hacked"}', modified_at = now() + interval '1 minute';
 delete from public.items;
@@ -55,7 +56,7 @@ select pg_temp.expect((select count(*) from storage.objects where name like '000
 
 -- TRUNCATE is not limited by row level security, so nobody but the owner of the tables may have it.
 select pg_temp.expect(not bool_or(has_table_privilege(r, 'public.' || t, p)), 'no truncate, references or trigger privileges')
-  from unnest(array['anon', 'authenticated']) r, unnest(array['items', 'outfits', 'wears', 'profiles']) t, unnest(array['TRUNCATE', 'REFERENCES', 'TRIGGER']) p;
+  from unnest(array['anon', 'authenticated']) r, unnest(array['items', 'outfits', 'wears', 'ratings', 'profiles']) t, unnest(array['TRUNCATE', 'REFERENCES', 'TRIGGER']) p;
 
 -- Anonymous: nothing.
 select pg_temp.as_user(null);
@@ -115,7 +116,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.delete_account();
 reset role;
 select pg_temp.expect((select count(*) from auth.users where id = '00000000-0000-0000-0000-00000000000a') = 0, 'account deleted');
-select pg_temp.expect((select count(*) from public.items) + (select count(*) from public.outfits) + (select count(*) from public.wears) + (select count(*) from public.profiles) = 0, 'all of the user''s rows deleted');
+select pg_temp.expect((select count(*) from public.ratings) + (select count(*) from public.items) + (select count(*) from public.outfits) + (select count(*) from public.wears) + (select count(*) from public.profiles) = 0, 'all of the user''s rows deleted');
 select pg_temp.expect((select count(*) from auth.users) = 1, 'other accounts untouched');
 -- server_time: the server clock, for signed-in users only.
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');

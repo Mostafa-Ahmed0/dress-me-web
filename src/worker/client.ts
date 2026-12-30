@@ -37,8 +37,8 @@ function call<T>(type: string, args: unknown[], transfer: Transferable[] = []): 
 }
 
 export const engine = {
-  outfitsForWeather: (items: ClothingItem[], ctx: MatchContext) => call<Outfit[]>('outfitsForWeather', [items, ctx]),
-  outfitsAround: (anchor: ClothingItem, items: ClothingItem[], ctx: MatchContext) => call<Outfit[]>('outfitsAround', [anchor, items, ctx]),
+  outfitsForWeather: (items: ClothingItem[], ctx: MatchContext, limit?: number) => call<Outfit[]>('outfitsForWeather', [items, ctx, limit]),
+  outfitsAround: (anchor: ClothingItem, items: ClothingItem[], ctx: MatchContext, limit?: number) => call<Outfit[]>('outfitsAround', [anchor, items, ctx, limit]),
   findGaps: (items: ClothingItem[], ctx: MatchContext) => call<GapSuggestion[]>('findGaps', [items, ctx]),
   gapsForOutfit: (o: Outfit, items: ClothingItem[], ctx: MatchContext) => call<GapSuggestion[]>('gapsForOutfit', [o, items, ctx]),
   scoreOutfit: (o: Outfit, ctx: MatchContext) => call<OutfitScore>('scoreOutfit', [o, ctx]),

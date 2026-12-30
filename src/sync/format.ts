@@ -13,6 +13,7 @@ import {
   type Formality,
   type GeoLocation,
   type Pattern,
+  type Rating,
   type SavedOutfit,
   type Season,
   type TemperatureUnit,
@@ -48,6 +49,14 @@ export interface WearData {
   v: number;
   date: string;
   items: string[];
+  createdAt: number;
+}
+
+export interface RatingData {
+  v: number;
+  items: string[];
+  liked: boolean;
+  occasion: Formality | null;
   createdAt: number;
 }
 
@@ -128,6 +137,17 @@ export function decodeWear(d: WearData, idOf: (uid: string) => number | undefine
   const itemIds = (d?.items ?? []).map(idOf).filter((x): x is number => x != null);
   if (!itemIds.length || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
   return { ...base, date: d.date, itemIds, createdAt: d.createdAt ?? Date.now() };
+}
+
+export function encodeRating(r: Rating, uidOf: (id: number) => string | undefined): RatingData {
+  return { v: FORMAT_VERSION, items: r.itemIds.map(uidOf).filter((u): u is string => !!u), liked: r.liked, occasion: r.occasion, createdAt: r.createdAt };
+}
+
+/** Null unless every piece is known: a thumb is for the whole outfit. */
+export function decodeRating(d: RatingData, idOf: (uid: string) => number | undefined, base: Pick<Rating, 'id' | 'uid' | 'modifiedAt'>): Rating | null {
+  const itemIds = (d?.items ?? []).map(idOf);
+  if (!itemIds.length || !itemIds.every((x): x is number => x != null) || typeof d.liked !== 'boolean') return null;
+  return { ...base, itemIds, liked: d.liked, occasion: d.occasion && FORMALITIES.includes(d.occasion) ? d.occasion : null, createdAt: d.createdAt ?? Date.now() };
 }
 
 export function encodeProfile(p: UserProfile): ProfileData {

@@ -368,3 +368,15 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .divider-text::before, .divider-text::after { content: ''; flex: 1; border-top: 1px solid var(--outline-variant, var(--outline)); }
 fieldset.plain { border: 0; padding: 0; margin: 0; }
 fieldset.plain label { min-height: 44px; }
+
+/* Taste */
+.thumb-btn.on { background: var(--secondary-container); color: var(--on-secondary-container); }
+.taste-card { position: relative; touch-action: pan-y; user-select: none; cursor: grab; }
+.taste-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.taste-photos .photo { aspect-ratio: 1; border-radius: var(--radius-m); }
+.taste-photos img { pointer-events: none; }
+.taste-say { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 20px; font-size: 18px; font-weight: 700; }
+.taste-say.yes { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.taste-say.no { background: var(--inverse-surface); color: var(--inverse-on-surface); }
+.snackbar-action { margin: -12px -8px -12px 8px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.snackbar.show:has(.snackbar-action) { pointer-events: auto; }

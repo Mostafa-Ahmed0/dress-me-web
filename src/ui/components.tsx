@@ -302,10 +302,12 @@ export function ReasonList({ reasons }: { reasons: ScoreReason[] }) {
   );
 }
 
-export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onToggleWorn, footer, maxCollapsed = 3 }: {
+export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onToggleWorn, rating, footer, maxCollapsed = 3 }: {
   outfit: Outfit; title?: string; saved?: boolean; onToggleSave?: () => void;
   /** Wear log: whether exactly this outfit is logged for today, and the toggle. */
   wornToday?: boolean; onToggleWorn?: () => void;
+  /** Thumbs: tapping the one that is set takes it back. */
+  rating?: { liked: boolean | null; onRate: (liked: boolean | null) => void };
   footer?: ReactNode; maxCollapsed?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -342,10 +344,23 @@ export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onTo
         ))}
       </div>
       {pal.length > 0 && <ColorBar colors={pal} height={12} label="Colour palette of the outfit" />}
-      {wornToday != null && onToggleWorn && (
-        <button className={'btn small ' + (wornToday ? 'tonal' : 'outlined')} aria-pressed={wornToday} onClick={onToggleWorn}>
-          <Icon name={wornToday ? 'check' : 'hanger'} size={18} /> {wornToday ? 'Worn today' : 'Wear today'}
-        </button>
+      {(wornToday != null || rating) && (
+        <div className="row center-v">
+          {wornToday != null && onToggleWorn && (
+            <button className={'btn small ' + (wornToday ? 'tonal' : 'outlined')} aria-pressed={wornToday} onClick={onToggleWorn}>
+              <Icon name={wornToday ? 'check' : 'hanger'} size={18} /> {wornToday ? 'Worn today' : 'Wear today'}
+            </button>
+          )}
+          <span className="grow" />
+          {rating && (
+            <>
+              <button className={'icon-btn thumb-btn' + (rating.liked === false ? ' on' : '')} aria-pressed={rating.liked === false} aria-label="Not for me"
+                onClick={() => rating.onRate(rating.liked === false ? null : false)}><Icon name="thumbDown" size={20} /></button>
+              <button className={'icon-btn thumb-btn' + (rating.liked === true ? ' on' : '')} aria-pressed={rating.liked === true} aria-label="Like this outfit"
+                onClick={() => rating.onRate(rating.liked === true ? null : true)}><Icon name="thumbUp" size={20} /></button>
+            </>
+          )}
+        </div>
       )}
       {score.reasons.length > 0 && <ReasonList reasons={expanded ? score.reasons : score.reasons.slice(0, maxCollapsed)} />}
       {scored && (

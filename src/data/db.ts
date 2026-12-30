@@ -3,13 +3,14 @@
 // (src/sync/): every write here also records a pending change, which the sync pushes when signed in.
 import { openDB, type IDBPDatabase } from 'idb';
 import { editClock, nextEditTime } from './clock';
-import { emptyProfile, type ClothingItem, type SavedOutfit, type UserProfile, type WearEntry, type WeatherSnapshot } from '../engine/model';
+import { emptyProfile, type ClothingItem, type Formality, type Rating, type SavedOutfit, type UserProfile, type WearEntry, type WeatherSnapshot } from '../engine/model';
 
 const DB_NAME = 'wardrobe-match';
-const DB_VERSION = 3; // 2: wear log; 3: sync ids (uid, modifiedAt) and the pending-changes store
+const DB_VERSION = 4; // 2: wear log; 3: sync ids (uid, modifiedAt) and the pending-changes store; 4: thumbs
 
-export type SyncTable = 'items' | 'outfits' | 'wears';
-export const SYNC_TABLES: SyncTable[] = ['items', 'outfits', 'wears'];
+export type SyncTable = 'items' | 'outfits' | 'wears' | 'ratings';
+/** Items first: the others refer to them. */
+export const SYNC_TABLES: SyncTable[] = ['items', 'outfits', 'wears', 'ratings'];
 
 /** A local change not yet pushed: the record [uid] of [table] was saved or deleted at [modifiedAt]. */
 export interface PendingChange {
@@ -27,6 +28,7 @@ interface Schema {
   images: { key: string; value: { id: string; blob: Blob } };
   outfits: { key: number; value: SavedOutfit; indexes: { uid: string } };
   wears: { key: number; value: WearEntry; indexes: { date: string; uid: string } };
+  ratings: { key: number; value: Rating; indexes: { uid: string } };
   pending: { key: string; value: PendingChange };
 }
 
@@ -45,7 +47,7 @@ export function db(): Promise<IDBPDatabase<Schema>> {
         if (oldVersion < 3) {
           d.createObjectStore('pending', { keyPath: 'key' });
           const now = Date.now();
-          for (const name of SYNC_TABLES) {
+          for (const name of ['items', 'outfits', 'wears'] as const) {
             const store = tx.objectStore(name);
             store.createIndex('uid', 'uid', { unique: true });
             // Give existing records a sync id. They are not marked pending: the first sign-in pushes everything.
@@ -56,6 +58,7 @@ export function db(): Promise<IDBPDatabase<Schema>> {
             });
           }
         }
+        if (oldVersion < 4) d.createObjectStore('ratings', { keyPath: 'id', autoIncrement: true }).createIndex('uid', 'uid', { unique: true });
       },
     });
   }
@@ -134,7 +137,7 @@ export async function updateItem(item: ClothingItem): Promise<void> {
 
 export async function deleteItem(id: number): Promise<void> {
   const d = await db();
-  const tx = d.transaction(['items', 'images', 'outfits', 'wears', 'pending'], 'readwrite');
+  const tx = d.transaction(['items', 'images', 'outfits', 'wears', 'ratings', 'pending'], 'readwrite');
   const item = await tx.objectStore('items').get(id);
   const now = nextEditTime(item?.modifiedAt);
   await tx.objectStore('items').delete(id);
@@ -165,6 +168,12 @@ export async function deleteItem(id: number): Promise<void> {
       await markPending(tx, 'wears', w.uid, !rest.length, at);
     }
     wc = await wc.continue();
+  }
+  // A thumb was for the whole outfit: without the garment it says nothing.
+  for (const r of await tx.objectStore('ratings').getAll()) {
+    if (!r.itemIds.includes(id)) continue;
+    await tx.objectStore('ratings').delete(r.id);
+    await markPending(tx, 'ratings', r.uid, true, nextEditTime(r.modifiedAt, now));
   }
   await tx.done;
   notify();
@@ -231,6 +240,35 @@ export async function deleteWear(id: number): Promise<void> {
     if (wearKey(w.itemIds) !== wearKey(entry.itemIds)) continue;
     await tx.objectStore('wears').delete(w.id);
     await markPending(tx, 'wears', w.uid, true, nextEditTime(w.modifiedAt));
+  }
+  await tx.done;
+  notify();
+}
+
+// ---------------------------------------------------------------- thumbs
+
+export async function allRatings(): Promise<Rating[]> {
+  return (await db()).getAll('ratings');
+}
+
+/** Sets the thumb of the outfit made of [itemIds], replacing an earlier one; null takes it back. */
+export async function rateOutfit(itemIds: number[], liked: boolean | null, occasion: Formality | null): Promise<void> {
+  const tx = (await db()).transaction(['ratings', 'pending'], 'readwrite');
+  const store = tx.objectStore('ratings');
+  // More than one if two devices rated the same outfit: all but the one kept go.
+  const same = (await store.getAll()).filter((r) => wearKey(r.itemIds) === wearKey(itemIds));
+  const now = editClock();
+  const keep = liked == null ? undefined : same.shift();
+  for (const r of same) {
+    await store.delete(r.id);
+    await markPending(tx, 'ratings', r.uid, true, nextEditTime(r.modifiedAt, now));
+  }
+  if (liked != null) {
+    const modifiedAt = nextEditTime(keep?.modifiedAt, now);
+    const uid = keep?.uid ?? crypto.randomUUID();
+    if (keep) await store.put({ ...keep, uid, liked, occasion, modifiedAt });
+    else await store.add({ itemIds: [...itemIds], liked, occasion, createdAt: now, uid, modifiedAt } as unknown as Rating);
+    await markPending(tx, 'ratings', uid, false, modifiedAt);
   }
   await tx.done;
   notify();
@@ -349,7 +387,7 @@ export async function requestPersistence(): Promise<'persisted' | 'best-effort' 
 /** Empties every store, pending changes included (nothing is pushed for what was cleared). */
 export async function clearAll(): Promise<void> {
   const d = await db();
-  const names = ['items', 'images', 'outfits', 'wears', 'pending'] as const;
+  const names = ['items', 'images', 'outfits', 'wears', 'ratings', 'pending'] as const;
   const tx = d.transaction([...names], 'readwrite');
   await Promise.all(names.map((s) => tx.objectStore(s).clear()));
   await tx.done;

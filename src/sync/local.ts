@@ -15,21 +15,24 @@ import {
   type PendingChange,
   type SyncTable,
 } from '../data/db';
-import type { ClothingItem, SavedOutfit, WearEntry } from '../engine/model';
+import type { ClothingItem, Rating, SavedOutfit, WearEntry } from '../engine/model';
 import { editClock, nextEditTime, setClockOffset } from '../data/clock';
 import { forEachPhoto, type LocalSync, type RemoteRow, type RemoteTable } from './engine';
 import {
   decodeItem,
   decodeOutfit,
   decodeProfile,
+  decodeRating,
   decodeWear,
   encodeItem,
   encodeOutfit,
   encodeProfile,
+  encodeRating,
   encodeWear,
   type ItemData,
   type OutfitData,
   type ProfileData,
+  type RatingData,
   type WearData,
 } from './format';
 
@@ -79,6 +82,7 @@ export const browserLocalSync: LocalSync = {
       return { data: encodeItem(it), photo: withPhoto ? ((await getImage(it.imageId)) ?? null) : undefined };
     }
     const { uidOf } = await uidMaps();
+    if (p.table === 'ratings') return { data: encodeRating(rec as Rating, uidOf) };
     return { data: p.table === 'outfits' ? encodeOutfit(rec as SavedOutfit, uidOf) : encodeWear(rec as WearEntry, uidOf) };
   },
 
@@ -105,7 +109,7 @@ export const browserLocalSync: LocalSync = {
       });
     }
     const { idOf } = await uidMaps();
-    const tx = d.transaction([table, 'images', 'pending', 'outfits', 'wears'], 'readwrite');
+    const tx = d.transaction([table, 'images', 'pending', 'outfits', 'wears', 'ratings'], 'readwrite');
     const store = tx.objectStore(table);
     for (const r of rows) {
       const remoteAt = Date.parse(r.modified_at);
@@ -117,7 +121,7 @@ export const browserLocalSync: LocalSync = {
         continue;
       }
       if (pend) await tx.objectStore('pending').delete(key);
-      const local = (await store.index('uid').get(r.id)) as (ClothingItem & SavedOutfit & WearEntry) | undefined;
+      const local = (await store.index('uid').get(r.id)) as (ClothingItem & SavedOutfit & WearEntry & Rating) | undefined;
       if (local && (local.modifiedAt ?? 0) > remoteAt) continue;
       if (r.deleted) {
         if (local) {
@@ -140,6 +144,8 @@ export const browserLocalSync: LocalSync = {
         const decoded =
           table === 'outfits'
             ? decodeOutfit(r.data as OutfitData, idOf, { ...base, id: local?.id as number })
+            : table === 'ratings'
+              ? decodeRating(r.data as RatingData, idOf, { ...base, id: local?.id as number })
             : decodeWear(r.data as WearData, idOf, { ...base, id: local?.id as number });
         if (!decoded) {
           if (local) await store.delete(local.id); // all of its items are gone
@@ -171,7 +177,7 @@ export const browserLocalSync: LocalSync = {
   setClockOffset,
 };
 
-/** An item deleted on another device: drop its photo, and drop it from saved outfits and the wear log. */
+/** An item deleted on another device: drop its photo, and drop it from saved outfits, the wear log and thumbs. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function removeItemLocally(t: any, id: number, imageId: string, at: number) {
   if (imageId) await t.objectStore('images').delete(imageId);
@@ -188,6 +194,11 @@ async function removeItemLocally(t: any, id: number, imageId: string, at: number
       }
       c = await c.continue();
     }
+  }
+  for (const r of (await t.objectStore('ratings').getAll()) as Rating[]) {
+    if (!r.itemIds.includes(id)) continue;
+    await t.objectStore('ratings').delete(r.id);
+    await pendingTx(t, 'ratings', r.uid, true, nextEditTime(r.modifiedAt, at));
   }
 }
 

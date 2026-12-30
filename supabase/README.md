@@ -9,6 +9,7 @@ without the two settings below simply has no sign-in.
 | `migrations/20261217000000_server_time.sql` | `server_time()`: the server clock, so clients can correct their own edit times |
 | `migrations/20261230000000_least_privilege.sql` | Takes away table privileges that no client needs (`truncate`, which ignores row level security) |
 | `migrations/20261230010000_photo_limits.sql` | Uploads only as `<user id>/<item id>.jpg`, at most 5000 per account |
+| `migrations/20261230020000_ratings.sql` | Table `ratings`: thumbs up and down on outfits, with the same rules as the other tables |
 | `tests/` + `../scripts/test-supabase.sh` | Isolation and sync-rule tests on a throwaway local Postgres with a stub of Supabase's `auth`/`storage` schemas |
 | `SYNC_FORMAT.md` | The JSON both apps store in `data`, and the sync rules |
 

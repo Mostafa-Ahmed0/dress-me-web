@@ -13,7 +13,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 type Row = { id?: string; data: unknown; modified_at: string; server_updated_at: string; deleted?: boolean; photo_path?: string | null };
 
 class FakeSupabase {
-  tables = new Map<string, Map<string, Row>>(['items', 'outfits', 'wears', 'profiles'].map((t) => [t, new Map()]));
+  tables = new Map<string, Map<string, Row>>(['items', 'outfits', 'wears', 'ratings', 'profiles'].map((t) => [t, new Map()]));
   photos = new Set<string>();
   deleted = false;
   down = false;

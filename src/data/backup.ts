@@ -1,10 +1,10 @@
 // Export / import of everything in one JSON file, photos embedded as base64 data URLs.
 import {
   CATEGORIES, FORMALITIES, PATTERNS, SEASONS, UNDERTONES, emptyProfile, newItem,
-  type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type UserProfile, type WearEntry,
+  type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type Rating, type UserProfile, type WearEntry,
 } from '../engine/model';
 import { nextEditTime } from './clock';
-import { SYNC_TABLES, allItems, allSavedOutfits, allWears, db, getImage, loadProfile, notify, pendingTx, saveProfile, type SyncTable } from './db';
+import { SYNC_TABLES, allItems, allRatings, allSavedOutfits, allWears, db, getImage, loadProfile, notify, pendingTx, saveProfile, type SyncTable } from './db';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
 
@@ -18,6 +18,8 @@ export interface Backup {
   images: Record<string, string>;
   outfits: SavedOutfit[];
   wears?: WearEntry[];
+  /** Thumbs; missing in backups made before they existed. */
+  ratings?: Rating[];
 }
 
 function blobToDataUrl(b: Blob): Promise<string> {
@@ -54,6 +56,7 @@ export async function exportBackup(): Promise<Blob> {
     images,
     outfits: await allSavedOutfits(),
     wears: await allWears(),
+    ratings: await allRatings(),
   };
   return new Blob([JSON.stringify(backup)], { type: 'application/json' });
 }
@@ -119,7 +122,7 @@ export async function importBackup(file: Blob): Promise<number> {
   // Checked before anything is replaced: one unusable record would break every screen.
   const usable =
     data.items.every((i) => i && CATEGORIES.includes(i.category) && Number.isInteger(i.id) && i.id > 0 && Array.isArray(i.colors)) &&
-    [...(data.outfits ?? []), ...(data.wears ?? [])].every((r) => Array.isArray(r?.itemIds));
+    [...(data.outfits ?? []), ...(data.wears ?? []), ...(data.ratings ?? [])].every((r) => Array.isArray(r?.itemIds));
   if (!usable) throw new Error(DAMAGED);
   const blobs = new Map<string, Blob>();
   try {
@@ -130,7 +133,7 @@ export async function importBackup(file: Blob): Promise<number> {
   const d = await db();
   // Sync: what the import replaces is deleted on the account too; everything imported is pushed.
   // One transaction: if anything fails (e.g. the disk is full), the wardrobe stays as it was.
-  const tx = d.transaction(['items', 'images', 'outfits', 'wears', 'pending'], 'readwrite');
+  const tx = d.transaction(['items', 'images', 'outfits', 'wears', 'ratings', 'pending'], 'readwrite');
   try {
     const before: { table: SyncTable; uid: string }[] = [];
     let newest = 0;
@@ -152,8 +155,11 @@ export async function importBackup(file: Blob): Promise<number> {
     const withItems = <T extends { itemIds: number[] }>(r: T): T => ({ ...r, itemIds: r.itemIds.filter((id) => known.has(id)) });
     const outfits = (data.outfits ?? []).map(withItems).filter((o) => o.itemIds.length).map(withSync);
     const wears = (data.wears ?? []).map(withItems).filter((w) => w.itemIds.length && /^\d{4}-\d{2}-\d{2}$/.test(w.date)).map(withSync);
-    const kept = new Set([...items, ...outfits, ...wears].map((r) => r.uid));
-    for (const s of ['items', 'images', 'outfits', 'wears', 'pending'] as const) await tx.objectStore(s).clear();
+    const ratings = (data.ratings ?? [])
+      .filter((r) => typeof r.liked === 'boolean' && r.itemIds.length && r.itemIds.every((id) => known.has(id)))
+      .map((r) => withSync({ ...r, occasion: oneOf(FORMALITIES, r.occasion) ?? null }));
+    const kept = new Set([...items, ...outfits, ...wears, ...ratings].map((r) => r.uid));
+    for (const s of ['items', 'images', 'outfits', 'wears', 'ratings', 'pending'] as const) await tx.objectStore(s).clear();
     for (const [id, blob] of blobs) await tx.objectStore('images').put({ id, blob });
     for (const it of items) {
       await tx.objectStore('items').put(it);
@@ -166,6 +172,10 @@ export async function importBackup(file: Blob): Promise<number> {
     for (const w of wears) {
       await tx.objectStore('wears').put(w);
       await pendingTx(tx, 'wears', w.uid, false, now);
+    }
+    for (const r of ratings) {
+      await tx.objectStore('ratings').put(r);
+      await pendingTx(tx, 'ratings', r.uid, false, now);
     }
     for (const r of before) if (!kept.has(r.uid)) await pendingTx(tx, r.table, r.uid, true, now);
     await tx.done;

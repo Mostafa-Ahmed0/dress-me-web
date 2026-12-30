@@ -110,7 +110,7 @@ function SignedInCard({ acct }: { acct: AccountState }) {
         <p className="body-m" role="status" data-testid="sync-status">
           <Icon name="cloud" size={18} /> {syncLine(acct)}
         </p>
-        <p className="body-s muted">Your items, photos, saved outfits, wear log and profile sync to your account and to every device where you sign in.</p>
+        <p className="body-s muted">Your items, photos, saved outfits, wear log, thumbs and profile sync to your account and to every device where you sign in.</p>
         <div className="row wrap gap8">
           <button className="btn tonal" onClick={() => void syncNow()} disabled={acct.status === 'syncing' || busy}>Sync now</button>
           <button className="btn outlined" onClick={() => { setKeep(true); setAsk('signout'); }} disabled={busy}>Sign out</button>

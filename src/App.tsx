@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { EmptyState, Icon } from './ui/components';
-import { currentRoute, go, setToastHandler, useAppData, useRoute } from './ui/store';
+import { currentRoute, go, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
 import { HistoryScreen } from './ui/screens/History';
@@ -8,6 +8,7 @@ import { ItemDetailScreen } from './ui/screens/ItemDetail';
 import { MatchScreen } from './ui/screens/Match';
 import { ProfileScreen } from './ui/screens/Profile';
 import { SuggestionsScreen } from './ui/screens/Suggestions';
+import { TasteScreen } from './ui/screens/Taste';
 import { TodayScreen } from './ui/screens/Today';
 import { TripScreen } from './ui/screens/Trip';
 import { WardrobeScreen } from './ui/screens/Wardrobe';
@@ -20,6 +21,8 @@ const TABS = [
 ] as const;
 
 const TOAST_MS = 3000;
+/** Longer when there is something to tap. */
+const ACTION_TOAST_MS = 6000;
 
 /** A screen that fails shows a way out instead of a blank page. Changing the screen clears it. */
 class ScreenErrors extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -46,15 +49,15 @@ export function App() {
   // A toast belongs to the route the location hash shows when it is raised: a message raised right after
   // go() (e.g. "Saved N items." on the way back to the wardrobe) survives that navigation, and any later
   // navigation clears it. It also disappears on its own after TOAST_MS.
-  const [toast, setToast] = useState<{ msg: string; route: string } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; route: string; action?: ToastAction } | null>(null);
   const routeKey = route.join('/');
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
-    setToastHandler((m) => {
-      setToast({ msg: m, route: currentRoute().join('/') });
+    setToastHandler((m, action) => {
+      setToast({ msg: m, route: currentRoute().join('/'), action });
       clearTimeout(t);
-      t = setTimeout(() => setToast(null), TOAST_MS);
+      t = setTimeout(() => setToast(null), action ? ACTION_TOAST_MS : TOAST_MS);
     });
     return () => clearTimeout(t);
   }, []);
@@ -85,6 +88,7 @@ export function App() {
     case 'profile': screen = <ProfileScreen data={data} />; break;
     case 'add': screen = <AddItemScreen />; tab = null; break;
     case 'item': screen = <ItemDetailScreen key={id} id={id} data={data} />; tab = null; break;
+    case 'taste': screen = <TasteScreen data={data} />; tab = null; break;
     case 'trip': screen = <TripScreen data={data} />; tab = null; break;
     case 'history': screen = <HistoryScreen data={data} />; tab = null; break;
     case 'account': screen = <AccountScreen />; tab = null; break;
@@ -106,7 +110,10 @@ export function App() {
           ))}
         </nav>
       )}
-      <div className={'snackbar' + (toast ? ' show' : '')} role="status" aria-live="polite">{toast?.msg}</div>
+      <div className={'snackbar' + (toast ? ' show' : '')} role="status" aria-live="polite">
+        {toast?.msg}
+        {toast?.action && <button className="snackbar-action" onClick={() => { toast.action!.run(); setToast(null); }}>{toast.action.label}</button>}
+      </div>
     </div>
   );
 }

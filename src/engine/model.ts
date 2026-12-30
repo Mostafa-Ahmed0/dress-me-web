@@ -316,6 +316,19 @@ export interface WearEntry {
   modifiedAt?: number;
 }
 
+/** A thumb up or down on an outfit, given while looking for an outfit for [occasion] (null: any). */
+export interface Rating {
+  id: number;
+  itemIds: number[];
+  liked: boolean;
+  occasion: Formality | null;
+  createdAt: number;
+  /** Sync id (UUID), the same on every device; set by the storage layer. */
+  uid?: string;
+  /** When the user last changed this record (epoch ms); set by the storage layer. */
+  modifiedAt?: number;
+}
+
 export interface NamedColor {
   argb: number;
   name: string;

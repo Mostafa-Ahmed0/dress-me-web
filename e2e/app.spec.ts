@@ -232,6 +232,46 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '14_today_after_profile');
   });
 
+  test('thumbs change what is suggested, and a round of swipes teaches more', async () => {
+    await nav(page, 'Today');
+    const first = page.locator('.outfit-card').first();
+    const key = await first.getAttribute('data-key');
+    await first.getByRole('button', { name: 'Not for me' }).click();
+    await expect(first).not.toHaveAttribute('data-key', key!);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(first).toHaveAttribute('data-key', key!);
+    await expect(first.getByRole('button', { name: 'Not for me' })).toHaveAttribute('aria-pressed', 'false');
+
+    await page.getByRole('button', { name: 'Teach it your taste' }).click();
+    const card = page.getByTestId('taste-card');
+    await expect(card).toBeVisible();
+    await expect(card.locator('img').first()).toBeVisible();
+    await shot(page, '16_taste_round');
+    const at = (n: number) => expect(page.getByText(new RegExp(`^Outfit ${n} of`))).toBeVisible();
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + 100, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 140, box.y + 100, { steps: 3 }); // not far enough: springs back
+    await page.mouse.up();
+    await at(1);
+    await page.mouse.move(box.x + 100, box.y + 100);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 230, box.y + 100, { steps: 4 });
+    await expect(page.locator('.taste-say.yes')).toBeVisible();
+    await page.mouse.up();
+    await at(2);
+    await page.keyboard.press('ArrowLeft');
+    await at(3);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await at(2);
+    const total = Number(/of (\d+)/.exec(await page.getByText(/^Outfit 2 of/).innerText())![1]);
+    for (let i = 2; i <= total; i++) await page.getByRole('button', { name: i % 2 ? 'Not for me' : 'Like', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Thanks, that helps' })).toBeVisible();
+    await shot(page, '17_taste_taught');
+    await page.getByRole('button', { name: "See today's outfits" }).click();
+    await expect(page.locator('.thumb-btn.on').first()).toBeVisible();
+  });
+
   test('export then import a backup', async () => {
     await nav(page, 'Profile');
     const dl = page.waitForEvent('download');

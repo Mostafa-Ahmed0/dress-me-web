@@ -9,7 +9,7 @@
 // - First sign-in on a device (or a different account than last time): everything local is pushed, merging
 //   it into the account; nothing is lost on either side.
 // - Items before outfits and wear entries, which refer to items by uid.
-import type { PendingChange, SyncTable } from '../data/db';
+import { SYNC_TABLES, type PendingChange, type SyncTable } from '../data/db';
 
 export type RemoteTable = SyncTable | 'profiles';
 
@@ -116,7 +116,7 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
 
   // ---- pull
   let pulled = 0;
-  for (const table of ['items', 'outfits', 'wears', 'profiles'] as const) {
+  for (const table of [...SYNC_TABLES, 'profiles'] as const) {
     const cursor = state.cursors[table];
     const since = cursor ? iso(Date.parse(cursor) - PULL_OVERLAP_MS) : null;
     const rows = await remote.pull(table, since);
@@ -137,7 +137,7 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
   // ---- push
   let pushed = 0;
   const pending = await local.pending();
-  for (const table of ['items', 'outfits', 'wears'] as const) {
+  for (const table of SYNC_TABLES) {
     const changes = pending.filter((p) => p.table === table);
     const size = table === 'items' ? ITEM_BATCH : PUSH_BATCH;
     for (let i = 0; i < changes.length; i += size) {

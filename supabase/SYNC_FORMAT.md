@@ -18,6 +18,8 @@ Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Ko
 { "v": 1, "name": null, "items": ["<item uid>", ...], "createdAt": 1765800000000 }
 // wears
 { "v": 1, "date": "2026-12-15", "items": ["<item uid>", ...], "createdAt": 1765800000000 }
+// ratings: a thumb on an outfit; it teaches the order of suggestions (web only so far, Android ignores the table)
+{ "v": 1, "items": ["<item uid>", ...], "liked": true, "occasion": "CASUAL" | "SMART_CASUAL" | "FORMAL" | null, "createdAt": 1765800000000 }
 // profiles
 { "v": 1, "skinTone": "#C68E6A" | null, "undertone": "WARM" | "COOL" | "NEUTRAL" | null,
   "favoriteColors": ["#..."], "avoidColors": ["#..."], "temperatureUnit": "CELSIUS" | "FAHRENHEIT",
@@ -27,7 +29,8 @@ Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Ko
 Readers ignore unknown fields, and skip records they cannot use (e.g. a category from a newer app). Other unknown
 values fall back: formality to the category's default, pattern to `SOLID`, seasons are dropped, undertone to null,
 temperature unit to the device's own.
-An outfit or wear entry whose items are all unknown is skipped.
+An outfit or wear entry whose items are all unknown is skipped, and so is a rating with any unknown item. Deleting an item
+deletes the ratings that include it.
 
 ## Rules
 
