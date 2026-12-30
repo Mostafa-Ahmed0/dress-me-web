@@ -54,7 +54,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
             <h2 className="title-m grow center-text">{first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
             <button className="icon-btn flip" onClick={() => shift(1)} disabled={month >= today.slice(0, 7)} aria-label="Next month"><Icon name="back" /></button>
           </div>
-          <div className="cal" role="grid">
+          <div className="cal">
             {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="label-s muted cal-head" aria-hidden>{d}</span>)}
             {cells.map((day, i) => {
               if (!day) return <span key={i} />;

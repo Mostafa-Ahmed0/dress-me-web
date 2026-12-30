@@ -5,7 +5,7 @@ import {
   type Category, type ClothingItem, type Formality, type ItemColor, type Pattern, type Season, type Slot,
 } from '../../engine/model';
 import { fitImage, toNormalized } from '../../image/skin';
-import { Chip, Segmented, Swatch } from '../components';
+import { Chip, Segmented, Swatch, useDismiss } from '../components';
 import { warmthLabel } from '../format';
 
 // Port of ui/wardrobe/ItemDraft.kt
@@ -72,9 +72,10 @@ export const Draft = {
 
 function EditableSwatch({ argb, dominant, onRemove, onMakeDominant }: { argb: number; dominant: boolean; onRemove: () => void; onMakeDominant: () => void }) {
   const [open, setOpen] = useState(false);
+  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false));
   const name = nameOf(argb);
   return (
-    <div className="menu-wrap">
+    <div className="menu-wrap" ref={ref}>
       <button className="edit-swatch" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label={`${name}, ${dominant ? 'main colour' : 'secondary colour'}`}>
         <Swatch argb={argb} size={44} selected={dominant} />
         <span className="label-s">{name}</span>

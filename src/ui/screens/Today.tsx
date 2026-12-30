@@ -431,7 +431,7 @@ export function CitySheet({ canUseDevice, onClose, onSelect, onUseDevice, offlin
             <button className="list-item" onClick={() => onSelect(p)} aria-label={`Use ${geoLabel(p)}`}>
               <Icon name="place" />
               <span className="col">
-                <span className="body-l">{p.name}</span>
+                <span className="body-l">{p.name}</span>{' '}
                 <span className="body-s muted">{[p.region, p.country].filter(Boolean).join(', ')}</span>
               </span>
             </button>

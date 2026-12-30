@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const QA = (f: string) => fileURLToPath(new URL(`../test/qa-images/${f}`, import.meta.url));
 const SHOTS = (f: string) => fileURLToPath(new URL(`../qa/screenshots/${f}`, import.meta.url));
 
+const AXE = readFileSync(fileURLToPath(new URL('../node_modules/axe-core/axe.min.js', import.meta.url)), 'utf8');
+
 const FORECAST = {
   current: { temperature_2m: 11.4, apparent_temperature: 9.8, precipitation: 0, weather_code: 3, wind_speed_10m: 14.2 },
   hourly: { precipitation_probability: [10, 20, 35, 40, 30, 20, 10, 5, 5, 0, 0, 0] },
@@ -37,6 +39,11 @@ async function shot(page: Page, name: string) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await page.waitForTimeout(150);
     await page.screenshot({ path: SHOTS(`${name}_${scheme}.png`), fullPage: true });
+    await page.evaluate(AXE);
+    const found = await page.evaluate(() => (window as unknown as { axe: typeof import('axe-core') }).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
+      rules: { 'target-size': { enabled: false } }, // counts controls that the sticky footer covers until one scrolls
+    }));
+    expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${name} (${scheme}): accessibility`).toEqual([]);
   }
   await page.emulateMedia({ colorScheme: 'light' });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -115,7 +122,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('item detail and match from an item', async () => {
-    await page.getByRole('button', { name: /Jeans, Bottom/ }).click();
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
     // ...but is cleared by the next navigation.
     await expect(page.locator('.snackbar')).toBeEmpty({ timeout: 1000 });
     await expect(page.getByTestId('item-colours')).toContainText('denim blue');
@@ -132,7 +139,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   test('the Back button does not throw away unsaved work', async () => {
     const ask = page.getByRole('alertdialog');
     await nav(page, 'Wardrobe');
-    await page.getByRole('button', { name: /Jeans, Bottom/ }).click();
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
     await page.getByRole('button', { name: 'Edit item' }).click();
     const name = page.getByLabel('Name (optional)');
     await name.fill('Half-typed');
@@ -177,6 +184,24 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '11_today_manual_snow');
   });
 
+  test('menus close with Escape or a tap outside, and segmented choices follow the arrow keys', async () => {
+    await nav(page, 'Wardrobe');
+    const sort = page.getByRole('button', { name: /^Sort/ });
+    await sort.click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(sort).toBeFocused();
+    await sort.click();
+    await page.getByRole('heading', { name: 'Wardrobe', level: 1 }).click();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await nav(page, 'Profile');
+    await page.getByRole('radio', { name: '°C' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('radio', { name: '°F' })).toBeChecked();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('radio', { name: '°C' })).toBeChecked();
+  });
+
   test('Suggestions shows gap cards by priority', async () => {
     await nav(page, 'Suggestions');
     await expect(page.getByText('Pieces that would unlock more outfits from what you already own.')).toBeVisible();
@@ -219,7 +244,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     expect(Object.keys(backup.images).length).toBe(6);
     // Remove one item, then restore.
     await nav(page, 'Wardrobe');
-    await page.getByRole('button', { name: /Jeans, Bottom/ }).click();
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
     await page.getByRole('button', { name: 'Delete item' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('5 items', { exact: true })).toBeVisible();

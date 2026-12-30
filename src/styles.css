@@ -308,6 +308,7 @@ input[type='checkbox'][role='switch']:checked::after { transform: translateX(20p
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field input[type='text'], .field input[type='date'], .input-wrap { min-height: 52px; border: 1px solid var(--outline); border-radius: 6px; padding: 0 12px; background: transparent; font-size: 16px; }
 .input-wrap { display: flex; align-items: center; gap: 8px; }
+.input-wrap:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
 .input-wrap input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 16px; min-height: 48px; }
 .list-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; background: transparent; cursor: pointer; text-align: left; border-bottom: 1px solid var(--outline-variant); }
 .source-chooser { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 32px 8px; }

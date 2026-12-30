@@ -1,6 +1,7 @@
 // Port of ui/outfit/OutfitFormat.kt and small wording helpers.
+import { nameOf } from '../engine/analyzer';
 import {
-  SLOT_NAME, fromCelsius, itemSlot, itemColor, missingSlots, UNIT_SYMBOL,
+  CATEGORY, SLOT_NAME, fromCelsius, itemSlot, itemColor, missingSlots, UNIT_SYMBOL,
   type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type Slot, type TemperatureUnit,
 } from '../engine/model';
 
@@ -65,6 +66,14 @@ export const pieceCount = (o: Outfit) => (o.items.length === 1 ? '1 piece' : `${
 
 export function warmthLabel(w: number): string {
   return w === 1 ? 'very light' : w === 2 ? 'light' : w === 3 ? 'medium' : w === 4 ? 'warm' : 'very warm';
+}
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Whether every word of [query] appears in the item's name, category, slot or colour names. */
+export function matchesSearch(i: ClothingItem, query: string): boolean {
+  const text = plain([i.name ?? '', CATEGORY[i.category].displayName, SLOT_NAME[itemSlot(i)], ...i.colors.map((c) => nameOf(c.argb))].join(' '));
+  return plain(query).split(/\s+/).every((w) => text.includes(w));
 }
 
 export const cssColor = (argb: number) => '#' + (argb & 0xffffff).toString(16).padStart(6, '0');

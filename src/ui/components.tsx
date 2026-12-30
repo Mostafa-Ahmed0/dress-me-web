@@ -156,18 +156,43 @@ export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: str
 
 export function ItemThumb({ item, showDetails = true, onClick }: { item: ClothingItem; showDetails?: boolean; onClick?: () => void }) {
   return (
-    <button className="thumb" onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
+    <button className="thumb" onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
       {item.colors.length > 0 && <ColorBar colors={item.colors} height={6} />}
       {showDetails && (
         <span className="thumb-text">
-          <span className="thumb-name">{displayName(item)}</span>
+          <span className="thumb-name">{displayName(item)}</span>{' '}
           <span className="thumb-sub">{item.colors.length ? nameOf(item.colors[0].argb) : SLOT_NAME[itemSlot(item)]}</span>
         </span>
       )}
     </button>
   );
+}
+
+// ---------------------------------------------------------------- menus
+
+/** For an open menu: a tap outside [ref] or the Escape key closes it, and Escape gives the focus back. */
+export function useDismiss<T extends HTMLElement>(open: boolean, onClose: () => void) {
+  const ref = useRef<T>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => !ref.current?.contains(e.target as Node) && close.current();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      close.current();
+      ref.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  return ref;
 }
 
 // ---------------------------------------------------------------- dialogs / sheets
@@ -229,10 +254,21 @@ export function Chip({ selected, onClick, children, icon }: { selected?: boolean
 }
 
 export function Segmented<T extends string>({ options, value, onChange, label }: { options: [T, string][]; value: T | null; onChange: (v: T) => void; label: string }) {
+  // As in any radio group: Tab reaches one option, the arrow keys move between them.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const radios = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')];
+    const next = (radios.indexOf(document.activeElement as HTMLElement) + step + radios.length) % radios.length;
+    radios[next].focus();
+    if (options[next][0] !== value) onChange(options[next][0]);
+  };
+  const tabStop = options.some(([v]) => v === value) ? value : options[0][0];
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
       {options.map(([v, text]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
+        <button key={v} type="button" role="radio" aria-checked={value === v} tabIndex={v === tabStop ? 0 : -1} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
           {value === v && <Icon name="check" size={16} />}
           {text}
         </button>

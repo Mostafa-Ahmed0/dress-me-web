@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
 import { PROMPT_KEY, getFlag, setFlag } from '../../data/db';
-import { Chip, EmptyState, Icon, ItemThumb, Loading, TopBar } from '../components';
-import { colorSortKey } from '../format';
+import { Chip, EmptyState, Icon, ItemThumb, Loading, TopBar, useDismiss } from '../components';
+import { colorSortKey, matchesSearch } from '../format';
 import { go, type AppData } from '../store';
 
 type Sort = 'NEWEST' | 'CATEGORY' | 'COLOUR';
+/** From this many items on, a search field is shown. */
+const SEARCH_FROM = 8;
 const SORT_LABEL: Record<Sort, string> = { NEWEST: 'Newest', CATEGORY: 'Category', COLOUR: 'Colour' };
 
 function readUi<T>(key: string, fallback: T): T {
@@ -37,14 +39,19 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const [fav, setFavS] = useState<boolean>(() => readUi('wm.fav', false));
   const [sort, setSortS] = useState<Sort>(() => readUi('wm.sort', 'NEWEST'));
   const [sortOpen, setSortOpen] = useState(false);
+  const sortRef = useDismiss<HTMLDivElement>(sortOpen, () => setSortOpen(false));
+  const [query, setQueryS] = useState<string>(() => readUi('wm.query', ''));
+  const setQuery = (q: string) => (setQueryS(q), writeUi('wm.query', q));
   const setSlot = (s: Slot | null) => (setSlotS(s), writeUi('wm.slot', s));
   const setFav = (v: boolean) => (setFavS(v), writeUi('wm.fav', v));
   const setSort = (v: Sort) => (setSortS(v), writeUi('wm.sort', v), setSortOpen(false));
 
   const showPrompt = !data.profile.onboardingComplete && !getFlag(PROMPT_KEY);
-  const items = filterAndSort(data.items, slot, fav, sort);
-  const present = new Set(data.items.map(itemSlot));
   const total = data.items.length;
+  const searchable = total >= SEARCH_FROM;
+  const search = searchable ? query.trim() : '';
+  const items = filterAndSort(search ? data.items.filter((i) => matchesSearch(i, search)) : data.items, slot, fav, sort);
+  const present = new Set(data.items.map(itemSlot));
   const label = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 
   const prompt = showPrompt && (
@@ -66,7 +73,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         actions={total > 0 && (
           <>
           <button className="icon-btn" onClick={() => go('history')} aria-label="Wear history"><Icon name="history" /></button>
-          <div className="menu-wrap">
+          <div className="menu-wrap" ref={sortRef}>
             <button className="icon-btn" aria-haspopup="menu" aria-expanded={sortOpen} aria-label={`Sort, currently by ${SORT_LABEL[sort].toLowerCase()}`} onClick={() => setSortOpen(!sortOpen)}>
               <Icon name="sort" />
             </button>
@@ -102,6 +109,12 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         ) : (
           <>
             {prompt}
+            {searchable && (
+              <label className="input-wrap">
+                <Icon name="search" size={20} />
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your wardrobe" aria-label="Search your wardrobe" enterKeyHint="search" autoComplete="off" />
+              </label>
+            )}
             <div className="chips-row scroll-x" role="group" aria-label="Filters">
               <Chip selected={fav} onClick={() => setFav(!fav)} icon="heart">Favourites</Chip>
               <Chip selected={slot == null} onClick={() => setSlot(null)}>All</Chip>
@@ -109,9 +122,9 @@ export function WardrobeScreen({ data }: { data: AppData }) {
                 <Chip key={s} selected={slot === s} onClick={() => setSlot(slot === s ? null : s)}>{SLOT_NAME[s]}</Chip>
               ))}
             </div>
-            <p className="label-l muted" aria-live="polite">{slot || fav ? `${items.length} of ${label(total)}` : label(total)}</p>
+            <p className="label-l muted" aria-live="polite">{slot || fav || search ? `${items.length} of ${label(total)}` : label(total)}</p>
             {items.length === 0 ? (
-              <EmptyState icon="search" title="Nothing matches these filters" actionLabel="Clear filters" onAction={() => (setSlot(null), setFav(false))} />
+              <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setQuery(''))} />
             ) : (
               <div className="grid">
                 {items.map((i) => <ItemThumb key={i.id} item={i} />)}
