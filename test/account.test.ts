@@ -7,6 +7,7 @@ import { newItem } from '../src/engine/model';
 const log: string[] = [];
 let session: object | null = null;
 let signOutError: { message: string } | null = null;
+let authChanged: (event: string, session: object | null) => void = () => undefined;
 let run: () => Promise<void> = async () => undefined;
 
 vi.mock('../src/sync/engine', async (original) => ({
@@ -20,7 +21,7 @@ vi.mock('../src/sync/engine', async (original) => ({
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: {
-      onAuthStateChange: () => undefined,
+      onAuthStateChange: (fn: typeof authChanged) => void (authChanged = fn),
       getSession: async () => ({ data: { session } }),
       signOut: async () => {
         log.push('sign out');
@@ -86,5 +87,31 @@ describe('account', () => {
     finish();
     await deleting;
     expect(log).toEqual(['sync start', 'sync end', 'list photos', 'delete_account', 'sign out', 'reload']);
+  });
+
+  // A sync that ends before its first await (offline, signed out) must not count as still running afterwards.
+  it('syncs again after an attempt made offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    await A.syncNow();
+    expect(log).toEqual([]);
+    vi.stubGlobal('navigator', { onLine: true });
+    await A.syncNow();
+    expect(log).toEqual(['sync start', 'sync end']);
+  });
+
+  it('pushes edits before signing out after an attempt made offline', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    await A.syncNow();
+    vi.stubGlobal('navigator', { onLine: true });
+    await A.signOut(false);
+    expect(log).toEqual(['sync start', 'sync end', 'sign out', 'reload']);
+  });
+
+  it('syncs on sign-in after an attempt made while signed out', async () => {
+    authChanged('SIGNED_OUT', null);
+    await A.syncNow(); // e.g. the tab becomes visible
+    expect(log).toEqual([]);
+    authChanged('SIGNED_IN', { user: { id: 'u' } });
+    await vi.waitFor(() => expect(log).toEqual(['sync start', 'sync end']));
   });
 });

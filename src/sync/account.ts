@@ -87,6 +87,9 @@ export function syncNow(): Promise<void> {
     return running;
   }
   running = (async () => {
+    // Without this, a run that ends at once (offline, signed out) would clear `running` before it is assigned,
+    // and the finished run would block every later sync.
+    await Promise.resolve();
     try {
       do {
         again = false;
