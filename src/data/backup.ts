@@ -1,5 +1,8 @@
 // Export / import of everything in one JSON file, photos embedded as base64 data URLs.
-import { CATEGORIES, type ClothingItem, type SavedOutfit, type UserProfile, type WearEntry } from '../engine/model';
+import {
+  CATEGORIES, FORMALITIES, PATTERNS, SEASONS, UNDERTONES, emptyProfile, newItem,
+  type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type UserProfile, type WearEntry,
+} from '../engine/model';
 import { nextEditTime } from './clock';
 import { SYNC_TABLES, allItems, allSavedOutfits, allWears, db, getImage, loadProfile, notify, pendingTx, saveProfile, type SyncTable } from './db';
 
@@ -56,7 +59,49 @@ export async function exportBackup(): Promise<Blob> {
 }
 
 export function backupFileName(d = new Date()) {
-  return `wardrobe-match-backup-${d.toISOString().slice(0, 10)}.json`;
+  const p = (n: number) => String(n).padStart(2, '0'); // the user's own day, not UTC's
+  return `wardrobe-match-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+}
+
+const DAMAGED = 'This backup is damaged or from a newer version of the app. Nothing was changed.';
+
+const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const oneOf = <T>(list: readonly T[], x: unknown): T | undefined => (list.includes(x as T) ? (x as T) : undefined);
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+
+/** An item with every field the screens rely on: what is missing or unknown gets the category's default. */
+function repairItem(i: ClothingItem): ClothingItem {
+  return {
+    ...newItem({
+      category: i.category,
+      id: i.id,
+      imageId: typeof i.imageId === 'string' ? i.imageId : '',
+      name: typeof i.name === 'string' ? i.name : null,
+      colors: (list(i.colors) as ItemColor[]).filter((c) => isNumber(c?.argb)).map((c) => ({ argb: c.argb, proportion: isNumber(c.proportion) ? c.proportion : 0 })),
+      warmth: isNumber(i.warmth) ? Math.min(5, Math.max(1, Math.round(i.warmth))) : undefined,
+      formality: oneOf(FORMALITIES, i.formality),
+      pattern: oneOf(PATTERNS, i.pattern),
+      waterResistant: typeof i.waterResistant === 'boolean' ? i.waterResistant : undefined,
+      seasons: SEASONS.filter((s) => list(i.seasons).includes(s)),
+      favorite: i.favorite === true,
+      createdAt: isNumber(i.createdAt) ? i.createdAt : Date.now(),
+    }),
+    ...(typeof i.uid === 'string' ? { uid: i.uid } : {}),
+  };
+}
+
+function repairProfile(p: Partial<Record<keyof UserProfile, unknown>>): UserProfile {
+  const place = p.location as Partial<GeoLocation> | null | undefined;
+  return {
+    ...emptyProfile(),
+    skinTone: isNumber(p.skinTone) ? p.skinTone : null,
+    undertone: oneOf(UNDERTONES, p.undertone) ?? null,
+    favoriteColors: list(p.favoriteColors).filter(isNumber),
+    avoidColors: list(p.avoidColors).filter(isNumber),
+    temperatureUnit: oneOf(['CELSIUS', 'FAHRENHEIT'] as const, p.temperatureUnit) ?? loadProfile().temperatureUnit,
+    location: place && typeof place.name === 'string' && isNumber(place.latitude) && isNumber(place.longitude) ? (place as GeoLocation) : null,
+    onboardingComplete: p.onboardingComplete === true,
+  };
 }
 
 /** Replaces all local data with the backup. Returns the number of items restored. */
@@ -70,11 +115,15 @@ export async function importBackup(file: Blob): Promise<number> {
   if (data?.format !== BACKUP_FORMAT || !Array.isArray(data.items)) throw new Error("That file isn't a Wardrobe Match backup.");
   // Checked before anything is replaced: one unusable record would break every screen.
   const usable =
-    data.items.every((i) => i && CATEGORIES.includes(i.category) && Array.isArray(i.colors)) &&
+    data.items.every((i) => i && CATEGORIES.includes(i.category) && Number.isInteger(i.id) && i.id > 0 && Array.isArray(i.colors)) &&
     [...(data.outfits ?? []), ...(data.wears ?? [])].every((r) => Array.isArray(r?.itemIds));
-  if (!usable) throw new Error("This backup is damaged or from a newer version of the app. Nothing was changed.");
+  if (!usable) throw new Error(DAMAGED);
   const blobs = new Map<string, Blob>();
-  for (const [id, url] of Object.entries(data.images ?? {})) blobs.set(id, await dataUrlToBlob(url));
+  try {
+    for (const [id, url] of Object.entries(data.images ?? {})) blobs.set(id, await dataUrlToBlob(url));
+  } catch {
+    throw new Error(DAMAGED);
+  }
   const d = await db();
   // Sync: what the import replaces is deleted on the account too; everything imported is pushed.
   // One transaction: if anything fails (e.g. the disk is full), the wardrobe stays as it was.
@@ -95,9 +144,11 @@ export async function importBackup(file: Blob): Promise<number> {
     }
     const now = nextEditTime(newest);
     const withSync = <T extends { uid?: string }>(r: T): T => ({ ...r, uid: r.uid ?? crypto.randomUUID(), modifiedAt: now });
-    const items = data.items.map(withSync);
-    const outfits = (data.outfits ?? []).map(withSync);
-    const wears = (data.wears ?? []).map(withSync);
+    const items = data.items.map(repairItem).map(withSync);
+    const known = new Set(items.map((i) => i.id));
+    const withItems = <T extends { itemIds: number[] }>(r: T): T => ({ ...r, itemIds: r.itemIds.filter((id) => known.has(id)) });
+    const outfits = (data.outfits ?? []).map(withItems).filter((o) => o.itemIds.length).map(withSync);
+    const wears = (data.wears ?? []).map(withItems).filter((w) => w.itemIds.length && /^\d{4}-\d{2}-\d{2}$/.test(w.date)).map(withSync);
     const kept = new Set([...items, ...outfits, ...wears].map((r) => r.uid));
     for (const s of ['items', 'images', 'outfits', 'wears', 'pending'] as const) await tx.objectStore(s).clear();
     for (const [id, blob] of blobs) await tx.objectStore('images').put({ id, blob });
@@ -122,9 +173,10 @@ export async function importBackup(file: Blob): Promise<number> {
     } catch {
       /* already aborted */
     }
-    throw e;
+    console.error(e);
+    throw new Error((e as Error)?.name === 'QuotaExceededError' ? "There isn't enough space on this device for the backup. Nothing was changed." : DAMAGED);
   }
-  if (data.profile) saveProfile({ ...loadProfile(), ...data.profile });
+  if (data.profile) saveProfile(repairProfile(data.profile));
   notify();
   return data.items.length;
 }

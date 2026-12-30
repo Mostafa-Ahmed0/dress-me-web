@@ -63,11 +63,6 @@ export function TodayScreen({ data }: { data: AppData }) {
   const [now, setNow] = useState(Date.now());
   const rerender = () => force((x) => x + 1);
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(t);
-  }, []);
-
   const refresh = useCallback(async (useDevice = false) => {
     const run = ++session.run;
     const p = loadProfile();
@@ -121,6 +116,23 @@ export function TodayScreen({ data }: { data: AppData }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Kept open, or opened again from the home screen: the time moves on, and old weather is fetched again.
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState !== 'visible') return;
+      setNow(Date.now());
+      const shown = loadWeather();
+      const old = !shown.override && shown.fetched && Date.now() - shown.fetched.fetchedAt > AUTO_REFRESH_AFTER_MS;
+      if (old && Date.now() - session.lastRefresh > AUTO_REFRESH_AFTER_MS) void refresh();
+    };
+    const t = setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [refresh]);
 
   // The saved place changed elsewhere (sync from another device, imported backup).
   const place = placeKey(profile.location);

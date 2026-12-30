@@ -4,7 +4,7 @@ import { addItem } from '../../data/db';
 import { importPhoto, photoPixels, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { Confirm, Icon, Loading, TopBar } from '../components';
-import { back, go, toast } from '../store';
+import { back, go, toast, useUnsavedWork } from '../store';
 import { Draft, ReviewForm, emptyDraft, type ItemDraft } from './ReviewForm';
 
 const MAX_BATCH = 20;
@@ -36,9 +36,13 @@ export function AddItemScreen() {
     gen.current++;
   }, []);
 
+  // Until the last photo is saved or skipped, Back asks first.
+  useUnsavedWork(stage !== 'choose', () => stage !== 'saving' && setConfirmDiscard(true));
+
   const startBatch = (files: File[]) => {
     const list = files.slice(0, MAX_BATCH);
     if (list.length === 0) return;
+    if (files.length > MAX_BATCH) toast(`Only the first ${MAX_BATCH} of ${files.length} photos were added. Add the rest afterwards.`);
     setSaved([]);
     setTotal(list.length);
     setIndex(0);
@@ -176,7 +180,7 @@ export function AddItemScreen() {
             <p className="body-m muted">Lay it flat or hang it up against a plain background, in good light.</p>
             <button className="btn filled wide" onClick={() => cameraRef.current?.click()}><Icon name="camera" /> Take photo</button>
             <button className="btn outlined wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
-            <p className="body-s muted">You can pick several photos and review them one by one.</p>
+            <p className="body-s muted">You can pick up to {MAX_BATCH} photos and review them one by one.</p>
           </div>
         )}
         {stage === 'importing' && <Loading text={isBatch ? `Preparing photo ${index} of ${total}…` : 'Preparing photo…'} />}

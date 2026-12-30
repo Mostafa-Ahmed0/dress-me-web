@@ -176,12 +176,14 @@ export async function allSavedOutfits(): Promise<SavedOutfit[]> {
 export async function toggleSavedOutfit(itemIds: number[]): Promise<void> {
   const tx = (await db()).transaction(['outfits', 'pending'], 'readwrite');
   const key = [...itemIds].sort((a, b) => a - b).join('-');
-  const existing = (await tx.objectStore('outfits').getAll()).find((o) => [...o.itemIds].sort((a, b) => a - b).join('-') === key);
+  // More than one if two devices saved the same outfit: all of them go.
+  const existing = (await tx.objectStore('outfits').getAll()).filter((o) => [...o.itemIds].sort((a, b) => a - b).join('-') === key);
   const now = editClock();
-  if (existing) {
-    await tx.objectStore('outfits').delete(existing.id);
-    await markPending(tx, 'outfits', existing.uid, true, nextEditTime(existing.modifiedAt, now));
-  } else {
+  for (const o of existing) {
+    await tx.objectStore('outfits').delete(o.id);
+    await markPending(tx, 'outfits', o.uid, true, nextEditTime(o.modifiedAt, now));
+  }
+  if (!existing.length) {
     const uid = crypto.randomUUID();
     await tx.objectStore('outfits').add({ itemIds, name: null, createdAt: now, uid, modifiedAt: now } as unknown as SavedOutfit);
     await markPending(tx, 'outfits', uid, false, now);
@@ -196,12 +198,13 @@ export async function allWears(): Promise<WearEntry[]> {
   return (await (await db()).getAll('wears')).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 }
 
+const wearKey = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join('-');
+
 /** Logs [itemIds] as worn on [date]. The same set of items on the same day is stored once. */
 export async function logWear(itemIds: number[], date: string): Promise<number> {
   const tx = (await db()).transaction(['wears', 'pending'], 'readwrite');
-  const keyOf = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join('-');
   const sameDay = await tx.objectStore('wears').index('date').getAll(date);
-  const existing = sameDay.find((w) => keyOf(w.itemIds) === keyOf(itemIds));
+  const existing = sameDay.find((w) => wearKey(w.itemIds) === wearKey(itemIds));
   if (existing) return existing.id;
   const now = editClock();
   const uid = crypto.randomUUID();
@@ -212,11 +215,16 @@ export async function logWear(itemIds: number[], date: string): Promise<number> 
   return id;
 }
 
+/** Removes a wear entry, and any copy of it (the same items on the same day, logged on another device). */
 export async function deleteWear(id: number): Promise<void> {
   const tx = (await db()).transaction(['wears', 'pending'], 'readwrite');
-  const w = await tx.objectStore('wears').get(id);
-  await tx.objectStore('wears').delete(id);
-  await markPending(tx, 'wears', w?.uid, true, nextEditTime(w?.modifiedAt));
+  const entry = await tx.objectStore('wears').get(id);
+  if (!entry) return;
+  for (const w of await tx.objectStore('wears').index('date').getAll(entry.date)) {
+    if (wearKey(w.itemIds) !== wearKey(entry.itemIds)) continue;
+    await tx.objectStore('wears').delete(w.id);
+    await markPending(tx, 'wears', w.uid, true, nextEditTime(w.modifiedAt));
+  }
   await tx.done;
   notify();
 }

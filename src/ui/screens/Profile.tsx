@@ -9,7 +9,7 @@ import { engine } from '../../worker/client';
 import { Confirm, Icon, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
-import { go, toast, updateProfile as update, useAsync, type AppData } from '../store';
+import { go, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
 const colourName = (argb: number) => knownName(argb) ?? nameOf(argb);
 
@@ -384,6 +384,7 @@ function DataCard({ count }: { count: number }) {
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [pending, setPending] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  useUnsavedWork(busy != null);
   useEffect(() => {
     requestPersistence().then(setPersist);
   }, []);

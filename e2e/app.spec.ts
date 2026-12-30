@@ -127,6 +127,33 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '09_match_jeans');
   });
 
+  test('the Back button does not throw away unsaved work', async () => {
+    const ask = page.getByRole('alertdialog');
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /Jeans, Bottom/ }).click();
+    await page.getByRole('button', { name: 'Edit item' }).click();
+    const name = page.getByLabel('Name (optional)');
+    await name.fill('Half-typed');
+    await page.goBack();
+    await expect(ask).toContainText('Discard changes?');
+    await ask.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(name).toHaveValue('Half-typed');
+    await page.goBack();
+    await ask.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
+    await page.goBack(); // nothing unsaved any more: leaves at once
+    await expect(page).toHaveURL(/#\/wardrobe$/);
+    // More photos than one batch takes: says so, and Back asks before dropping them.
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByTestId('gallery-input').setInputFiles(Array.from({ length: 21 }, () => QA('08_grey_tee_light.png')));
+    await expect(page.locator('.snackbar')).toContainText('Only the first 20 of 21 photos');
+    await expect(page.getByRole('heading', { name: 'Photo 1 of 20' })).toBeVisible();
+    await page.goBack();
+    await ask.getByRole('button', { name: 'Discard' }).click();
+    await expect(page).toHaveURL(/#\/wardrobe$/);
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+  });
+
   test('Today: city search (mocked Open-Meteo) and manual temperature', async () => {
     await nav(page, 'Today');
     await page.getByRole('button', { name: 'Search a city' }).first().click();

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClothingItem, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
 import { allItems, allSavedOutfits, allWears, getImage, loadProfile, loadWeather, onChange, saveProfile, type StoredWeather } from '../data/db';
+import { holdReload } from './reload';
 
 let version = 0;
 onChange(() => {
@@ -136,20 +137,61 @@ export const toast = (msg: string) => toastFn(msg);
 /** The route encoded in the current location hash, read synchronously (it changes as soon as `go` is called). */
 export const currentRoute = (): string[] => (location.hash.replace(/^#\/?/, '') || 'wardrobe').split('/');
 
+/** Set while a screen holds unsaved work: called instead of leaving when the user presses the browser's Back. */
+let guard: (() => void) | null = null;
+/** The next navigation was asked for by the app itself, so the guard does not apply. */
+let ownNavigation = false;
+
+/**
+ * Protects unsaved work while [active]: the phone's or browser's Back button calls [onLeave] (ask first) instead
+ * of leaving, closing the page asks too, and a new version of the app waits before it reloads.
+ */
+export function useUnsavedWork(active: boolean, onLeave?: () => void) {
+  const leave = useRef(onLeave);
+  leave.current = onLeave;
+  const guarded = onLeave != null;
+  useEffect(() => {
+    if (!active) return;
+    const release = holdReload();
+    const ask = () => leave.current?.();
+    if (guarded) guard = ask;
+    const unload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', unload);
+    return () => {
+      window.removeEventListener('beforeunload', unload);
+      if (guard === ask) guard = null;
+      release();
+    };
+  }, [active, guarded]);
+}
+
 export function useRoute(): string[] {
   const get = currentRoute;
   const [r, setR] = useState(get);
+  const shown = useRef(r.join('/'));
+  shown.current = r.join('/');
   useEffect(() => {
-    const on = () => setR(get());
+    const on = () => {
+      if (guard && !ownNavigation && get().join('/') !== shown.current) {
+        history.forward(); // stay here, and let the screen ask
+        guard();
+        return;
+      }
+      ownNavigation = false;
+      setR(get());
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return r;
 }
 export const go = (path: string) => {
+  if (location.hash !== '#/' + path) ownNavigation = true;
   location.hash = '#/' + path;
 };
 export const back = (fallback = 'wardrobe') => {
-  if (history.length > 1 && sessionStorage.getItem('wm.navigated') === '1') history.back();
-  else go(fallback);
+  if (history.length > 1 && sessionStorage.getItem('wm.navigated') === '1') {
+    ownNavigation = true;
+    history.back();
+  } else go(fallback);
 };

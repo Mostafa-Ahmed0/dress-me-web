@@ -7,7 +7,7 @@ import { engine } from '../../worker/client';
 import { relativeDay, wearStats } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, Loading, Photo, Swatch, TopBar } from '../components';
 import { warmthLabel } from '../format';
-import { back, go, toast, usePhotoUrl, type AppData } from '../store';
+import { back, go, toast, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, ReviewForm, type ItemDraft } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
@@ -17,6 +17,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const url = usePhotoUrl(item?.imageId);
+  useUnsavedWork(edit != null && item != null, () => setConfirmDiscard(true));
 
   if (!data.loaded) return <div className="screen"><TopBar title="Item" onBack={() => back()} /><Loading text="Loading item…" /></div>;
   if (!item)

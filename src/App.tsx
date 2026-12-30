@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Icon } from './ui/components';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { EmptyState, Icon } from './ui/components';
 import { currentRoute, go, setToastHandler, useAppData, useRoute } from './ui/store';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
@@ -20,6 +20,25 @@ const TABS = [
 ] as const;
 
 const TOAST_MS = 3000;
+
+/** A screen that fails shows a way out instead of a blank page. Changing the screen clears it. */
+class ScreenErrors extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="screen" role="alert">
+        <main className="content">
+          <EmptyState icon="warning" title="This screen couldn't be shown" message="Your wardrobe is safe. Reload the app, or go back to your wardrobe."
+            actionLabel="Reload" onAction={() => location.reload()} secondaryLabel="Go to Wardrobe" onSecondary={() => go('wardrobe')} />
+        </main>
+      </div>
+    );
+  }
+}
 
 export function App() {
   const route = useRoute();
@@ -75,7 +94,7 @@ export function App() {
 
   return (
     <div className={'app' + (tab ? ' with-nav' : '')}>
-      {screen}
+      <ScreenErrors key={routeKey}>{screen}</ScreenErrors>
       {tab && (
         <nav className="bottom-nav" aria-label="Main">
           {TABS.map(([path, label, icon]) => (
