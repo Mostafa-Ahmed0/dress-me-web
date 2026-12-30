@@ -3,8 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 /** The account tests run on their own build, for a server that does not exist (the tests answer for it). */
 export const ACCOUNTS_URL = 'https://accounts.example.test';
 
+// Vite lets only one command run per project; these two build into and serve separate folders.
 const server = (port: number, build: string, outDir: string, env: Record<string, string>) => ({
-  command: `${build} && npx vite preview --port ${port} --strictPort --outDir ${outDir}`,
+  command: `${build} && npx vite preview --port ${port} --strictPort --outDir ${outDir} --bypass-lock`,
   url: `http://localhost:${port}/dress-me-web/`,
   reuseExistingServer: !process.env.CI,
   timeout: 180_000,
@@ -41,7 +42,7 @@ export default defineConfig({
   ],
   webServer: [
     // Without accounts, whatever a local .env file says.
-    server(4173, 'npm run build', 'dist', { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' }),
-    server(4174, 'npx vite build --outDir dist-accounts', 'dist-accounts', { VITE_SUPABASE_URL: ACCOUNTS_URL, VITE_SUPABASE_ANON_KEY: 'test-key' }),
+    server(4173, 'npm run build -- --bypass-lock', 'dist', { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' }),
+    server(4174, 'npx vite build --outDir dist-accounts --bypass-lock', 'dist-accounts', { VITE_SUPABASE_URL: ACCOUNTS_URL, VITE_SUPABASE_ANON_KEY: 'test-key' }),
   ],
 });
