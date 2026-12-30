@@ -57,7 +57,7 @@ function syncLine(a: AccountState) {
 }
 
 function SignedInCard({ acct }: { acct: AccountState }) {
-  const [ask, setAsk] = useState<'signout' | 'delete' | 'delete2' | null>(null);
+  const [ask, setAsk] = useState<'signout' | 'unsynced' | 'delete' | 'delete2' | null>(null);
   const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<void>, failMsg: string) => {
@@ -71,6 +71,12 @@ function SignedInCard({ acct }: { acct: AccountState }) {
       setBusy(false);
     }
   };
+  const leave = (discardUnsynced: boolean) =>
+    run(async () => {
+      if (await signOut(keep, discardUnsynced)) return; // the page reloads
+      setAsk('unsynced');
+      setBusy(false);
+    }, "Couldn't sign out.");
   const who = acct.user?.email ?? 'your account';
   return (
     <>
@@ -101,9 +107,14 @@ function SignedInCard({ acct }: { acct: AccountState }) {
           <KeepChoice keep={keep} setKeep={setKeep} />
           <div className="row gap8 end">
             <button className="btn text" onClick={() => setAsk(null)}>Cancel</button>
-            <button className="btn filled" disabled={busy} onClick={() => run(() => signOut(keep), "Couldn't sign out.")}>Sign out</button>
+            <button className="btn filled" disabled={busy} onClick={() => leave(false)}>Sign out</button>
           </div>
         </Sheet>
+      )}
+      {ask === 'unsynced' && (
+        <Confirm title="Sign out and lose changes?"
+          message="Some changes on this device aren't in your account yet and couldn't be uploaded. Removing your wardrobe from this device now deletes them for good. To keep them, cancel and sync first, or sign out and keep your wardrobe here."
+          confirmLabel={busy ? 'Signing out…' : 'Sign out anyway'} onCancel={() => setAsk(null)} onConfirm={() => leave(true)} />
       )}
       {ask === 'delete' && (
         <Sheet title="Delete your account?" onClose={() => setAsk(null)}>

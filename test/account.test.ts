@@ -39,6 +39,11 @@ const mem = new Map<string, string>();
 describe('account', () => {
   let A: typeof import('../src/sync/account');
   let D: typeof import('../src/data/db');
+  /** What a successful sync leaves behind: nothing pending, and the account remembered. */
+  const uploaded = async () => {
+    await (await D.db()).clear('pending');
+    D.writeJsonValue('wm.sync', { userId: 'u', cursors: {} });
+  };
 
   beforeEach(async () => {
     vi.resetModules();
@@ -52,9 +57,10 @@ describe('account', () => {
     vi.stubGlobal('setInterval', () => 0);
     session = { user: { id: 'u' } };
     signOutError = null;
-    run = async () => undefined;
+    run = () => uploaded();
     A = await import('../src/sync/account');
     D = await import('../src/data/db');
+    await D.clearAll();
     await A.startAccount();
     await A.syncNow();
     log.length = 0;
@@ -67,10 +73,11 @@ describe('account', () => {
     expect(await D.allItems()).toEqual([]);
   });
 
-  it('removes the wardrobe when signing out offline', async () => {
+  it('removes the wardrobe offline once the user accepts losing changes', async () => {
     await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+    vi.stubGlobal('navigator', { onLine: false });
     signOutError = { message: 'Failed to fetch' };
-    await A.signOut(false);
+    expect(await A.signOut(false, true)).toBe(true);
     expect(await D.allItems()).toEqual([]);
     expect(log.at(-1)).toBe('reload');
   });
@@ -113,5 +120,46 @@ describe('account', () => {
     expect(log).toEqual([]);
     authChanged('SIGNED_IN', { user: { id: 'u' } });
     await vi.waitFor(() => expect(log).toEqual(['sync start', 'sync end']));
+  });
+
+  it('does not remove unsynced changes offline without asking', async () => {
+    await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await A.signOut(false)).toBe(false);
+    expect(log).toEqual([]);
+    expect(await D.allItems()).toHaveLength(1);
+    // Still signed in and syncing: back online, the change is uploaded.
+    vi.stubGlobal('navigator', { onLine: true });
+    await A.syncNow();
+    expect(log).toEqual(['sync start', 'sync end']);
+  });
+
+  it('does not remove unsynced changes when the last sync fails', async () => {
+    await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+    run = () => Promise.reject(new Error('server error'));
+    expect(await A.signOut(false)).toBe(false);
+    expect(await D.allItems()).toHaveLength(1);
+  });
+
+  it('does not remove a wardrobe that never reached this account', async () => {
+    await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+    await (await D.db()).clear('pending'); // e.g. kept after signing out of another account
+    D.writeJsonValue('wm.sync', null);
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await A.signOut(false)).toBe(false);
+    expect(await D.allItems()).toHaveLength(1);
+  });
+
+  it('signs out offline without asking when everything is synced', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await A.signOut(false)).toBe(true);
+    expect(log).toEqual(['sign out', 'reload']);
+  });
+
+  it('signs out offline without asking when the wardrobe stays on the device', async () => {
+    await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(await A.signOut(true)).toBe(true);
+    expect(await D.allItems()).toHaveLength(1);
   });
 });

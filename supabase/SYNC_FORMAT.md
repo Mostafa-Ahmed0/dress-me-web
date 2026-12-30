@@ -47,5 +47,6 @@ An outfit or wear entry whose items are all unknown is skipped.
 - Each run: pull items, outfits, wears, profile; then push pending changes (items with photos first).
 - First sync of a device with an account (or with a different account than last time): every local
   record is marked pending, so the device's wardrobe is merged into the account.
-- Sign-out: pending changes are pushed first (if online); the device forgets the account and cursors; the user chooses to keep or remove local data.
+- Sign-out: pending changes are pushed first (if online); the device forgets the account and cursors; the user chooses to keep or remove local data. Removing it while
+  changes are still unsynced (offline, or the push failed) needs a second confirmation.
 - Delete account: remove `photos/<user_id>/*` through the Storage API, then `rpc('delete_account')`.

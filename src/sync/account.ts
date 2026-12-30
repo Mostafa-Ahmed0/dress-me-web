@@ -5,7 +5,7 @@
 // anon key is public by design, row level security protects the data).
 import { useSyncExternalStore } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { clearAll, clearProfile, onChange, profileSyncState } from '../data/db';
+import { allItems, clearAll, clearProfile, onChange, profileSyncState } from '../data/db';
 import { runSync } from './engine';
 import { browserLocalSync } from './local';
 import { removeAllPhotos, supabaseRemote } from './remote';
@@ -119,6 +119,13 @@ async function hasLocalChanges() {
   return (await browserLocalSync.pending()).length > 0 || profileSyncState().dirty;
 }
 
+/** Whether this device holds anything the account of [userId] does not have yet. */
+async function hasUnsynced(userId: string) {
+  // Records are only marked as changes for an account when its first sync starts.
+  if (browserLocalSync.state().userId !== userId && (await allItems()).length > 0) return true;
+  return hasLocalChanges();
+}
+
 function scheduleSync() {
   if (!state.user) return;
   clearTimeout(timer);
@@ -225,10 +232,14 @@ async function forgetLocal(keepOnDevice: boolean) {
   }
 }
 
-/** Signs out. With [keepOnDevice] false, the wardrobe is also removed from this browser. */
-export async function signOut(keepOnDevice: boolean) {
+/**
+ * Signs out. With [keepOnDevice] false, the wardrobe is also removed from this browser. If that would lose
+ * changes that could not be uploaded, nothing happens and it returns false, unless [discardUnsynced] is set.
+ */
+export async function signOut(keepOnDevice: boolean, discardUnsynced = false): Promise<boolean> {
   const sb = await client();
   await syncNow().catch(() => undefined); // push the last changes first, above all if the copy here is removed
+  if (!keepOnDevice && !discardUnsynced && state.user && (await hasUnsynced(state.user.id))) return false;
   await stopSync();
   const { error } = await sb.auth.signOut({ scope: 'local' });
   // Offline, the session is removed here although telling the server failed: that is still signed out.
@@ -239,6 +250,7 @@ export async function signOut(keepOnDevice: boolean) {
   set({ user: null, status: 'idle', lastSync: null, error: null });
   await forgetLocal(keepOnDevice);
   location.reload();
+  return true;
 }
 
 /** Deletes the account, its synced data and photos. With [keepOnDevice], this browser keeps its copy. */
