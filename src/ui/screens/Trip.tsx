@@ -154,7 +154,7 @@ export function TripScreen({ data }: { data: AppData }) {
                         ? `${temperature(d.weather.dailyMinC, unit)}–${temperature(d.weather.dailyMaxC, unit)}`
                         : temperature(d.weather.temperatureC, unit)}
                       , {CONDITION_NAME[d.weather.condition].toLowerCase()}
-                      {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% rain` : ''}
+                      {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% chance of rain` : ''}
                     </span>
                   </p>
                   {d.outfit ? <OutfitCard outfit={d.outfit} maxCollapsed={2} />

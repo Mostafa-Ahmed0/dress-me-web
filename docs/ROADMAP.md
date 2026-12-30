@@ -10,11 +10,12 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   colour. Good on the test images, not yet tried on real photos, so each item has a preview and the photo is always kept.
 - **Taste** (thumbs, swipe round) and **What if I bought…**
 - **Trip packing modes:** pack light (as on Android) or fresh tops, an occasion, and a packing list to share.
+- **Safari and Firefox engines** are tested on GitHub before every deployment. This found that adding clothes failed
+  on Safari's engine (photos could not be stored); fixed.
 
 ## Next
 
-2. **Firefox and Safari engines:** run the browser tests there if they can be installed.
-3. Cut-outs: test on real photos of clothes; sync them if they prove worth it.
+1. Cut-outs: test on real photos of clothes; sync them if they prove worth it.
 
 ## Later, needs a decision or a device
 

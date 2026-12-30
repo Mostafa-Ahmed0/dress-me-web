@@ -83,4 +83,4 @@ Suggestion texts must match exactly, including the order in which tied garments 
   - Safari may delete site data after 7 days without use unless the app is installed to the home screen.
   - `capture="environment"` opens the camera directly on iOS. In some installed-app versions the camera sheet asks to choose between camera and library first.
   - A selfie with `capture="user"` may still open the rear camera on some devices.
-- Tested with Playwright in Chromium using Pixel 5 emulation at 360 px wide, light and dark. It was not tested on real phones, in Firefox or in Safari.
+- Tested with Playwright at 360 px wide, light and dark, on the engines of Chrome (Pixel 5 emulation), Safari (iPhone 13 emulation) and Firefox. It was not tested on real phones.

@@ -125,7 +125,7 @@ export function WeekScreen({ data }: { data: AppData }) {
                 <h2 className="title-l">{dayName(d.date)}</h2>
                 <p className="body-s muted">
                   {temperature(d.weather.dailyMinC ?? d.weather.temperatureC, unit)}–{temperature(d.weather.dailyMaxC ?? d.weather.temperatureC, unit)}, {CONDITION_NAME[d.weather.condition].toLowerCase()}
-                  {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% rain` : ''}
+                  {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% chance of rain` : ''}
                 </p>
               </div>
               <select className="select" aria-label={`Occasion on ${parseDay(d.date).toLocaleDateString(undefined, { weekday: 'long' })}s`} value={d.occasion ?? ''}

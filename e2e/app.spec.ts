@@ -27,6 +27,8 @@ const GEO = {
   ],
 };
 
+/** Only Chromium can be tested with the service worker: it bypasses the fake weather in the others. */
+const OFFLINE_APP = () => test.info().project.name === 'pixel5';
 const requests: string[] = [];
 let weatherDown = false;
 const blocked: string[] = []; // by the content security policy
@@ -48,7 +50,7 @@ async function shot(page: Page, name: string) {
   await page.waitForTimeout(250);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-    await page.waitForTimeout(300); // colours fade when the scheme changes
+    await page.waitForTimeout(test.info().project.name === 'safari' ? 900 : 300); // colours fade when the scheme changes
     await page.screenshot({ path: SHOTS(`${name}_${scheme}.png`), fullPage: true });
     if (test.info().project.name === 'firefox') continue; // the checker crashes Playwright's Firefox; the page is the same
     await page.evaluate(AXE);
@@ -75,7 +77,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
 
   test.beforeAll(async ({ browser }) => {
     // Pixel 5 emulation (mobile UA, touch, DPR 2.75) at the narrowest supported width, 360 px.
-    const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'allow', acceptDownloads: true });
+    const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: OFFLINE_APP() ? 'allow' : 'block', acceptDownloads: true });
     page = await context.newPage();
     await mockOpenMeteo(page);
     page.on('console', (m) => m.text().includes('Content Security Policy') && blocked.push(m.text()));
@@ -397,6 +399,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('offline reload after the service worker installs', async () => {
+    test.skip(!OFFLINE_APP(), 'needs the service worker');
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
