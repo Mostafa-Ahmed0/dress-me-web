@@ -125,7 +125,7 @@ img { display: block; max-width: 100%; }
   min-height: 56px; padding: var(--safe-top) 8px 0 16px;
   background: var(--bg);
 }
-.topbar:has(.icon-btn:first-child) { padding-left: 4px; }
+.topbar:has(> .icon-btn:first-child) { padding-left: 4px; }
 .topbar-title { flex: 1; font-size: 22px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-actions { display: flex; align-items: center; }
 .content { flex: 1; padding: 8px 16px 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
