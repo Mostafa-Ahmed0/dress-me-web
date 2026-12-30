@@ -3,7 +3,7 @@
 // The SQL itself (row level security, the trigger) is tested by scripts/test-supabase.sh.
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RemoteRow, RemoteSync, RemoteTable, PushRow } from '../src/sync/engine';
 import { supabaseRemote } from '../src/sync/remote';
 import { photoPath, runSync } from '../src/sync/engine';
@@ -332,6 +332,85 @@ describe('sync', () => {
 afterAll(() => vi.useRealTimers());
 
 describe('sync format', () => {
+  describe('many photos', () => {
+    const COUNT = 50;
+    let user = '';
+    let active = 0;
+    let most = 0;
+    /** A photo transfer that takes a moment, counting how many run at once. */
+    const transfer = async <T>(fn: () => Promise<T>, ms = 5) => {
+      most = Math.max(most, ++active);
+      try {
+        await new Promise((r) => setTimeout(r, ms));
+        return await fn();
+      } finally {
+        active--;
+      }
+    };
+    beforeEach(async () => {
+      user = crypto.randomUUID();
+      active = most = 0;
+      await D.clearAll();
+      local.setState({ userId: null, cursors: {} });
+    });
+    const fillServer = async () => {
+      for (let i = 0; i < COUNT; i++) {
+        const id = crypto.randomUUID();
+        server.photos.set(photoPath(user, id), photo(`photo ${i}`));
+        await server.remote(user).push('items', [{ id, data: encodeItem(item(`tee ${i}`, i)), deleted: false, modified_at: new Date().toISOString(), photo_path: photoPath(user, id) }]);
+      }
+    };
+    const expectAllHere = async () => {
+      const items = await D.allItems();
+      expect(items).toHaveLength(COUNT);
+      for (const it of items) expect(await blobText(await D.getImage(it.imageId))).toBe(it.name!.replace('tee', 'photo'));
+    };
+
+    it('downloads several at once, each to its own item', async () => {
+      await fillServer();
+      const r = server.remote(user);
+      await runSync(local, { ...r, downloadPhoto: (p) => transfer(() => r.downloadPhoto(p)) }, user);
+      expect(most).toBeGreaterThan(1);
+      expect(most).toBeLessThanOrEqual(6);
+      await expectAllHere();
+    });
+
+    it('keeps what arrived when the connection drops, and continues from there', async () => {
+      await fillServer();
+      const r = server.remote(user);
+      let n = 0;
+      const drops = { ...r, downloadPhoto: async (p: string) => { if (++n > 30) throw new Error('offline'); return r.downloadPhoto(p); } };
+      await expect(runSync(local, drops, user)).rejects.toThrow('offline');
+      const kept = (await D.allItems()).length;
+      expect(kept).toBeGreaterThan(0);
+      let again = 0;
+      await runSync(local, { ...r, downloadPhoto: async (p) => (again++, r.downloadPhoto(p)) }, user);
+      expect(again).toBe(COUNT - kept);
+      await expectAllHere();
+    });
+
+    it('uploads several at once, each to its own item', async () => {
+      for (let i = 0; i < COUNT; i++) await D.addItem(item(`tee ${i}`, i), photo(`photo ${i}`));
+      const r = server.remote(user);
+      await runSync(local, { ...r, uploadPhoto: (p, b) => transfer(() => r.uploadPhoto(p, b)) }, user);
+      expect(most).toBeGreaterThan(1);
+      expect(most).toBeLessThanOrEqual(6);
+      const rows = server.all(user, 'items');
+      expect(rows).toHaveLength(COUNT);
+      for (const row of rows) expect(await blobText(server.photos.get(row.photo_path!))).toBe((row.data as ItemData).name!.replace('tee', 'photo'));
+      expect(await local.pending()).toEqual([]);
+    });
+
+    it('has no transfer still running once a failed sync ends', async () => {
+      for (let i = 0; i < COUNT; i++) await D.addItem(item(`tee ${i}`, i), photo(`photo ${i}`));
+      const r = server.remote(user);
+      let n = 0;
+      const fails = { ...r, uploadPhoto: (p: string, b: Blob) => (++n === 3 ? transfer(() => Promise.reject(new Error('offline')), 1) : transfer(() => r.uploadPhoto(p, b), 20)) };
+      await expect(runSync(local, fails, user)).rejects.toThrow('offline');
+      expect(active).toBe(0);
+    });
+  });
+
   it('round-trips colours between signed and unsigned ARGB', () => {
     expect(toHex(0xff1f2a44)).toBe('#1F2A44');
     expect(toHex(-14734780)).toBe('#1F2A44'); // Kotlin Int for 0xFF1F2A44

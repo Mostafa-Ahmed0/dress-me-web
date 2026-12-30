@@ -70,9 +70,33 @@ export interface RemoteSync {
  */
 export const PULL_OVERLAP_MS = 5000;
 const PUSH_BATCH = 100;
+/** Items are pulled and pushed in smaller batches: if the connection drops, the finished ones are kept. */
+const ITEM_BATCH = 24;
+const PHOTOS_AT_ONCE = 6;
 
 export const photoPath = (userId: string, uid: string) => `${userId}/${uid}.jpg`;
 const iso = (ms: number) => new Date(ms).toISOString();
+
+/**
+ * Runs [fn] on every element, a few at a time. After a failure it starts no more, but still waits for the ones
+ * in progress: nothing may be uploaded once a sync has ended (e.g. while the account is being deleted).
+ */
+export async function forEachPhoto<T>(list: T[], fn: (x: T, index: number) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failure: { error: unknown } | null = null;
+  const worker = async () => {
+    while (!failure && next < list.length) {
+      const i = next++;
+      try {
+        await fn(list[i], i);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: PHOTOS_AT_ONCE }, worker));
+  if (failure) throw (failure as { error: unknown }).error;
+}
 
 export interface SyncResult {
   pulled: number;
@@ -98,11 +122,16 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
     const rows = await remote.pull(table, since);
     if (!rows.length) continue;
     pulled += rows.length;
-    if (table === 'profiles') local.applyProfile(rows[rows.length - 1]);
-    else await local.apply(table, rows, (path) => remote.downloadPhoto(path));
-    const newest = rows.reduce((m, r) => (Date.parse(r.server_updated_at) > Date.parse(m) ? r.server_updated_at : m), rows[0].server_updated_at);
-    state = { ...state, cursors: { ...state.cursors, [table]: newest } };
-    local.setState(state);
+    // Rows are oldest first, so after each batch the cursor can move to its end.
+    const size = table === 'items' ? ITEM_BATCH : rows.length;
+    for (let i = 0; i < rows.length; i += size) {
+      const batch = rows.slice(i, i + size);
+      if (table === 'profiles') local.applyProfile(batch[batch.length - 1]);
+      else await local.apply(table, batch, (path) => remote.downloadPhoto(path));
+      const newest = batch.reduce((m, r) => (Date.parse(r.server_updated_at) > Date.parse(m) ? r.server_updated_at : m), batch[0].server_updated_at);
+      state = { ...state, cursors: { ...state.cursors, [table]: newest } };
+      local.setState(state);
+    }
   }
 
   // ---- push
@@ -110,25 +139,24 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
   const pending = await local.pending();
   for (const table of ['items', 'outfits', 'wears'] as const) {
     const changes = pending.filter((p) => p.table === table);
-    for (let i = 0; i < changes.length; i += PUSH_BATCH) {
-      const batch = changes.slice(i, i + PUSH_BATCH);
-      const rows: PushRow[] = [];
-      const done: PendingChange[] = [];
-      for (const p of batch) {
+    const size = table === 'items' ? ITEM_BATCH : PUSH_BATCH;
+    for (let i = 0; i < changes.length; i += size) {
+      const batch = changes.slice(i, i + size);
+      const rows = new Array<PushRow>(batch.length);
+      await forEachPhoto(batch, async (p, at) => {
         const rec = p.deleted ? null : await local.read(p, table === 'items' && !!p.photo);
         const path = table === 'items' ? photoPath(userId, p.uid) : undefined;
         if (!rec) {
           // Deleted here (or gone since the change was recorded): push a tombstone.
-          rows.push({ id: p.uid, data: null, deleted: true, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: null } : {}) });
+          rows[at] = { id: p.uid, data: null, deleted: true, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: null } : {}) };
           if (path) await remote.removePhoto(path).catch(() => undefined);
         } else {
           if (path && p.photo && rec.photo) await remote.uploadPhoto(path, rec.photo);
-          rows.push({ id: p.uid, data: rec.data, deleted: false, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: path } : {}) });
+          rows[at] = { id: p.uid, data: rec.data, deleted: false, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: path } : {}) };
         }
-        done.push(p);
-      }
+      });
       await remote.push(table, rows);
-      for (const p of done) await local.pushed(p);
+      for (const p of batch) await local.pushed(p);
       pushed += rows.length;
     }
   }

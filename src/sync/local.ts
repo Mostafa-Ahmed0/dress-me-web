@@ -17,7 +17,7 @@ import {
 } from '../data/db';
 import type { ClothingItem, SavedOutfit, WearEntry } from '../engine/model';
 import { editClock, nextEditTime, setClockOffset } from '../data/clock';
-import type { LocalSync, RemoteRow, RemoteTable } from './engine';
+import { forEachPhoto, type LocalSync, type RemoteRow, type RemoteTable } from './engine';
 import {
   decodeItem,
   decodeOutfit,
@@ -94,15 +94,15 @@ export const browserLocalSync: LocalSync = {
     const d = await db();
     const photos = new Map<string, Blob>();
     if (table === 'items') {
-      for (const r of rows) {
-        if (r.deleted || !r.photo_path) continue;
+      await forEachPhoto(rows, async (r) => {
+        if (r.deleted || !r.photo_path) return;
         const local = await d.getFromIndex('items', 'uid', r.id);
-        if (local && (await getImage(local.imageId))) continue;
+        if (local && (await getImage(local.imageId))) return;
         const pend = await d.get('pending', `items:${r.id}`);
-        if (pend && pend.modifiedAt > Date.parse(r.modified_at)) continue;
+        if (pend && pend.modifiedAt > Date.parse(r.modified_at)) return;
         const b = await photo(r.photo_path);
         if (b) photos.set(r.id, b);
-      }
+      });
     }
     const { idOf } = await uidMaps();
     const tx = d.transaction([table, 'images', 'pending', 'outfits', 'wears'], 'readwrite');
