@@ -3,7 +3,7 @@ import {
   CONDITIONS, CONDITION_NAME, FORMALITY_NAME, UNIT_SYMBOL, fromCelsius, geoLabel, isComplete, makeOutfit, toCelsius, outfitKey,
   type Formality, type GeoLocation, type Outfit, type WeatherCondition, type WeatherSnapshot,
 } from '../../engine/model';
-import { loadProfile, saveProfile, toggleSavedOutfit } from '../../data/db';
+import { loadProfile, loadWeather, saveWeather, toggleSavedOutfit } from '../../data/db';
 import { localDay, preferFresh, toggleWornToday, wornOn } from '../wear';
 import {
   LocationPermissionError, LocationUnavailableError, OfflineError, clearManualOverride, conditionLabel, currentPosition, fetchCurrent,
@@ -12,7 +12,7 @@ import {
 import { engine } from '../../worker/client';
 import { Chip, Icon, InfoCard, Loading, OutfitCard, Sheet, TopBar } from '../components';
 import { freshness, temperature } from '../format';
-import { go, toast, useAsync, type AppData } from '../store';
+import { go, toast, updateProfile, useAsync, type AppData } from '../store';
 
 type Problem = 'OFFLINE' | 'SERVICE' | 'LOCATION_UNAVAILABLE' | 'PERMISSION_DENIED';
 const PROBLEM_TEXT: Record<Problem, string> = {
@@ -34,7 +34,14 @@ const toProblem = (e: unknown): Problem =>
         : 'SERVICE';
 
 // Survives tab switches within the session (like a ViewModel).
-const session = { decided: false, problem: null as Problem | null, declined: false, granted: false, lastRefresh: 0 };
+const session = {
+  decided: false, problem: null as Problem | null, declined: false, granted: false, lastRefresh: 0,
+  /** Refresh counter: only the newest refresh counts, and `latest` is what it fetched. */
+  run: 0, latest: null as WeatherSnapshot | null,
+  /** The saved place the last refresh was for (see placeKey); null before the first one. */
+  place: null as string | null,
+};
+const placeKey = (g: GeoLocation | null) => (g ? `${g.latitude},${g.longitude}` : '');
 
 async function permissionGranted(): Promise<boolean> {
   try {
@@ -62,23 +69,39 @@ export function TodayScreen({ data }: { data: AppData }) {
   }, []);
 
   const refresh = useCallback(async (useDevice = false) => {
+    const run = ++session.run;
+    const p = loadProfile();
+    session.latest = null;
+    session.place = placeKey(p.location);
     setRefreshing(true);
     session.problem = null;
     session.granted = session.granted || (await permissionGranted());
     let problem: Problem | null = null;
-    const p = loadProfile();
+    let fetched: WeatherSnapshot | null = null;
     try {
       if (p.location && !useDevice) {
-        await fetchCurrent(p.location.latitude, p.location.longitude, p.location.name);
+        fetched = await fetchCurrent(p.location.latitude, p.location.longitude, p.location.name);
       } else if (session.granted || useDevice) {
         const pos = await currentPosition();
         session.granted = true;
-        await fetchCurrent(pos.latitude, pos.longitude, CURRENT_LOCATION_LABEL);
+        if (run !== session.run) return;
+        if (p.location) {
+          // Only now that the position is known: a refusal must not cost the user their saved city.
+          session.place = '';
+          updateProfile((x) => ({ ...x, location: null }));
+        }
+        fetched = await fetchCurrent(pos.latitude, pos.longitude, CURRENT_LOCATION_LABEL);
       }
     } catch (e) {
       problem = toProblem(e);
       if (problem === 'PERMISSION_DENIED') session.granted = false;
     }
+    if (run !== session.run) {
+      // Overtaken by a newer refresh (another place was chosen): its weather is the one to keep.
+      if (fetched && session.latest) saveWeather({ ...loadWeather(), fetched: session.latest });
+      return;
+    }
+    session.latest = fetched;
     session.problem = problem;
     session.decided = true;
     session.lastRefresh = Date.now();
@@ -89,31 +112,40 @@ export function TodayScreen({ data }: { data: AppData }) {
   useEffect(() => {
     if (session.decided && Date.now() - session.lastRefresh < 60000) return;
     const age = snapshot ? Date.now() - snapshot.fetchedAt : null;
-    if (!snapshot || snapshot.isManualOverride || age == null || age > AUTO_REFRESH_AFTER_MS) refresh();
+    const otherPlace = profile.location != null && snapshot?.locationName !== profile.location.name;
+    if (!snapshot || snapshot.isManualOverride || otherPlace || age == null || age > AUTO_REFRESH_AFTER_MS) refresh();
     else {
       session.decided = true;
+      session.place = placeKey(profile.location);
       permissionGranted().then((g) => ((session.granted = session.granted || g), rerender()));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The saved place changed elsewhere (sync from another device, imported backup).
+  const place = placeKey(profile.location);
+  useEffect(() => {
+    if (session.place != null && session.place !== placeKey(loadProfile().location)) refresh();
+  }, [place, refresh]);
 
   const manual = snapshot?.isManualOverride === true;
   const prompt: 'NONE' | 'ASK' | 'CITY' =
     profile.location != null || manual ? 'NONE'
       : session.granted ? (session.problem && LOCATION_PROBLEMS.includes(session.problem) ? 'CITY' : 'NONE')
         : session.declined ? 'CITY' : 'ASK';
-  const placeLabel = profile.location ? geoLabel(profile.location) : snapshot?.locationName ?? null;
+  // Until a newly chosen place has loaded (or if that failed), the cached weather is still the old place's.
+  const showsSaved = !snapshot || manual || snapshot.locationName == null || snapshot.locationName === profile.location?.name;
+  const placeLabel = profile.location && showsSaved ? geoLabel(profile.location) : snapshot?.locationName ?? null;
   const stale = snapshot && !snapshot.isManualOverride && (session.problem != null || now - snapshot.fetchedAt > STALE_AFTER_MS);
 
   const useDeviceLocation = async () => {
     setSheet('none');
-    if (profile.location) saveProfile({ ...profile, location: null });
     await refresh(true);
   };
   const selectCity = async (city: GeoLocation) => {
     setSheet('none');
     if (manual) clearManualOverride();
-    saveProfile({ ...profile, location: city });
+    updateProfile((x) => ({ ...x, location: city }));
     await refresh();
   };
   const useLive = async () => {
@@ -128,13 +160,16 @@ export function TodayScreen({ data }: { data: AppData }) {
     () => (data.items.length ? engine.outfitsForWeather(data.items, ctx) : Promise.resolve([])),
     "Couldn't build outfits right now.",
   );
-  const [saved] = useAsync<Outfit[]>(
+  const [saved] = useAsync<{ id: number; outfit: Outfit }[]>(
     data.loaded ? `${data.rev}|saved` : null,
     async () => {
       const byId = new Map(data.items.map((i) => [i.id, i]));
-      const list = data.saved.map((s) => s.itemIds.map((id) => byId.get(id)!).filter(Boolean)).filter((x) => x.length > 0);
+      const list = data.saved.map((s) => ({ id: s.id, items: s.itemIds.map((id) => byId.get(id)!).filter(Boolean) })).filter((x) => x.items.length > 0);
       const sctx = { profile, weather: snapshot, targetFormality: null };
-      return Promise.all(list.map(async (items) => makeOutfit(items, await engine.scoreOutfit(makeOutfit(items), sctx).catch(() => makeOutfit(items).score))));
+      return Promise.all(list.map(async ({ id, items }) => ({
+        id,
+        outfit: makeOutfit(items, await engine.scoreOutfit(makeOutfit(items), sctx).catch(() => makeOutfit(items).score)),
+      })));
     },
     "Couldn't load saved outfits.",
   );
@@ -192,7 +227,7 @@ export function TodayScreen({ data }: { data: AppData }) {
               <p className="body-m">Outfits below are ranked on colour and style only. Pick a place or set the temperature yourself.</p>
             </>
           )}
-          {session.problem && (
+          {session.problem && !manual && (
             <p className="row gap6 center-v body-s error-text" aria-live="polite"><Icon name="cloudOff" size={18} /> {PROBLEM_TEXT[session.problem]}</p>
           )}
           <div className="row wrap gap8">
@@ -253,7 +288,10 @@ export function TodayScreen({ data }: { data: AppData }) {
             {saved.state === 'loading' ? <Loading text="Loading saved outfits…" />
               : saved.state === 'error' ? <p className="body-m error-text">{saved.message}</p>
                 : saved.value.length === 0 ? <p className="body-m muted">Tap the bookmark on an outfit to keep it here.</p>
-                  : saved.value.map((o) => <OutfitCard key={'s-' + outfitKey(o)} outfit={o} title="Saved outfit" saved onToggleSave={() => toggleSave(o)} wornToday={worn(o)} onToggleWorn={() => wear.toggle(o)} />)}
+                  : saved.value.map(({ id, outfit: o }) => (
+                    <OutfitCard key={`s-${id}`} outfit={o} title="Saved outfit" saved onToggleSave={() => toggleSave(o)}
+                      wornToday={isComplete(o) ? worn(o) : undefined} onToggleWorn={() => wear.toggle(o)} />
+                  ))}
           </>
         )}
       </main>
@@ -324,8 +362,8 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear }: {
   );
 }
 
-export function CitySheet({ canUseDevice, onClose, onSelect, onUseDevice }: {
-  canUseDevice: boolean; onClose: () => void; onSelect: (g: GeoLocation) => void; onUseDevice: () => void;
+export function CitySheet({ canUseDevice, onClose, onSelect, onUseDevice, offlineMessage = "You're offline. Set the temperature manually instead." }: {
+  canUseDevice: boolean; onClose: () => void; onSelect: (g: GeoLocation) => void; onUseDevice: () => void; offlineMessage?: string;
 }) {
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -354,12 +392,13 @@ export function CitySheet({ canUseDevice, onClose, onSelect, onUseDevice }: {
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
         setResults([]);
-        setError(e instanceof OfflineError ? "You're offline. Set the temperature manually instead." : 'Search failed. Try again.');
+        setError(e instanceof OfflineError ? offlineMessage : 'Search failed. Try again.');
       }
       setSearched(q);
       setSearching(false);
     }, 350);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
   const status = error ?? (searched != null && !searching && results.length === 0 ? `No places match “${searched}”.` : query.trim().length === 1 ? 'Keep typing…' : null);
   return (

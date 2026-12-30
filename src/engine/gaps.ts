@@ -162,7 +162,8 @@ export class GapFinder {
         out.push({ gap: this.gap(sim, `Nothing you own keeps the rain off; ${this.phrase(sim.item)} would ${this.would(sim, 'fix that')}`, raining ? 'HIGH' : 'MEDIUM'), value: 450.0 + sim.value });
       }
     }
-    if (n.wet && !this.wardrobe.some((i) => itemSlot(i) === 'SHOES' && i.waterResistant && !looksDelicate(i))) {
+    // With no shoes at all, the structural gap already covers it.
+    if (n.wet && this.wardrobe.some((i) => itemSlot(i) === 'SHOES') && !this.wardrobe.some((i) => itemSlot(i) === 'SHOES' && i.waterResistant && !looksDelicate(i))) {
       const sim = this.best(['BOOTS'], bases);
       if (sim) {
         const reason = this.withExtra(`None of your shoes are water-resistant; ${this.phrase(sim.item)} would handle the rain`, this.reach(sim));
@@ -325,10 +326,11 @@ export class GapFinder {
     );
     const t15 = Math.fround(0.15);
     const allNeutral = items.flatMap((i) => i.colors).filter((c) => c.proportion >= t15).every((c) => isNeutralLab(lab(c.argb)));
+    const pop = allNeutral && !isNeutralLab(lab(colour)); // a black belt is not a pop of colour
     const fit = this.scorer.skinFit(colour);
     if (echoed) return `${head} would pick up the ${A.nameOf(colour)} in your ${Labels.label(echoed, A.nameOf)} and tie the outfit together`;
-    if (allNeutral && item.category === 'SCARF' && fit != null && fit >= 0.65) return `${head} would add a flattering pop of colour to this neutral outfit`;
-    if (allNeutral) return `${head} would add a pop of colour to this neutral outfit`;
+    if (pop && item.category === 'SCARF' && fit != null && fit >= 0.65) return `${head} would add a flattering pop of colour to this neutral outfit`;
+    if (pop) return `${head} would add a pop of colour to this neutral outfit`;
     const names = [...new Set(items.filter((i) => itemSlot(i) !== 'ACCESSORY' && i.colors.length > 0).map((i) => A.nameOf(dominantColor(i)!)))].slice(0, 2);
     return names.length === 2 ? `${head} would bridge the ${names[0]} and ${names[1]}` : `${head} would pull the colours together`;
   }
@@ -399,7 +401,7 @@ export class GapFinder {
         best = v;
       }
     }
-    // Kotlin iterates a HashMap here (order of ties depends on identity hash codes); insertion order is used instead.
+    // Ties keep insertion order, as in Kotlin (LinkedHashMap).
     const partners = [...partnerScore.entries()].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
     const avgLift = n > 0 ? lift / n : 0.0;
     const owned = this.wardrobe.filter((i) => i.category === h.category).length;
@@ -462,6 +464,11 @@ export class GapFinder {
     if (pc) {
       const [good, total] = pc;
       if (good >= 1) {
+        if (total === 1) {
+          // "all 1 of your tops" reads badly: name the garment instead.
+          const only = this.wardrobe.find((i) => itemSlot(i) === (itemSlot(sim.item) === 'TOP' ? 'BOTTOM' : 'TOP'))!;
+          return 'pair well with ' + (this.ownedNames([only], sim.item) ?? `your only ${Labels.noun(only.category)}`);
+        }
         const noun = itemSlot(sim.item) === 'TOP' ? 'bottoms' : 'tops';
         const countText = good === total ? `all ${total} of your ${noun}` : `${good} of your ${total} ${noun}`;
         return `pair well with ${countText}` + (names ? `, including ${names}` : '');

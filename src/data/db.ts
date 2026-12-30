@@ -2,7 +2,7 @@
 // profile, the weather cache and small UI flags. Nothing leaves the browser unless the user signs in to sync
 // (src/sync/): every write here also records a pending change, which the sync pushes when signed in.
 import { openDB, type IDBPDatabase } from 'idb';
-import { editClock } from './clock';
+import { editClock, nextEditTime } from './clock';
 import { emptyProfile, type ClothingItem, type SavedOutfit, type UserProfile, type WearEntry, type WeatherSnapshot } from '../engine/model';
 
 const DB_NAME = 'wardrobe-match';
@@ -112,11 +112,13 @@ export async function addItem(item: ClothingItem, photo: Blob): Promise<number> 
   return id;
 }
 
+/** Updates an existing item. Does nothing if it is gone (e.g. a sync just applied its deletion), as on Android. */
 export async function updateItem(item: ClothingItem): Promise<void> {
   const tx = (await db()).transaction(['items', 'pending'], 'readwrite');
   const stored = await tx.objectStore('items').get(item.id);
-  const uid = item.uid ?? stored?.uid ?? crypto.randomUUID();
-  const modifiedAt = editClock();
+  if (!stored) return;
+  const uid = item.uid ?? stored.uid ?? crypto.randomUUID();
+  const modifiedAt = nextEditTime(stored.modifiedAt);
   await tx.objectStore('items').put({ ...item, uid, modifiedAt });
   await markPending(tx, 'items', uid, false, modifiedAt);
   await tx.done;
@@ -125,9 +127,9 @@ export async function updateItem(item: ClothingItem): Promise<void> {
 
 export async function deleteItem(id: number): Promise<void> {
   const d = await db();
-  const item = await d.get('items', id);
-  const now = editClock();
   const tx = d.transaction(['items', 'images', 'outfits', 'wears', 'pending'], 'readwrite');
+  const item = await tx.objectStore('items').get(id);
+  const now = nextEditTime(item?.modifiedAt);
   await tx.objectStore('items').delete(id);
   if (item?.imageId) await tx.objectStore('images').delete(item.imageId);
   await markPending(tx, 'items', item?.uid, true, now);
@@ -137,9 +139,10 @@ export async function deleteItem(id: number): Promise<void> {
     const o = cursor.value;
     if (o.itemIds.includes(id)) {
       const rest = o.itemIds.filter((x: number) => x !== id);
-      if (rest.length) await cursor.update({ ...o, itemIds: rest, modifiedAt: now });
+      const at = nextEditTime(o.modifiedAt, now);
+      if (rest.length) await cursor.update({ ...o, itemIds: rest, modifiedAt: at });
       else await cursor.delete();
-      await markPending(tx, 'outfits', o.uid, !rest.length, now);
+      await markPending(tx, 'outfits', o.uid, !rest.length, at);
     }
     cursor = await cursor.continue();
   }
@@ -149,9 +152,10 @@ export async function deleteItem(id: number): Promise<void> {
     const w = wc.value;
     if (w.itemIds.includes(id)) {
       const rest = w.itemIds.filter((x: number) => x !== id);
-      if (rest.length) await wc.update({ ...w, itemIds: rest, modifiedAt: now });
+      const at = nextEditTime(w.modifiedAt, now);
+      if (rest.length) await wc.update({ ...w, itemIds: rest, modifiedAt: at });
       else await wc.delete();
-      await markPending(tx, 'wears', w.uid, !rest.length, now);
+      await markPending(tx, 'wears', w.uid, !rest.length, at);
     }
     wc = await wc.continue();
   }
@@ -176,7 +180,7 @@ export async function toggleSavedOutfit(itemIds: number[]): Promise<void> {
   const now = editClock();
   if (existing) {
     await tx.objectStore('outfits').delete(existing.id);
-    await markPending(tx, 'outfits', existing.uid, true, now);
+    await markPending(tx, 'outfits', existing.uid, true, nextEditTime(existing.modifiedAt, now));
   } else {
     const uid = crypto.randomUUID();
     await tx.objectStore('outfits').add({ itemIds, name: null, createdAt: now, uid, modifiedAt: now } as unknown as SavedOutfit);
@@ -195,9 +199,9 @@ export async function allWears(): Promise<WearEntry[]> {
 /** Logs [itemIds] as worn on [date]. The same set of items on the same day is stored once. */
 export async function logWear(itemIds: number[], date: string): Promise<number> {
   const tx = (await db()).transaction(['wears', 'pending'], 'readwrite');
-  const key = [...itemIds].sort((a, b) => a - b).join('-');
+  const keyOf = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join('-');
   const sameDay = await tx.objectStore('wears').index('date').getAll(date);
-  const existing = sameDay.find((w) => [...w.itemIds].sort((a, b) => a - b).join('-') === key);
+  const existing = sameDay.find((w) => keyOf(w.itemIds) === keyOf(itemIds));
   if (existing) return existing.id;
   const now = editClock();
   const uid = crypto.randomUUID();
@@ -212,7 +216,7 @@ export async function deleteWear(id: number): Promise<void> {
   const tx = (await db()).transaction(['wears', 'pending'], 'readwrite');
   const w = await tx.objectStore('wears').get(id);
   await tx.objectStore('wears').delete(id);
-  await markPending(tx, 'wears', w?.uid, true, editClock());
+  await markPending(tx, 'wears', w?.uid, true, nextEditTime(w?.modifiedAt));
   await tx.done;
   notify();
 }
@@ -248,7 +252,7 @@ export function loadProfile(): UserProfile {
 }
 export function saveProfile(p: UserProfile) {
   writeJson(PROFILE_KEY, p);
-  writeJson(PROFILE_MODIFIED_KEY, editClock());
+  writeJson(PROFILE_MODIFIED_KEY, nextEditTime(readJson<number>(PROFILE_MODIFIED_KEY)));
   writeJson(PROFILE_DIRTY_KEY, true);
   notify();
 }
@@ -270,7 +274,8 @@ export function storePulledProfile(p: UserProfile, modifiedAt: number) {
 }
 /** Marks the profile as changed so that the next sync pushes it (first sign-in). */
 export function markProfileDirty() {
-  if (readJson<number>(PROFILE_MODIFIED_KEY) == null) writeJson(PROFILE_MODIFIED_KEY, 0);
+  // Not in the future: a clock that ran ahead before the first sync must not beat later edits elsewhere.
+  writeJson(PROFILE_MODIFIED_KEY, Math.min(readJson<number>(PROFILE_MODIFIED_KEY) ?? 0, editClock()));
   writeJson(PROFILE_DIRTY_KEY, true);
 }
 /** Forgets the profile (sign-out with "remove from this device"). */

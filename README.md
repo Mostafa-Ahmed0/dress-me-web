@@ -7,6 +7,9 @@ The mobile web version of Wardrobe Match, an outfit-matching app. It is a port o
 - **Match this.** Open any item to see outfits built around it, each with a score out of 100 and the reasons behind it. *Better with…* says what would improve the outfit.
 - **Suggestions.** Pieces that would unlock more outfits from what you already own.
 - **Profile.** Your skin tone on the Monk scale (or sampled from a selfie), your undertone, favourite colours and colours to avoid, and a personal palette.
+- **Wear log.** Tap *Wear today* on an outfit to log it. History shows a calendar, what you wear most and what you haven't worn lately. Today and Match then move outfits with recently worn pieces further down.
+- **Trip planner.** From Today, *Plan a trip* takes a destination and dates (up to 14 days, within the 16-day forecast) and picks an outfit per day with as few pieces to pack as it can.
+- **Account and sync (optional).** Keeps your wardrobe the same on several devices and in the Android app. See [Data and privacy](#data-and-privacy).
 
 | Score | Label |
 |---|---|
@@ -17,7 +20,7 @@ The mobile web version of Wardrobe Match, an outfit-matching app. It is a port o
 
 ## Run it
 
-Needs Node 20 or newer.
+Needs Node 22.12 or newer (CI uses Node 24).
 
 ```
 npm install
@@ -33,12 +36,14 @@ Before the first `test:e2e`, run `npx playwright install chromium` once. The app
 ## Data and privacy
 
 - **Without an account (the default), everything stays in this browser on this device.** Garments, photos, saved outfits and the wear log are kept in IndexedDB. The profile and the last weather are kept in localStorage. No analytics, no external fonts.
-- **Optional account and sync** (Profile → Your data → Account and sync): sign in with Google or email + password to sync the wardrobe, photos, saved outfits, wear log and profile between devices (this app and the Android app). Data is stored in Supabase with row level security (each account can only read its own rows and photos). Signing out lets you keep or remove the copy in this browser; **Delete account** removes the account and everything synced to it. See the [privacy policy](https://mostafa-ahmed0.github.io/dress-me-web/privacy.html) and [`supabase/README.md`](supabase/README.md) for the backend and its one-time setup. A build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` has no sign-in at all.
+- **Optional account and sync** (Profile → Your data → Sign in to sync across devices): sign in with Google or email + password to sync the wardrobe, photos, saved outfits, wear log and profile between devices (this app and the Android app). Data is stored in Supabase with row level security (each account can only read its own rows and photos). Signing out lets you keep or remove the copy in this browser; **Delete account** removes the account and everything synced to it. See the [privacy policy](https://mostafa-ahmed0.github.io/dress-me-web/privacy.html) and [`supabase/README.md`](supabase/README.md) for the backend and its one-time setup. A build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` has no sign-in at all.
 - The app asks the browser to keep its storage (`navigator.storage.persist()`). Browsers can still clear it: when you clear site data, sometimes on low disk space, or (Safari) after a period without use. To keep your data safe, use **Profile → Your data → Export backup**. It writes one JSON file with the photos embedded. **Import backup** replaces what is in the browser with the contents of that file.
 - Selfies used to sample your skin tone stay in memory only until you pick your tone. They are never stored or sent anywhere.
-- **Signed out, the only network calls go to Open-Meteo** (open-meteo.com), for the forecast and the city search:
+- **Signed out, the only network calls go to Open-Meteo** (open-meteo.com), for the forecasts (today and trips) and the city search:
   - with your location rounded to 2 decimal places (about 1 km), or
   - with the city name you typed.
+
+  The one exception: in a build with accounts, opening the account screen asks the Supabase project whether Google sign-in is switched on. That request contains no wardrobe or profile data.
 
   The service worker caches only the app's own files, never weather responses.
 
@@ -54,11 +59,11 @@ The outfit engine (`src/engine/`) and the colour extraction (`src/image/`) are l
 - `test/golden/kotlin-sample-output.txt` is the stdout of the Android `SampleOutputTest`, run with `gradlew testDebugUnitTest --tests "*SampleOutputTest*"`. `test/parity.test.ts` runs the same three scenarios and the 12 personal palettes and compares them: the same top-5 outfits in the same order, totals within ±1, components within ±0.01, identical reason sentences, the same gap titles and reasons, and identical palettes.
 - `test/golden/kotlin-extraction.json` contains the output of the compiled Kotlin `GarmentColorAnalysis` on the 8 QA photos and 43 synthetic images. The harness is `scripts/kotlin-golden/KotlinExtractionGolden.java`, run against the Android build output. The synthetic pixels come from `DUMP_DIR=… npx vitest run test/dump-synthetic.test.ts`. `test/extraction.test.ts` requires the same colours and proportions (to 5 decimals), and also ports the Kotlin colour and skin-tone unit tests.
 
-There is one known difference. When two owned garments tie in a suggestion's "including your X and Y", Kotlin orders them by `HashMap` iteration, which depends on JVM identity hash codes. The web keeps insertion order, so it can say "your denim blue jeans and navy long-sleeve top" where Android says the reverse.
+Suggestion texts must match exactly, including the order in which tied garments are named.
 
 ## Known limitations
 
-- **Colour detection was tested on synthetic images only**, using unit tests and the plain garment silhouettes in `test/qa-images`. Real photos with mixed lighting, shadows and busy backgrounds will sometimes pick a wrong or extra colour.
+- **Colour detection still makes mistakes on real photos.** The unit tests use synthetic images. In a separate check of 48 real garment photos, the main colour was in the right colour family for 30 and in the right or a neighbouring one for 38 (about 79%). Photos with mixed lighting, shadows and busy backgrounds will sometimes pick a wrong or extra colour.
 - **The background colour can still win sometimes.** Several objects on a plain floor (a pair of shoes, an off-centre bag) are handled, and so is a garment the same colour as its background. Two cases can still go wrong:
   - a busy or patterned background (rug, cluttered bed);
   - a large off-centre print on a garment that fills the photo.

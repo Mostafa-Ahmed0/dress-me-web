@@ -2,9 +2,10 @@
 // captured from `gradlew testDebugUnitTest --tests "*SampleOutputTest*"` (test/golden/kotlin-sample-output.txt).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { nameOf, personalPalette } from '../src/engine/analyzer';
-import { findGaps, gapsForOutfit, outfitsAround, outfitsForWeather } from '../src/engine/engine';
-import { dominantColor, displayName, emptyProfile, gapTitle, itemSlot, makeOutfit, type GapSuggestion, type Outfit } from '../src/engine/model';
+import { isNeutral, nameOf, personalPalette } from '../src/engine/analyzer';
+import { findGaps, gapsForOutfit, outfitsAround, outfitsForWeather, scoreOutfit } from '../src/engine/engine';
+import { CATEGORY, dominantColor, displayName, emptyProfile, gapTitle, itemSlot, makeOutfit, type GapSuggestion, type Outfit } from '../src/engine/model';
+import { Labels } from '../src/engine/scorer';
 import * as F from './fixtures';
 
 const f2 = (v: number | null) => (v == null ? 'null' : v.toFixed(2));
@@ -107,16 +108,55 @@ describe('engine parity with Kotlin SampleOutputTest', () => {
       it('same gap titles (and reasons)', () => {
         const title = (s: string) => s.substring(0, s.indexOf(':'));
         expect(mine.blocks[bi].gaps.map(title)).toEqual(gb.gaps.map(title));
-        // Known, documented difference: Kotlin orders tied partners ("your X and Y", both worn in the
-        // same best outfit, so equal scores) by HashMap iteration order, which depends on identity hash
-        // codes of enum constants and is not reproducible. The web port keeps insertion order, so the
-        // two partner names are compared as a set.
-        const norm = (s: string) => s.replace(/your ([^,]+?) and ([^,]+?)(,|$)/, (_m, a: string, b: string, e: string) => `your ${[a, b].sort().join(' and ')}${e}`);
-        expect(mine.blocks[bi].gaps.map(norm)).toEqual(gb.gaps.map(norm));
+        expect(mine.blocks[bi].gaps).toEqual(gb.gaps);
       });
     });
   });
   it('same personal palettes for the 12 fixture skin tones', () => {
     expect(mine.palettes).toEqual(golden.palettes);
+  });
+});
+
+describe('wording (same cases as RealOutfitEngineTest / GapFinderTest)', () => {
+  it('off-season reason uses the right article', () => {
+    const reasons = (season: 'AUTUMN' | 'WINTER') => {
+      const tee = F.item('Tee', 'T_SHIRT', [[F.WHITE, 1]], { seasons: [season] });
+      const o = makeOutfit([tee, F.khakiShorts, F.whiteTrainers]);
+      return scoreOutfit(o, { profile: emptyProfile(), weather: F.weather(30), targetFormality: null }).reasons.map((r) => r.text);
+    };
+    expect(reasons('AUTUMN')).toContain('The white t-shirt is really an autumn piece');
+    expect(reasons('WINTER')).toContain('The white t-shirt is really a winter piece');
+  });
+  it('water-resistant sandals are not praised and criticised at once', () => {
+    const o = makeOutfit([F.whiteTee, F.jeans, { ...F.sandals, waterResistant: true }]);
+    const texts = scoreOutfit(o, { profile: emptyProfile(), weather: F.weather(12, { condition: 'RAIN', precip: 90 }), targetFormality: null }).reasons.map((r) => r.text);
+    expect(texts.some((t) => t.includes('soaked'))).toBe(true);
+    expect(texts.filter((t) => /cope well|keep you dry/.test(t))).toEqual([]);
+  });
+  it('one owned partner is not counted', () => {
+    for (const owned of [[F.navyTee], [F.jeans], [F.whiteTee, F.tanChinos]]) {
+      const reasons = findGaps(owned, { profile: emptyProfile(), weather: null, targetFormality: null }).map((g) => g.reason);
+      expect(reasons.some((r) => r.includes('pair well with your ')), reasons.join('; ')).toBe(true);
+      expect(reasons.filter((r) => r.includes('all 1 of'))).toEqual([]);
+    }
+  });
+  it('no shoes at all is not also reported as not water-resistant', () => {
+    const noShoes = [F.whiteTee];
+    const reasons = findGaps(noShoes, { profile: emptyProfile(), weather: F.weather(12, { condition: 'RAIN', precip: 90 }), targetFormality: null }).map((g) => g.reason);
+    expect(reasons.some((r) => r.includes('no shoes yet'))).toBe(true);
+    expect(reasons.filter((r) => r.includes('None of your shoes'))).toEqual([]);
+  });
+  it('a neutral accent is not called a pop of colour', () => {
+    const tops = [F.whiteTee, F.navyTee, F.greyTee], bottoms = [F.charcoalTrousers, F.jeans], shoes = [F.dressShoes, F.whiteTrainers];
+    for (const t of tops) for (const b of bottoms) for (const s of shoes) for (const profile of [emptyProfile(), F.warmProfile, F.coolProfile]) {
+      const gaps = gapsForOutfit(makeOutfit([t, b, s]), [...tops, ...bottoms, ...shoes], { profile, weather: null, targetFormality: null });
+      for (const g of gaps) if (g.reason.includes('pop of colour')) expect(isNeutral(g.color.argb), g.reason).toBe(false);
+    }
+  });
+  it('tied partners are named in a stable order: top, then bottom', () => {
+    for (const [top, bottom] of [[F.navyTee, F.tanChinos], [F.greyTee, F.jeans], [F.oliveTee, F.blackJeans]]) {
+      const g = findGaps([bottom, top], { profile: emptyProfile(), weather: null, targetFormality: null }).find((x) => CATEGORY[x.category].slot === 'SHOES')!;
+      expect(g.reason.endsWith(`including your ${Labels.label(top, nameOf)} and ${Labels.label(bottom, nameOf)}`), g.reason).toBe(true);
+    }
   });
 });

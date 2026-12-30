@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { estimateUndertone, nameOf } from '../../engine/analyzer';
 import { UNDERTONES, UNDERTONE_NAME, UNIT_SYMBOL, type NamedColor, type TemperatureUnit, type Undertone, type UserProfile } from '../../engine/model';
 import { backupFileName, exportBackup, importBackup } from '../../data/backup';
-import { requestPersistence, saveProfile } from '../../data/db';
+import { requestPersistence } from '../../data/db';
 import { photoPixels } from '../../image/photo';
 import { circleToNormRect, fitImage } from '../../image/skin';
 import { engine } from '../../worker/client';
 import { Confirm, Icon, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
-import { go, toast, useAsync, type AppData } from '../store';
+import { go, toast, updateProfile as update, useAsync, type AppData } from '../store';
 
 const colourName = (argb: number) => knownName(argb) ?? nameOf(argb);
 
@@ -27,7 +27,6 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 
 export function ProfileScreen({ data }: { data: AppData }) {
   const p = data.profile;
-  const update = (fn: (p: UserProfile) => UserProfile) => saveProfile(fn(p));
   const [sheet, setSheet] = useState<'FAV' | 'AVOID' | null>(null);
   const hasSkin = p.skinTone != null || p.undertone != null;
   const [palette] = useAsync<NamedColor[]>(hasSkin ? JSON.stringify(p) : null, () => engine.personalPalette(p), "Couldn't work out your palette.");
@@ -116,11 +115,13 @@ function SkinToneCard({ profile, update }: { profile: UserProfile; update: (fn: 
   const galRef = useRef<HTMLInputElement>(null);
 
   // The selfie lives only in memory and is dropped as soon as this card goes away.
+  const selfieUrl = useRef<string | null>(null);
+  const gen = useRef(0);
   const drop = () => {
-    setSelfie((s) => {
-      if (s) URL.revokeObjectURL(s.url);
-      return null;
-    });
+    gen.current++;
+    if (selfieUrl.current) URL.revokeObjectURL(selfieUrl.current);
+    selfieUrl.current = null;
+    setSelfie(null);
     setSampled(null);
     setError(null);
   };
@@ -129,10 +130,13 @@ function SkinToneCard({ profile, update }: { profile: UserProfile; update: (fn: 
   const load = async (file: File | undefined) => {
     if (!file) return;
     drop();
+    const myGen = gen.current;
     setImporting(true);
     try {
       const px = await photoPixels(file, 1280);
-      setSelfie({ url: URL.createObjectURL(file), pixels: px.pixels, w: px.width, h: px.height });
+      if (myGen !== gen.current) return;
+      selfieUrl.current = URL.createObjectURL(file);
+      setSelfie({ url: selfieUrl.current, pixels: px.pixels, w: px.width, h: px.height });
     } catch {
       toast("Couldn't open that photo. Try another one.");
     } finally {
@@ -142,13 +146,16 @@ function SkinToneCard({ profile, update }: { profile: UserProfile; update: (fn: 
 
   const sample = async (r: { left: number; top: number; right: number; bottom: number }) => {
     if (!selfie) return;
+    const myGen = gen.current;
     setSampling(true);
     setError(null);
     try {
       const t = await engine.sampleSkin(selfie.pixels, selfie.w, selfie.h, r);
+      if (myGen !== gen.current) return;
       setSampled(t);
       if (t == null) setError("Couldn't read skin there. Move the circle onto your cheek or forehead, in even light.");
     } catch {
+      if (myGen !== gen.current) return;
       setSampled(null);
       setError("Couldn't read skin there. Move the circle onto your cheek or forehead, in even light.");
     } finally {
@@ -425,7 +432,7 @@ function DataCard({ count }: { count: number }) {
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) (count > 0 ? setPending(f) : doImport(f)); }} />
       </div>
       {pending && (
-        <Confirm title="Replace your wardrobe?" message={`Importing replaces the ${count} item${count === 1 ? '' : 's'}, saved outfits and profile in this browser with the backup.`}
+        <Confirm title="Replace your wardrobe?" message={`Importing replaces the ${count} item${count === 1 ? '' : 's'}, saved outfits, wear log and profile in this browser${acct.user ? ' and in your account' : ''} with the backup.`}
           confirmLabel="Replace" onConfirm={() => doImport(pending)} onCancel={() => setPending(null)} />
       )}
     </Section>

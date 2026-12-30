@@ -35,7 +35,7 @@
 --- Gaps (wardrobe without the camel coat and puffer) ---
    [HIGH] Burgundy puffer: Nothing you own is warm enough for 4°C; a burgundy puffer jacket would go with almost all of your outfits, including your white shirt and tan chinos
    [MEDIUM] Brown scarf: A brown scarf would go with almost all of your outfits, including your white shirt and tan chinos, and suit your warm undertone
-   [MEDIUM] Black boots: Black boots would go with most of your outfits, including your navy long-sleeve top and denim blue jeans
+   [MEDIUM] Black boots: Black boots would go with most of your outfits, including your denim blue jeans and navy long-sleeve top
    [MEDIUM] White jeans: White jeans would pair well with 12 of your 13 tops, including your rust shirt and navy long-sleeve top
 
 === Scenario 2: 30°C sun, cool undertone, avoids orange ===

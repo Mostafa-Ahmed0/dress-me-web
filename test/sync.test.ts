@@ -5,9 +5,10 @@ import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RemoteRow, RemoteSync, RemoteTable, PushRow } from '../src/sync/engine';
+import { supabaseRemote } from '../src/sync/remote';
 import { photoPath, runSync } from '../src/sync/engine';
-import { decodeItem, encodeItem, fromHex, toHex, type ItemData, type OutfitData } from '../src/sync/format';
-import { newItem, type ClothingItem } from '../src/engine/model';
+import { decodeItem, decodeProfile, encodeItem, encodeProfile, fromHex, toHex, type ItemData, type OutfitData } from '../src/sync/format';
+import { emptyProfile, newItem, type ClothingItem } from '../src/engine/model';
 
 // ---------------------------------------------------------------- environment
 
@@ -229,6 +230,103 @@ describe('sync', () => {
     const remote: RemoteSync = { ...server.remote('user-b'), serverTime: async () => { throw new Error('function public.server_time() does not exist'); } };
     await expect(runSync(local, remote, 'user-b')).resolves.toBeTruthy();
   });
+
+  it('an edit here that beats a deletion elsewhere sends the photo again', async () => {
+    const [scarf] = await D.allItems();
+    const path = photoPath('user-b', scarf.uid!);
+    const deletedAt = scarf.modifiedAt! + 1_000;
+    await server.remote('user-b').push('items', [{ id: scarf.uid!, data: null, deleted: true, modified_at: new Date(deletedAt).toISOString(), photo_path: null }]);
+    await server.remote('user-b').removePhoto(path);
+    vi.setSystemTime(deletedAt + 1_000);
+    await D.updateItem({ ...scarf, name: 'kept scarf' });
+    await runSync(local, server.remote('user-b'), 'user-b');
+    expect(server.get('user-b', 'items', scarf.uid!)).toMatchObject({ deleted: false, photo_path: path });
+    expect(await blobText(server.photos.get(path))).toBe('scarf');
+  });
+
+  it('an edit after the clock was corrected backwards is not lost', async () => {
+    const { setClockOffset } = await import('../src/data/clock');
+    const [scarf] = await D.allItems();
+    setClockOffset(-300_000); // this clock turned out to run five minutes ahead
+    await D.updateItem({ ...scarf, name: 'edited after the correction' });
+    await runSync(local, server.remote('user-b'), 'user-b');
+    await runSync(local, server.remote('user-b'), 'user-b');
+    expect((server.get('user-b', 'items', scarf.uid!)!.data as ItemData).name).toBe('edited after the correction');
+    expect((await D.getItem(scarf.id))!.name).toBe('edited after the correction');
+    setClockOffset(0);
+  });
+
+  it('a first sync lowers edit times that are in the future', async () => {
+    const [scarf] = await D.allItems();
+    vi.setSystemTime(scarf.modifiedAt! - 3_600_000);
+    await runSync(local, server.remote('user-c'), 'user-c');
+    expect((await D.getItem(scarf.id))!.modifiedAt).toBe(Date.now());
+    expect(Date.parse(server.get('user-c', 'items', scarf.uid!)!.modified_at)).toBe(Date.now());
+    vi.setSystemTime(scarf.modifiedAt! + 60_000);
+  });
+
+  it('an item deleted by a sync is not brought back by a form that was still open', async () => {
+    const id = await D.addItem(item('short-lived', 0x112233), photo('x'));
+    const open = (await D.getItem(id))!;
+    await D.deleteItem(id);
+    await D.updateItem({ ...open, name: 'saved too late' });
+    expect(await D.getItem(id)).toBeUndefined();
+    expect((await local.pending()).find((p) => p.uid === open.uid)!.deleted).toBe(true);
+  });
+
+  it('a backup import keeps unpushed deletions, and changes nothing if it fails', async () => {
+    const { exportBackup, importBackup } = await import('../src/data/backup');
+    vi.stubGlobal('FileReader', class {
+      result = ''; onload?: () => void;
+      readAsDataURL(b: Blob) { void b.arrayBuffer().then((a) => { this.result = `data:image/jpeg;base64,${Buffer.from(a).toString('base64')}`; this.onload!(); }); }
+    });
+    const deleted = (await local.pending()).find((p) => p.deleted)!;
+    const names = (await D.allItems()).map((i) => i.name);
+    const data = JSON.parse(await (await exportBackup()).text());
+    const file = (d: unknown) => new Blob([JSON.stringify(d)]);
+
+    await expect(importBackup(file({ ...data, items: [{ ...data.items[0], category: 'JETPACK' }] }))).rejects.toThrow(/Nothing was changed/);
+    await expect(importBackup(file({ ...data, items: [data.items[0], { ...data.items[0], id: null }] }))).rejects.toThrow();
+    expect((await D.allItems()).map((i) => i.name)).toEqual(names);
+
+    await importBackup(file(data));
+    expect((await D.allItems()).map((i) => i.name)).toEqual(names);
+    expect(await blobText(await D.getImage((await D.allItems())[0].imageId))).toBe('scarf');
+    expect((await local.pending()).find((p) => p.uid === deleted.uid)?.deleted).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('a row changed while a long pull is running does not make it skip another', async () => {
+    const at = (n: number) => new Date(Date.UTC(2026, 0, 1) + n).toISOString();
+    const rows = Array.from({ length: 1100 }, (_, i) => ({ id: `r${i}`, server_updated_at: at(i) }));
+    let calls = 0;
+    const query = () => {
+      let since = '';
+      let range = [0, Infinity];
+      const q = {
+        select: () => q, order: () => q,
+        gte: (_: string, v: string) => ((since = v), q),
+        limit: (n: number) => ((range = [0, n]), q),
+        range: (a: number, b: number) => ((range = [a, b + 1]), q),
+        then: (done: (r: object) => void) => {
+          const data = rows.filter((r) => r.server_updated_at >= since).sort((a, b) => (a.server_updated_at < b.server_updated_at ? -1 : 1)).slice(...range).map((r) => ({ ...r }));
+          if (++calls === 1) rows[3].server_updated_at = at(5000); // another device edits a row already pulled
+          done({ data, error: null });
+        },
+      };
+      return q;
+    };
+    const got = await supabaseRemote({ from: query } as never, 'u').pull('items', null);
+    expect(got.length).toBe(1100);
+    expect(new Set(got.map((r) => r.id)).size).toBe(1100);
+    expect(got.at(-1)).toMatchObject({ id: 'r3', server_updated_at: at(5000) });
+  });
+
+  it('a photo that cannot be downloaded right now fails the sync; a missing one does not', async () => {
+    const sb = (error: object) => ({ storage: { from: () => ({ download: async () => ({ data: null, error }) }) } }) as never;
+    await expect(supabaseRemote(sb({ message: 'Object not found', status: 400 }), 'u').downloadPhoto('p')).resolves.toBeNull();
+    await expect(supabaseRemote(sb({ message: 'Failed to fetch' }), 'u').downloadPhoto('p')).rejects.toThrow('Failed to fetch');
+  });
 });
 
 afterAll(() => vi.useRealTimers());
@@ -248,6 +346,14 @@ describe('sync format', () => {
       formality: 'CASUAL', pattern: 'STRIPED', waterResistant: false, seasons: ['SUMMER'], favorite: true, createdAt: 1765800000000,
     };
     expect(encodeItem(it0)).toEqual(JSON.parse(shared));
+  });
+  it('falls back on unknown values like Android', () => {
+    const base = { id: 1, imageId: 'x', uid: 'u', modifiedAt: 1 };
+    const odd = { ...encodeItem({ ...item('a', 0), category: 'TROUSERS' }), formality: 'GALA', pattern: 'PAISLEY', seasons: ['SUMMER', 'MONSOON'] };
+    expect(decodeItem(odd as never, base)).toMatchObject({ formality: 'FORMAL', pattern: 'SOLID', seasons: ['SUMMER'] });
+    const me = { ...emptyProfile(), temperatureUnit: 'FAHRENHEIT' as const };
+    const p = decodeProfile({ ...encodeProfile(me), undertone: 'OLIVE', temperatureUnit: 'KELVIN' } as never, me);
+    expect(p).toMatchObject({ undertone: null, temperatureUnit: 'FAHRENHEIT' });
   });
   it('rejects items it cannot use', () => {
     const base = { id: 1, imageId: 'x', uid: 'u', modifiedAt: 1 };

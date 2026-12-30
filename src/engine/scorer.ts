@@ -676,7 +676,7 @@ export class ReasonWriter {
 
     if (needs.wet) {
       const dryOuter = outer && outer.waterResistant ? outer : undefined;
-      const dryShoes = shoes && shoes.waterResistant && !looksDelicate(shoes) ? shoes : undefined;
+      const dryShoes = shoes && shoes.waterResistant && shoes.category !== 'SANDALS' && !looksDelicate(shoes) ? shoes : undefined;
       if (dryOuter && dryShoes) this.add(`The ${this.label(dryOuter)} and ${this.label(dryShoes)} will keep you dry`, 'POSITIVE', 8.0);
       else if (dryOuter) this.add(`The water-resistant ${this.label(dryOuter)} keeps the rain off`, 'POSITIVE', 7.0);
       else if (dryShoes) this.add(`${capFirst(this.label(dryShoes))} cope well with wet streets`, 'POSITIVE', 6.0);
@@ -690,7 +690,8 @@ export class ReasonWriter {
     const offSeason = items.find((i) => i.seasons.length > 0 && !i.seasons.some((s) => needs.seasons.has(s)));
     if (offSeason) {
       const first = [...offSeason.seasons].sort((a, b) => SEASONS.indexOf(a) - SEASONS.indexOf(b))[0];
-      this.add(`The ${this.label(offSeason)} ${Labels.be(offSeason)} really a ${SEASON_NAME[first].toLowerCase()} piece`, 'NEGATIVE', 4.0);
+      const season = SEASON_NAME[first].toLowerCase();
+      this.add(`The ${this.label(offSeason)} ${Labels.be(offSeason)} really ${'aeiou'.includes(season[0]) ? 'an' : 'a'} ${season} piece`, 'NEGATIVE', 4.0);
     }
   }
 

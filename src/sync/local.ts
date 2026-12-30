@@ -16,7 +16,7 @@ import {
   type SyncTable,
 } from '../data/db';
 import type { ClothingItem, SavedOutfit, WearEntry } from '../engine/model';
-import { editClock, setClockOffset } from '../data/clock';
+import { editClock, nextEditTime, setClockOffset } from '../data/clock';
 import type { LocalSync, RemoteRow, RemoteTable } from './engine';
 import {
   decodeItem,
@@ -55,12 +55,11 @@ export const browserLocalSync: LocalSync = {
     const tx = (await db()).transaction([...SYNC_TABLES, 'pending'], 'readwrite');
     for (const table of SYNC_TABLES) {
       for (const r of await tx.objectStore(table).getAll()) {
-        let uid = r.uid;
-        if (!uid) {
-          uid = crypto.randomUUID();
-          await tx.objectStore(table).put({ ...r, uid, modifiedAt: r.modifiedAt ?? editClock() } as never);
-        }
-        await pendingTx(tx, table, uid, false, r.modifiedAt ?? editClock(), table === 'items');
+        const uid = r.uid ?? crypto.randomUUID();
+        // Not in the future: a clock that ran ahead before the first sync must not beat later edits elsewhere.
+        const modifiedAt = Math.min(r.modifiedAt ?? Infinity, editClock());
+        if (uid !== r.uid || modifiedAt !== r.modifiedAt) await tx.objectStore(table).put({ ...r, uid, modifiedAt } as never);
+        await pendingTx(tx, table, uid, false, modifiedAt, table === 'items');
       }
     }
     await tx.done;
@@ -112,7 +111,11 @@ export const browserLocalSync: LocalSync = {
       const remoteAt = Date.parse(r.modified_at);
       const key = `${table}:${r.id}`;
       const pend = await tx.objectStore('pending').get(key);
-      if (pend && pend.modifiedAt > remoteAt) continue; // a newer local edit wins; it is pushed next
+      if (pend && pend.modifiedAt > remoteAt) {
+        // A newer local edit wins; it is pushed next. A deletion elsewhere removed the photo, so send it again.
+        if (table === 'items' && r.deleted && !pend.deleted) await tx.objectStore('pending').put({ ...pend, photo: true });
+        continue;
+      }
       if (pend) await tx.objectStore('pending').delete(key);
       const local = (await store.index('uid').get(r.id)) as (ClothingItem & SavedOutfit & WearEntry) | undefined;
       if (local && (local.modifiedAt ?? 0) > remoteAt) continue;
@@ -175,12 +178,13 @@ async function removeItemLocally(t: any, id: number, imageId: string, at: number
   for (const name of ['outfits', 'wears'] as SyncTable[]) {
     let c = await t.objectStore(name).openCursor();
     while (c) {
-      const v = c.value as { itemIds: number[]; uid?: string };
+      const v = c.value as { itemIds: number[]; uid?: string; modifiedAt?: number };
       if (v.itemIds.includes(id)) {
         const rest = v.itemIds.filter((x) => x !== id);
-        if (rest.length) await c.update({ ...v, itemIds: rest, modifiedAt: at });
+        const when = nextEditTime(v.modifiedAt, at);
+        if (rest.length) await c.update({ ...v, itemIds: rest, modifiedAt: when });
         else await c.delete();
-        await pendingTx(t, name, v.uid, !rest.length, at);
+        await pendingTx(t, name, v.uid, !rest.length, when);
       }
       c = await c.continue();
     }

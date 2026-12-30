@@ -1,5 +1,6 @@
 // The optional account: sign-in (Google or email + password) through Supabase Auth, and background sync.
-// Signed out, the app works exactly as before and makes no calls to Supabase. The Supabase client is only
+// Signed out, the app works exactly as before; the only call to Supabase is googleEnabled() (public settings,
+// no user data) when the account screen opens. The Supabase client is only
 // loaded when this build is configured (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time; the
 // anon key is public by design, row level security protects the data).
 import { useSyncExternalStore } from 'react';
@@ -69,8 +70,18 @@ function userOf(s: Session | null): AccountState['user'] {
 let running: Promise<void> | null = null;
 let again = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Set while signing out or deleting the account: no sync may start (the page reloads afterwards). */
+let stopped = false;
+
+/** Stops background sync and waits for a run in progress, so that it cannot write or upload afterwards. */
+async function stopSync() {
+  stopped = true;
+  clearTimeout(timer);
+  await running?.catch(() => undefined);
+}
 
 export function syncNow(): Promise<void> {
+  if (stopped) return running ?? Promise.resolve();
   if (running) {
     again = true;
     return running;
@@ -93,7 +104,7 @@ export function syncNow(): Promise<void> {
         } catch (e) {
           set({ status: navigator.onLine ? 'error' : 'offline', error: friendlyError(e) });
         }
-      } while (again);
+      } while (again && !stopped);
     } finally {
       running = null;
     }
@@ -214,9 +225,14 @@ async function forgetLocal(keepOnDevice: boolean) {
 /** Signs out. With [keepOnDevice] false, the wardrobe is also removed from this browser. */
 export async function signOut(keepOnDevice: boolean) {
   const sb = await client();
-  if (keepOnDevice) await syncNow().catch(() => undefined);
+  await syncNow().catch(() => undefined); // push the last changes first, above all if the copy here is removed
+  await stopSync();
   const { error } = await sb.auth.signOut({ scope: 'local' });
-  fail(error);
+  // Offline, the session is removed here although telling the server failed: that is still signed out.
+  if (error && (await sb.auth.getSession()).data.session) {
+    stopped = false;
+    fail(error);
+  }
   set({ user: null, status: 'idle', lastSync: null, error: null });
   await forgetLocal(keepOnDevice);
   location.reload();
@@ -227,9 +243,15 @@ export async function deleteAccount(keepOnDevice: boolean) {
   const sb = await client();
   const user = state.user;
   if (!user) throw new Error('Not signed in.');
-  await removeAllPhotos(sb, user.id);
-  const { error } = await sb.rpc('delete_account');
-  fail(error);
+  await stopSync(); // a run in progress could upload photos again after they are removed
+  try {
+    await removeAllPhotos(sb, user.id);
+    const { error } = await sb.rpc('delete_account');
+    fail(error);
+  } catch (e) {
+    stopped = false;
+    throw e;
+  }
   await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
   set({ user: null, status: 'idle', lastSync: null, error: null });
   await forgetLocal(keepOnDevice);

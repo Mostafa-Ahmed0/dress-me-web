@@ -1,6 +1,6 @@
 // Trip packing planner: destination + dates -> daily forecast -> one outfit per day and a small
 // packing list (engine/trip.ts). Nothing is stored; the forecast comes from Open-Meteo.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CONDITION_NAME, SLOT_NAME, displayName, geoLabel, itemSlot, type GeoLocation } from '../../engine/model';
 import type { TripPlan } from '../../engine/trip';
 import { fetchTripForecast, OfflineError, TRIP_HORIZON_DAYS } from '../../data/weather';
@@ -24,6 +24,7 @@ export function TripScreen({ data }: { data: AppData }) {
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status>({ s: 'idle' });
   const [packed, setPacked] = useState<Set<number>>(new Set());
+  const run = useRef(0);
   const unit = data.profile.temperatureUnit;
 
   // Days = nights + 1 (travel days included), capped by the forecast horizon.
@@ -33,14 +34,15 @@ export function TripScreen({ data }: { data: AppData }) {
 
   const plan = async () => {
     if (!place) return;
+    const id = ++run.current;
     setStatus({ s: 'loading' });
     setPacked(new Set());
     try {
       const days = await fetchTripForecast(place, start, end);
       const p = await engine.planTrip(data.items, data.profile, days);
-      setStatus({ s: 'done', plan: p, place });
+      if (id === run.current) setStatus({ s: 'done', plan: p, place });
     } catch (e) {
-      setStatus({ s: 'error', message: e instanceof OfflineError ? "You're offline. Connect to get the forecast." : "Couldn't get the forecast. Try again." });
+      if (id === run.current) setStatus({ s: 'error', message: e instanceof OfflineError ? "You're offline. Connect to get the forecast." : "Couldn't get the forecast. Try again." });
     }
   };
   const toggle = (id: number) => setPacked((s) => {
@@ -73,14 +75,14 @@ export function TripScreen({ data }: { data: AppData }) {
                 <span className="label-l">First day</span>
                 <input type="date" value={start} min={today} max={lastStart} onChange={(e) => e.target.value && setStart(e.target.value)} />
               </label>
-              <label className="field">
+              <div className="field" role="group" aria-label="Nights">
                 <span className="label-l">Nights</span>
                 <span className="row gap8 center-v">
                   <button className="icon-btn" onClick={() => setNights(Math.max(0, nights - 1))} disabled={nights <= 0} aria-label="One night fewer">−</button>
                   <output className="title-m" aria-live="polite">{nights}</output>
                   <button className="icon-btn" onClick={() => setNights(Math.min(MAX_DAYS - 1, nights + 1))} disabled={nights >= MAX_DAYS - 1} aria-label="One night more">+</button>
                 </span>
-              </label>
+              </div>
             </div>
             {clipped && <p className="body-s muted">Forecasts only reach {dayLabel(lastStart)}, so the plan covers up to that day.</p>}
             <button className="btn filled" disabled={!place || status.s === 'loading'} onClick={plan}><Icon name="luggage" size={18} /> Plan outfits</button>
@@ -137,7 +139,8 @@ export function TripScreen({ data }: { data: AppData }) {
       </main>
       {picking && (
         <CitySheet canUseDevice={false} onClose={() => setPicking(false)} onUseDevice={() => setPicking(false)}
-          onSelect={(g) => { setPlace(g); setPicking(false); setStatus({ s: 'idle' }); }} />
+          offlineMessage="You're offline."
+          onSelect={(g) => { run.current++; setPlace(g); setPicking(false); setStatus({ s: 'idle' }); }} />
       )}
     </div>
   );

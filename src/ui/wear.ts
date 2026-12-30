@@ -77,8 +77,9 @@ export function preferFresh(outfits: Outfit[], wears: WearEntry[], today = local
 
 /** Wear entry for exactly these items on [day], if logged. */
 export function wornOn(wears: WearEntry[], itemIds: number[], day: string): WearEntry | undefined {
-  const key = [...itemIds].sort((a, b) => a - b).join('-');
-  return wears.find((w) => w.date === day && [...w.itemIds].sort((a, b) => a - b).join('-') === key);
+  const keyOf = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join('-');
+  const key = keyOf(itemIds);
+  return wears.find((w) => w.date === day && keyOf(w.itemIds) === key);
 }
 
 /** "today", "yesterday", "3 days ago", "on 4 Nov". */

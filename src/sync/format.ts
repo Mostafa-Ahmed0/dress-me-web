@@ -3,6 +3,11 @@
 // ARGB values agree; items are referred to by sync id (uid), never by a device's local numeric id.
 import {
   CATEGORIES,
+  CATEGORY,
+  FORMALITIES,
+  PATTERNS,
+  SEASONS,
+  UNDERTONES,
   type Category,
   type ClothingItem,
   type Formality,
@@ -80,7 +85,10 @@ export function encodeItem(it: ClothingItem): ItemData {
   };
 }
 
-/** The item described by [d], or null if it cannot be used here (e.g. a category from a newer app). */
+/**
+ * The item described by [d], or null if it cannot be used here (e.g. a category from a newer app). Other
+ * unknown values fall back to a default, as on Android.
+ */
 export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId' | 'uid' | 'modifiedAt'>): ClothingItem | null {
   if (!d || !CATEGORIES.includes(d.category)) return null;
   try {
@@ -89,11 +97,11 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       name: d.name ?? null,
       category: d.category,
       colors: (d.colors ?? []).map((c) => ({ argb: fromHex(c.color), proportion: Math.fround(Math.min(1, Math.max(0, c.proportion))) })),
-      warmth: Math.min(5, Math.max(1, Math.round(d.warmth))),
-      formality: d.formality,
-      pattern: d.pattern,
+      warmth: Math.min(5, Math.max(1, Math.round(d.warmth ?? 2))),
+      formality: FORMALITIES.includes(d.formality) ? d.formality : CATEGORY[d.category].defaultFormality,
+      pattern: PATTERNS.includes(d.pattern) ? d.pattern : 'SOLID',
       waterResistant: !!d.waterResistant,
-      seasons: d.seasons ?? [],
+      seasons: (d.seasons ?? []).filter((s) => SEASONS.includes(s)),
       favorite: !!d.favorite,
       createdAt: d.createdAt ?? Date.now(),
     };
@@ -140,10 +148,10 @@ export function decodeProfile(d: ProfileData, current: UserProfile): UserProfile
     return {
       ...current,
       skinTone: d.skinTone == null ? null : fromHex(d.skinTone),
-      undertone: d.undertone ?? null,
+      undertone: d.undertone && UNDERTONES.includes(d.undertone) ? d.undertone : null,
       favoriteColors: (d.favoriteColors ?? []).map(fromHex),
       avoidColors: (d.avoidColors ?? []).map(fromHex),
-      temperatureUnit: d.temperatureUnit ?? current.temperatureUnit,
+      temperatureUnit: d.temperatureUnit === 'CELSIUS' || d.temperatureUnit === 'FAHRENHEIT' ? d.temperatureUnit : current.temperatureUnit,
       location: d.location ?? null,
       onboardingComplete: !!d.onboardingComplete,
     };

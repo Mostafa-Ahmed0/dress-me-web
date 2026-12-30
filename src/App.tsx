@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './ui/components';
 import { currentRoute, go, setToastHandler, useAppData, useRoute } from './ui/store';
 import { AccountScreen } from './ui/screens/Account';
@@ -44,8 +44,11 @@ export function App() {
     setToast((t) => (t && t.route !== routeKey ? null : t));
   }, [routeKey]);
 
+  // Back may use the browser history only after moving inside the app (not on a page opened by its link).
+  const firstRoute = useRef(routeKey);
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (routeKey === firstRoute.current) return;
     try {
       sessionStorage.setItem('wm.navigated', '1');
     } catch {

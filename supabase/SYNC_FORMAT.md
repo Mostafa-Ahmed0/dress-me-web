@@ -24,7 +24,9 @@ Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Ko
   "location": { "name", "latitude", "longitude", "region"?, "country"? } | null, "onboardingComplete": true }
 ```
 
-Readers ignore unknown fields, and skip records they cannot use (e.g. a category from a newer app).
+Readers ignore unknown fields, and skip records they cannot use (e.g. a category from a newer app). Other unknown
+values fall back: formality to the category's default, pattern to `SOLID`, seasons are dropped, undertone to null,
+temperature unit to the device's own.
 An outfit or wear entry whose items are all unknown is skipped.
 
 ## Rules
@@ -36,11 +38,14 @@ An outfit or wear entry whose items are all unknown is skipped.
   the client stores `offset = server − (sent + received) / 2` (ignored under 1 s; kept across restarts) and
   stamps later edits with `now + offset`. Without this, a device whose clock runs behind loses edits to
   older ones made elsewhere. A server without `server_time()` leaves the offset unchanged.
+- An edit's time is always after the record's previous `modified_at` (`max(now, previous + 1)`), so an edit made
+  after the clock was corrected backwards is not lost. On a first sync, local times in the future are lowered to now.
 - Deletions are tombstones (`deleted = true`, `data = null`); deleting an item also removes its photo.
+  A device whose newer edit beats a pulled tombstone uploads the item's photo again.
 - `server_updated_at` is set by the server. Devices pull rows with `server_updated_at >= cursor - 5 s`
   (overlap for rows committed out of order; applying a row twice is harmless), items first.
 - Each run: pull items, outfits, wears, profile; then push pending changes (items with photos first).
 - First sync of a device with an account (or with a different account than last time): every local
   record is marked pending, so the device's wardrobe is merged into the account.
-- Sign-out: the device forgets the account and cursors; the user chooses to keep or remove local data.
+- Sign-out: pending changes are pushed first (if online); the device forgets the account and cursors; the user chooses to keep or remove local data.
 - Delete account: remove `photos/<user_id>/*` through the Storage API, then `rpc('delete_account')`.

@@ -1,5 +1,5 @@
-// Promise wrapper around the engine worker. Each call type keeps only its latest request alive, so a
-// stale result never overwrites a newer one (like transformLatest on Android).
+// Promise wrapper around the engine worker. Every request gets its own answer; callers that can be
+// superseded (useAsync, the add-item flow) drop stale results themselves.
 import type { ClothingItem, GapSuggestion, ItemColor, NamedColor, Outfit, OutfitScore, UserProfile } from '../engine/model';
 import type { MatchContext } from '../engine/scorer';
 import type { TripDay, TripPlan } from '../engine/trip';

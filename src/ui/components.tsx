@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { nameOf } from '../engine/analyzer';
 import {
-  SLOT_NAME, displayName, gapTitle, isComplete, itemSlot, outfitKey,
+  SLOT_NAME, displayName, gapTitle, itemSlot, outfitKey,
   type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason,
 } from '../engine/model';
 import { components, cssColor, isUnscored, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
@@ -156,7 +156,7 @@ export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: str
 
 export function ItemThumb({ item, showDetails = true, onClick }: { item: ClothingItem; showDetails?: boolean; onClick?: () => void }) {
   return (
-    <button className="thumb" onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${SLOT_NAME[itemSlot(item)]}. Opens the item.`}>
+    <button className="thumb" onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
       {item.colors.length > 0 && <ColorBar colors={item.colors} height={6} />}
@@ -377,5 +377,3 @@ export function GapCard({ gap }: { gap: GapSuggestion }) {
     </section>
   );
 }
-
-export const outfitIsComplete = isComplete;

@@ -9,16 +9,23 @@ export const PHOTO_BUCKET = 'photos';
 export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
   return {
     async pull(table: RemoteTable, since: string | null): Promise<RemoteRow[]> {
-      const out: RemoteRow[] = [];
+      const out = new Map<string, RemoteRow>();
       const cols = table === 'profiles' ? 'data, modified_at, server_updated_at' : `id, data, deleted, modified_at, server_updated_at${table === 'items' ? ', photo_path' : ''}`;
-      for (let from = 0; ; from += PAGE) {
-        let q = sb.from(table).select(cols).order('server_updated_at', { ascending: true }).range(from, from + PAGE - 1);
-        if (since) q = q.gte('server_updated_at', since);
+      // Each page starts at the time of the last row seen, not at a row number: a row changed meanwhile moves
+      // to the end, and counting would then skip the one that takes its place.
+      for (let from = since; ; ) {
+        let q = sb.from(table).select(cols).order('server_updated_at', { ascending: true }).limit(PAGE);
+        if (from) q = q.gte('server_updated_at', from);
         const { data, error } = await q;
         if (error) throw new Error(error.message);
         const rows = (data ?? []) as unknown as RemoteRow[];
-        out.push(...(table === 'profiles' ? rows.map((r) => ({ ...r, id: userId, deleted: false })) : rows));
-        if (rows.length < PAGE) return out;
+        for (const r of table === 'profiles' ? rows.map((x) => ({ ...x, id: userId, deleted: false })) : rows) {
+          out.delete(r.id); // seen before: keep the newest version, in order
+          out.set(r.id, r);
+        }
+        const last = rows[rows.length - 1]?.server_updated_at;
+        if (rows.length < PAGE || last === from) return [...out.values()];
+        from = last;
       }
     },
 
@@ -43,7 +50,12 @@ export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
 
     async downloadPhoto(path: string) {
       const { data, error } = await sb.storage.from(PHOTO_BUCKET).download(path);
-      return error ? null : data;
+      if (!error) return data;
+      // Only "not there" means no photo; anything else (offline, server error) must fail the sync, or the
+      // item would be stored without its photo and never ask for it again.
+      const status = (error as { status?: number }).status;
+      if (status === 400 || status === 404) return null;
+      throw new Error(error.message);
     },
 
     async serverTime() {

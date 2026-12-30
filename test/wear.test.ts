@@ -25,6 +25,9 @@ describe('wear log rules', () => {
     expect(recencyPenalty([top], stats, '2026-12-17')).toBe(3);
     expect(recencyPenalty([top], stats, '2026-12-19')).toBe(0);
     expect(recencyPenalty([shoes], stats, '2026-12-15')).toBe(0);
+    const other = items.find((i) => i.id !== top.id && i.category === 'SHIRT')!;
+    const both = wearStats([W(1, '2026-12-15', [top.id, other.id])]);
+    expect(recencyPenalty([top, other], both, '2026-12-15')).toBe(10); // 6 + 6, capped
   });
   it('re-orders outfits without changing scores', () => {
     const a = makeOutfit([top], { ...makeOutfit([top]).score, total: 90 });
@@ -39,6 +42,8 @@ describe('wear log rules', () => {
     expect(wornOn(wears, [1, 2, 3], '2026-12-15')?.id).toBe(7);
     expect(wornOn(wears, [1, 2], '2026-12-15')).toBeUndefined();
     expect(wornOn(wears, [1, 2, 3], '2026-12-14')).toBeUndefined();
+    // An entry that lists an item twice (e.g. from an imported file) is still the same set, as on Android.
+    expect(wornOn([W(8, '2026-12-15', [1, 2, 2])], [2, 1], '2026-12-15')?.id).toBe(8);
   });
   it('lists never-worn and long-unworn items', () => {
     const wears = [W(1, '2026-12-14', [items[0].id]), W(2, '2026-10-01', [items[1].id])];

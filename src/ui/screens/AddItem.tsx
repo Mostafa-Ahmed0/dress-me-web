@@ -31,6 +31,10 @@ export function AddItemScreen() {
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);
   }, [url]);
+  // Leaving the screen ends the batch: nothing may navigate or open a photo afterwards.
+  useEffect(() => () => {
+    gen.current++;
+  }, []);
 
   const startBatch = (files: File[]) => {
     const list = files.slice(0, MAX_BATCH);
@@ -70,8 +74,9 @@ export function AddItemScreen() {
     try {
       p = await importPhoto(file);
     } catch {
+      if (myGen !== gen.current) return;
       toast(IMPORT_FAILED);
-      if (myGen === gen.current) importNext(rest, idx + 1, savedIds);
+      importNext(rest, idx + 1, savedIds);
       return;
     }
     if (myGen !== gen.current) return;
@@ -93,9 +98,11 @@ export function AddItemScreen() {
 
   const pickAt = async (x: number, y: number) => {
     if (!photo) return;
+    const myGen = gen.current;
     try {
       const px = await photoPixels(photo.jpeg, 512);
       const c = await engine.samplePatch(px.pixels, px.width, px.height, x, y);
+      if (myGen !== gen.current) return; // saved or skipped meanwhile
       if (c == null) toast("Couldn't read a colour there. Try another spot.");
       else setDraft((d) => Draft.addColor(d, c));
     } catch {
@@ -110,6 +117,7 @@ export function AddItemScreen() {
       return;
     }
     setStage('saving');
+    const myGen = gen.current;
     try {
       const id = await addItem(
         newItem({
@@ -125,6 +133,7 @@ export function AddItemScreen() {
         }),
         photo.jpeg,
       );
+      if (myGen !== gen.current) return;
       const ids = [...saved, id];
       setSaved(ids);
       if (queue.length) toast('Saved. Next photo…');
@@ -144,7 +153,11 @@ export function AddItemScreen() {
     back('wardrobe');
   };
 
-  const onBack = () => (stage === 'review' || stage === 'importing' ? setConfirmDiscard(true) : back('wardrobe'));
+  const onBack = () => {
+    if (stage === 'saving') return; // finishes in a moment and moves on by itself
+    if (stage === 'choose') back('wardrobe');
+    else setConfirmDiscard(true);
+  };
   const isBatch = total > 1;
   const remaining = Math.max(0, total - index);
 

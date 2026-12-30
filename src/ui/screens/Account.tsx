@@ -61,10 +61,12 @@ function SignedInCard({ acct }: { acct: AccountState }) {
   const [keep, setKeep] = useState(true);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<void>, failMsg: string) => {
+    if (busy) return;
     setBusy(true);
     try {
       await fn();
     } catch (e) {
+      setAsk(null); // the open dialog would cover the message
       toast(`${failMsg} ${friendlyError(e)}`);
       setBusy(false);
     }

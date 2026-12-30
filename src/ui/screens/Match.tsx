@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, displayName, isComplete, outfitKey, type GapSuggestion, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { localDay, preferFresh, toggleWornToday, wornOn } from '../wear';
@@ -104,13 +104,15 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
 
 function BetterWith({ outfit, state, onLoad }: { outfit: Outfit; state: GapsState | undefined; onLoad: () => void }) {
   const [open, setOpen] = useState(false);
-  const toggle = () => {
-    if (!open) onLoad();
-    setOpen(!open);
-  };
+  // Also reloads when the results were dropped because something was saved or logged meanwhile.
+  const needsLoad = open && !state;
+  useEffect(() => {
+    if (needsLoad) onLoad();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsLoad]);
   return (
     <>
-      <button className="btn text small" aria-expanded={open} onClick={toggle}>
+      <button className="btn text small" aria-expanded={open} onClick={() => setOpen(!open)}>
         {isComplete(outfit) ? 'Better with…' : "What's missing"} <Icon name={open ? 'up' : 'down'} size={18} />
       </button>
       {open && (

@@ -1,7 +1,7 @@
 // App-wide state: everything in browser storage, reloaded whenever a write notifies.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClothingItem, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
-import { allItems, allSavedOutfits, allWears, getImage, loadProfile, loadWeather, onChange, type StoredWeather } from '../data/db';
+import { allItems, allSavedOutfits, allWears, getImage, loadProfile, loadWeather, onChange, saveProfile, type StoredWeather } from '../data/db';
 
 let version = 0;
 onChange(() => {
@@ -41,7 +41,11 @@ export function useAppData(): AppData {
   useEffect(() => {
     let live = true;
     Promise.all([allItems(), allSavedOutfits(), allWears()])
-      .then(([items, saved, wears]) => live && setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, wears, profile: loadProfile(), weather: loadWeather() })))
+      .then(([items, saved, wears]) => {
+        if (!live) return;
+        prunePhotoUrls(new Set(items.map((i) => i.imageId)));
+        setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, wears, profile: loadProfile(), weather: loadWeather() }));
+      })
       .catch(() => live && setData((d) => ({ ...d, loaded: true, error: "Couldn't load your wardrobe." })));
     return () => {
       live = false;
@@ -50,20 +54,37 @@ export function useAppData(): AppData {
   return data;
 }
 
+/** Changes the stored profile. Reads it fresh, so two quick changes never undo each other. */
+export const updateProfile = (fn: (p: UserProfile) => UserProfile) => saveProfile(fn(loadProfile()));
+
 // ---------------------------------------------------------------- photo URLs
 
 const urlCache = new Map<string, Promise<string | null>>();
 export function photoUrl(imageId: string): Promise<string | null> {
   let p = urlCache.get(imageId);
   if (!p) {
-    p = getImage(imageId).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null);
+    p = getImage(imageId).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null).then((u) => {
+      if (!u) urlCache.delete(imageId); // may still be on its way from the account: look again next time
+      return u;
+    });
     urlCache.set(imageId, p);
   }
   return p;
 }
 
+/** Frees the photos of items that are gone. */
+export function prunePhotoUrls(inUse: Set<string>) {
+  for (const [id, p] of urlCache) {
+    if (inUse.has(id)) continue;
+    urlCache.delete(id);
+    void p.then((u) => u && URL.revokeObjectURL(u));
+  }
+}
+
 export function usePhotoUrl(imageId: string | null | undefined): string | null {
   const [url, setUrl] = useState<string | null>(null);
+  const v = useVersion();
+  const retry = url == null ? v : -1; // a missing photo is looked up again after every change
   useEffect(() => {
     let live = true;
     if (!imageId) {
@@ -74,7 +95,7 @@ export function usePhotoUrl(imageId: string | null | undefined): string | null {
     return () => {
       live = false;
     };
-  }, [imageId]);
+  }, [imageId, retry]);
   return url;
 }
 

@@ -18,6 +18,14 @@ export function editClock(): number {
   return Date.now() + offset;
 }
 
+/**
+ * The time for an edit of a record last changed at [previous]: now, but always after that change. Without
+ * this, an edit made after the clock was corrected backwards would look older than the record and be lost.
+ */
+export function nextEditTime(previous: number | undefined | null, now = editClock()): number {
+  return Math.max(now, (previous ?? 0) + 1);
+}
+
 export function clockOffset(): number {
   return offset;
 }
