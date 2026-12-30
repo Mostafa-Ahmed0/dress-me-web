@@ -6,8 +6,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 
 - **Week plan** (My week): varied outfits for 7 days, choices stay, weather first.
 - **Pictures without background**, on the device: U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT). The better known
-  `@imgly/background-removal` is AGPL and was not used. Good on the test images; narrow gaps (between trouser legs)
-  can keep a little background, so each item has a preview and the photo is always kept.
+  `@imgly/background-removal` is AGPL and was not used. Gaps in the garment (between trouser legs) are cleaned by
+  colour. Good on the test images, not yet tried on real photos, so each item has a preview and the photo is always kept.
 - **Taste** (thumbs, swipe round) and **What if I bought…**
 - **Trip packing modes:** pack light (as on Android) or fresh tops, an occasion, and a packing list to share.
 

@@ -1,7 +1,7 @@
 // The steps around the cut-out model, and where cut-outs are kept. The model itself runs in the browser tests.
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { garmentBox, toAlpha, toModelInput } from '../src/image/cutout';
+import { clearGaps, garmentBox, toAlpha, toModelInput } from '../src/image/cutout';
 import { addItem, allCutouts, cutoutId, deleteItem, getImage, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 
@@ -27,6 +27,37 @@ describe('cutting a garment out', () => {
   it('finds the garment with a small margin', () => {
     expect(garmentBox(mask(100, 20, 10, 80, 90), 100)).toEqual({ left: 0.15, top: 0.05, right: 0.85, bottom: 0.95 });
     expect(garmentBox(mask(100, 0, 0, 100, 60), 100)).toMatchObject({ left: 0, top: 0, right: 1 });
+  });
+  describe('background left inside the mask', () => {
+    const E = 60;
+    const WOOD = [150, 100, 60];
+    const DENIM = [75, 105, 145];
+    /** Trousers on a floor: two legs with a gap that is open at the bottom. */
+    const scene = (garment: number[], floor: number[]) => {
+      const rgba = new Uint8ClampedArray(E * E * 4);
+      const isGarment = (x: number, y: number) => x >= 15 && x < 45 && y >= 8 && y < 52 && !(x >= 27 && x < 33 && y >= 25);
+      for (let y = 0; y < E; y++) for (let x = 0; x < E; x++) rgba.set([...(isGarment(x, y) ? garment : floor).map((v) => v + ((x * 7 + y * 13) % 9)), 255], (y * E + x) * 4);
+      return rgba;
+    };
+    /** The model took the gap for part of the garment. */
+    const filled = () => mask(E, 15, 8, 45, 52);
+    const at = (a: Uint8ClampedArray, x: number, y: number) => a[y * E + x];
+
+    it('is removed when it is connected to the outside and clearly another colour', () => {
+      const a = clearGaps(filled(), scene(DENIM, WOOD), E);
+      expect(at(a, 30, 40)).toBe(0);
+      expect(at(a, 20, 40)).toBe(255);
+      expect(at(a, 30, 15)).toBe(255);
+    });
+    it('changes nothing when garment and floor have similar colours', () => {
+      const m = filled();
+      expect(clearGaps(m, scene([235, 235, 232], [225, 224, 220]), E)).toEqual(filled());
+    });
+    it('keeps a print in the colour of the floor, which is not connected to the outside', () => {
+      const rgba = scene(DENIM, WOOD);
+      for (let y = 14; y < 20; y++) for (let x = 20; x < 26; x++) rgba.set([...WOOD, 255], (y * E + x) * 4);
+      expect(at(clearGaps(filled(), rgba, E), 22, 16)).toBe(255);
+    });
   });
   it('gives up when the mask cannot be a garment', () => {
     expect(garmentBox(mask(100, 0, 0, 0, 0), 100)).toBeNull();

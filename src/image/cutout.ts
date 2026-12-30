@@ -1,4 +1,7 @@
 // Cutting a garment out of its photo: the pure steps around the U²-Net model (cutout.worker.ts runs it).
+import { weightedKMeans } from './garment';
+import { fromArgb } from './labColor';
+
 export const MODEL_EDGE = 320;
 /** Longest edge of a stored cut-out. */
 export const CUTOUT_EDGE = 900;
@@ -67,4 +70,59 @@ export function garmentBox(alpha: Uint8ClampedArray, edge = MODEL_EDGE): Box | n
   if (share < 0.02 || share > 0.95 || unsure > solid / 2) return null;
   const m = MARGIN * edge;
   return { left: Math.max(0, x0 - m) / edge, top: Math.max(0, y0 - m) / edge, right: Math.min(edge, x1 + 1 + m) / edge, bottom: Math.min(edge, y1 + 1 + m) / edge };
+}
+
+const SURE = 230;
+const NONE = 25;
+/** Colours at least this far apart (CIE Lab) are clearly different. */
+const DISTINCT = 22;
+const LIKE_BACKGROUND = 16;
+const MOST_REMOVED = 0.25;
+
+/**
+ * Takes background out that the model left inside the mask, such as the floor between trouser legs: areas in the
+ * background's colours that are connected to the outside. Does nothing if garment and background look alike.
+ */
+export function clearGaps(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edge = MODEL_EDGE): Uint8ClampedArray {
+  const n = edge * edge;
+  const lab = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) fromArgb(((255 << 24) | (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2]) >>> 0, lab, i * 3);
+  const colours = (test: (a: number) => boolean) => {
+    const all: number[] = [];
+    for (let i = 0; i < n; i++) if (test(alpha[i])) all.push(i);
+    const step = Math.max(1, Math.floor(all.length / 1500));
+    const samples = all.filter((_, k) => k % step === 0);
+    const found = weightedKMeans(lab, new Float32Array(n).fill(1), samples, 5);
+    return found.map((c) => ({ at: [c.l, c.a, c.b], share: c.weight / Math.max(1, samples.length) }));
+  };
+  const far = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const outside = colours((a) => a < NONE);
+  // What the mask holds, without small parts in the background's colours: those are the gaps looked for.
+  const garment = colours((a) => a > SURE).filter((g) => g.share > MOST_REMOVED || !outside.some((o) => far(o.at, g.at) < LIKE_BACKGROUND));
+  if (!outside.length || !garment.length || outside.some((o) => garment.some((g) => far(o.at, g.at) < DISTINCT))) return alpha;
+
+  const isBackground = (i: number) => {
+    const c = [lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2]];
+    const o = Math.min(...outside.map((x) => far(x.at, c)));
+    return o < LIKE_BACKGROUND && o * 1.5 < Math.min(...garment.map((x) => far(x.at, c)));
+  };
+  const out = alpha.slice();
+  const queue: number[] = [];
+  for (let i = 0; i < n; i++) if (alpha[i] < NONE) queue.push(i);
+  const seen = new Uint8Array(n);
+  let removed = 0;
+  while (queue.length) {
+    const i = queue.pop()!;
+    const x = i % edge;
+    for (const j of [x > 0 ? i - 1 : -1, x < edge - 1 ? i + 1 : -1, i - edge, i + edge]) {
+      if (j < 0 || j >= n || seen[j] || alpha[j] < NONE) continue;
+      seen[j] = 1;
+      if (!isBackground(j)) continue;
+      if (alpha[j] > SURE) removed++;
+      out[j] = 0;
+      queue.push(j);
+    }
+  }
+  const solid = alpha.reduce((sum, a) => sum + (a > SURE ? 1 : 0), 0);
+  return removed > solid * MOST_REMOVED ? alpha : out; // too much to be a gap: the model knows better
 }
