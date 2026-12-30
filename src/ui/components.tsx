@@ -411,6 +411,9 @@ export function GapCard({ gap }: { gap: GapSuggestion }) {
   return (
     <section className="card gap-card">
       <GapSummary gap={gap} />
+      {itemSlot({ category: gap.category } as ClothingItem) !== 'ACCESSORY' && (
+        <button className="btn text small start" onClick={() => go(`whatif/${gap.category}/${cssColor(gap.color.argb).slice(1)}`)}>How many outfits would it add?</button>
+      )}
       {o && o.items.length > 0 && (
         <>
           <p className="label-l muted">Completes this outfit</p>

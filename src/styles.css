@@ -380,3 +380,13 @@ fieldset.plain label { min-height: 44px; }
 .taste-say.no { background: var(--inverse-surface); color: var(--inverse-on-surface); }
 .snackbar-action { margin: -12px -8px -12px 8px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .snackbar.show:has(.snackbar-action) { pointer-events: auto; }
+
+/* What if */
+.whatif-panel { border-radius: var(--radius-l); padding: 24px 20px; min-height: 180px; display: flex; flex-direction: column; justify-content: center; border: 1px solid var(--outline-variant); }
+.whatif-panel .title-m::first-letter { text-transform: uppercase; }
+.whatif-num { font-size: 56px; line-height: 64px; font-weight: 700; }
+.whatif-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px 8px; border: 0; border-radius: var(--radius-s); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.whatif-row.on { background: var(--secondary-container); color: var(--on-secondary-container); }
+.whatif-row .bar { margin: 0; }
+.whatif-name { width: 92px; flex: none; }
+.whatif-count { min-width: 72px; text-align: right; }

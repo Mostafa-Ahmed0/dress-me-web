@@ -76,6 +76,15 @@ export function matchesSearch(i: ClothingItem, query: string): boolean {
   return plain(query).split(/\s+/).every((w) => text.includes(w));
 }
 
+/** Black or white text, whichever stands out more on [argb] (WCAG contrast). */
+export function onColor(argb: number): string {
+  const [r, g, b] = [16, 8, 0].map((s) => {
+    const c = ((argb >>> s) & 0xff) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
+}
+
 export const cssColor = (argb: number) => '#' + (argb & 0xffffff).toString(16).padStart(6, '0');
 
 /** Rainbow order for chromatic colours, then neutrals light to dark, then no colour (WardrobeViewModel.colorSortKey). */

@@ -6,6 +6,7 @@ The mobile web version of Wardrobe Match, an outfit-matching app. It is a port o
 - **Today.** Outfits for today's weather, from Open-Meteo, for your approximate location or a city you search. You can also set the temperature and conditions by hand and then switch back to live weather.
 - **Match this.** Open any item to see outfits built around it, each with a score out of 100 and the reasons behind it. *Better with…* says what would improve the outfit.
 - **Suggestions.** Pieces that would unlock more outfits from what you already own.
+- **What if I bought…** Pick a kind of garment and a colour and see how many good new outfits it would make with your own clothes, compared across colours.
 - **Profile.** Your skin tone on the Monk scale (or sampled from a selfie), your undertone, favourite colours and colours to avoid, and a personal palette.
 - **Wear log.** Tap *Wear today* on an outfit to log it. History shows a calendar, what you wear most and what you haven't worn lately. Today and Match then move outfits with recently worn pieces further down.
 - **Your taste.** Thumbs up and down on outfits, or a quick round of swipes, teach the app which pieces and colour pairs you like. Suggestions are re-ordered; the scores stay the same.

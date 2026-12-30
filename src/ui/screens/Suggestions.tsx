@@ -1,6 +1,6 @@
 import { PRIORITIES, gapKey, type GapSuggestion } from '../../engine/model';
 import { engine } from '../../worker/client';
-import { EmptyState, GapCard, InfoCard, Loading, TopBar } from '../components';
+import { EmptyState, GapCard, Icon, InfoCard, Loading, TopBar } from '../components';
 import { priorityLabel } from '../format';
 import { go, useAsync, type AppData } from '../store';
 
@@ -27,6 +27,7 @@ export function SuggestionsScreen({ data }: { data: AppData }) {
       ) : (
         <div className="col gap12">
           {state.updating && <div className="progress" role="progressbar" aria-label="Updating suggestions" />}
+          <button className="btn outlined" onClick={() => go('whatif')}><Icon name="sparkle" size={18} /> What if I bought…</button>
           <p className="body-m muted">Pieces that would unlock more outfits from what you already own.</p>
           {!weather && (
             <InfoCard icon="cloudOff" title="Weather not included" message="Set a place or temperature on the Today tab to also get suggestions for the weather."

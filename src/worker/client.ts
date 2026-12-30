@@ -1,8 +1,9 @@
 // Promise wrapper around the engine worker. Every request gets its own answer; callers that can be
 // superseded (useAsync, the add-item flow) drop stale results themselves.
-import type { ClothingItem, GapSuggestion, ItemColor, NamedColor, Outfit, OutfitScore, UserProfile } from '../engine/model';
+import type { Category, ClothingItem, GapSuggestion, ItemColor, NamedColor, Outfit, OutfitScore, UserProfile } from '../engine/model';
 import type { MatchContext } from '../engine/scorer';
 import type { TripDay, TripPlan } from '../engine/trip';
+import type { WhatIf } from '../engine/whatif';
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -44,6 +45,7 @@ export const engine = {
   scoreOutfit: (o: Outfit, ctx: MatchContext) => call<OutfitScore>('scoreOutfit', [o, ctx]),
   personalPalette: (p: UserProfile) => call<NamedColor[]>('personalPalette', [p]),
   planTrip: (items: ClothingItem[], p: UserProfile, days: TripDay[]) => call<TripPlan>('planTrip', [items, p, days]),
+  whatIf: (items: ClothingItem[], p: UserProfile, c: Category, argb: number) => call<WhatIf>('whatIf', [items, p, c, argb]),
   extractColors: (px: Uint32Array, w: number, h: number) => call<ItemColor[]>('extractColors', [px, w, h]),
   sampleSkin: (px: Uint32Array, w: number, h: number, r: { left: number; top: number; right: number; bottom: number }) =>
     call<number | null>('sampleSkin', [px, w, h, r.left, r.top, r.right, r.bottom]),

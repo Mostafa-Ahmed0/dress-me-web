@@ -11,6 +11,7 @@ import { SuggestionsScreen } from './ui/screens/Suggestions';
 import { TasteScreen } from './ui/screens/Taste';
 import { TodayScreen } from './ui/screens/Today';
 import { TripScreen } from './ui/screens/Trip';
+import { WhatIfScreen } from './ui/screens/WhatIf';
 import { WardrobeScreen } from './ui/screens/Wardrobe';
 
 const TABS = [
@@ -78,7 +79,7 @@ export function App() {
     }
   }, [routeKey]);
 
-  const [name, arg] = route;
+  const [name, arg, arg2] = route;
   const id = Number(arg);
   let screen;
   let tab: string | null = name;
@@ -89,6 +90,7 @@ export function App() {
     case 'add': screen = <AddItemScreen />; tab = null; break;
     case 'item': screen = <ItemDetailScreen key={id} id={id} data={data} />; tab = null; break;
     case 'taste': screen = <TasteScreen data={data} />; tab = null; break;
+    case 'whatif': screen = <WhatIfScreen data={data} category={arg} hex={arg2} />; tab = null; break;
     case 'trip': screen = <TripScreen data={data} />; tab = null; break;
     case 'history': screen = <HistoryScreen data={data} />; tab = null; break;
     case 'account': screen = <AccountScreen />; tab = null; break;
@@ -98,7 +100,7 @@ export function App() {
 
   return (
     <div className={'app' + (tab ? ' with-nav' : '')}>
-      <ScreenErrors key={routeKey}>{screen}</ScreenErrors>
+      <ScreenErrors key={name === 'whatif' ? name : routeKey}>{screen}</ScreenErrors>
       {tab && (
         <nav className="bottom-nav" aria-label="Main">
           {TABS.map(([path, label, icon]) => (

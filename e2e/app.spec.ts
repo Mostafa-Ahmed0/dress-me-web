@@ -209,6 +209,24 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '12_suggestions');
   });
 
+  test('what if I bought it: counts new outfits and compares colours', async () => {
+    await page.getByRole('button', { name: 'What if I bought…' }).click();
+    const panel = page.getByTestId('whatif');
+    await expect(panel).toContainText('navy blazer');
+    await page.getByRole('button', { name: 'Bottom', exact: true }).click();
+    await page.getByRole('button', { name: 'Trousers (dress / suit)' }).or(page.getByRole('button', { name: /^Trousers/ })).first().click();
+    await expect(panel).toContainText(/navy trousers\s*\+[1-9]/);
+    const charcoal = page.getByRole('button', { name: /^charcoal/ });
+    await expect(charcoal).toContainText('+');
+    await expect(page.getByRole('button', { name: /^mustard/ })).toContainText('+');
+    await charcoal.click();
+    await expect(panel).toContainText('charcoal trousers');
+    await expect(page.getByRole('heading', { name: 'Goes best with' })).toBeVisible();
+    await shot(page, '18_what_if');
+    await page.goBack(); // trying things out does not fill the history
+    await expect(page).toHaveURL(/#\/suggestions$/);
+  });
+
   test('profile changes the outfits', async () => {
     await nav(page, 'Today');
     const top = page.getByRole('article', { name: 'Top pick' });
