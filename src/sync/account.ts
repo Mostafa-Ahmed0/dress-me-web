@@ -5,7 +5,8 @@
 // anon key is public by design, row level security protects the data).
 import { useSyncExternalStore } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { allItems, clearAll, clearProfile, onChange, profileSyncState } from '../data/db';
+import { allItems, clearAll, clearProfile, notify, onChange, profileSyncState } from '../data/db';
+import { fetchWithTimeout } from '../data/fetch';
 import { runSync } from './engine';
 import { browserLocalSync } from './local';
 import { removeAllPhotos, supabaseRemote } from './remote';
@@ -16,6 +17,8 @@ export const accountsConfigured = !!(URL_ && KEY);
 
 const AUTO_SYNC_DELAY_MS = 3000;
 const PERIODIC_SYNC_MS = 5 * 60 * 1000;
+/** Long enough for a photo on a slow connection. */
+const REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
 
 export type SyncStatus = 'idle' | 'syncing' | 'error' | 'offline';
 
@@ -60,6 +63,7 @@ function client(): Promise<SupabaseClient> {
   clientP ??= import('@supabase/supabase-js').then(({ createClient }) =>
     createClient(URL_ as string, KEY as string, {
       auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      global: { fetch: (input, init) => fetchWithTimeout(input, init, REQUEST_TIMEOUT_MS) },
     }),
   );
   return clientP;
@@ -81,11 +85,37 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 /** Set while signing out or deleting the account: no sync may start (the page reloads afterwards). */
 let stopped = false;
 
-/** Stops background sync and waits for a run in progress, so that it cannot write or upload afterwards. */
+const LOCK = 'wm.sync';
+/** How long signing out waits for a sync in another tab, e.g. one stuck on a bad connection. */
+const LOCK_TIMEOUT_MS = 15_000;
+let releaseLock: () => void = () => undefined;
+
+/** Runs [fn] while no other tab syncs, signs out or deletes the account. */
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  return navigator.locks ? (navigator.locks.request(LOCK, {}, fn) as Promise<T>) : fn();
+}
+
+/**
+ * Stops background sync here and in other tabs, and waits for runs in progress, so that none can write or
+ * upload afterwards. Lasts until the page reloads, or resumeSync().
+ */
 async function stopSync() {
   stopped = true;
   clearTimeout(timer);
   await running?.catch(() => undefined);
+  if (!navigator.locks) return;
+  await new Promise<void>((ready) => {
+    const hold = () => {
+      ready();
+      return new Promise<void>((release) => { releaseLock = release; });
+    };
+    navigator.locks.request(LOCK, { signal: AbortSignal.timeout(LOCK_TIMEOUT_MS) }, hold).catch(() => ready());
+  });
+}
+
+function resumeSync() {
+  releaseLock();
+  stopped = false;
 }
 
 export function syncNow(): Promise<void> {
@@ -110,10 +140,13 @@ export function syncNow(): Promise<void> {
         set({ status: 'syncing', error: null });
         try {
           const sb = await client();
-          if (await accountGone(sb)) return await leaveDeletedAccount(sb);
-          if (!state.user) return set({ status: 'idle' }); // the check found that the session was ended elsewhere
-          await runSync(browserLocalSync, supabaseRemote(sb, user.id), user.id);
-          set({ status: 'idle', lastSync: Date.now() });
+          const synced = await exclusive(async () => {
+            if (await accountGone(sb)) await leaveDeletedAccount(sb);
+            if (!state.user) return false; // or the check found that the session was ended elsewhere
+            await runSync(browserLocalSync, supabaseRemote(sb, user.id), user.id);
+            return true;
+          });
+          set(synced ? { status: 'idle', lastSync: Date.now() } : { status: 'idle' });
         } catch (e) {
           set({ status: navigator.onLine ? 'error' : 'offline', error: friendlyError(e) });
         }
@@ -199,7 +232,7 @@ export async function startAccount() {
 /** A readable message for an error from Supabase or the network. */
 export function friendlyError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
+  if (/failed to fetch|networkerror|load failed|network request failed|took too long|timed? ?out/i.test(msg)) {
     return "Couldn't reach the account server. Check your connection and try again.";
   }
   return msg;
@@ -263,6 +296,7 @@ async function forgetLocal(keepOnDevice: boolean) {
   if (!keepOnDevice) {
     await clearAll();
     clearProfile();
+    notify(); // other tabs
   }
 }
 
@@ -281,7 +315,7 @@ export async function signOut(keepOnDevice: boolean, discardUnsynced = false): P
   const { error } = await sb.auth.signOut({ scope: 'local' });
   // Offline, the session is removed here although telling the server failed: that is still signed out.
   if (error && (await sb.auth.getSession()).data.session) {
-    stopped = false;
+    resumeSync();
     fail(error);
   }
   set({ user: null, status: 'idle', lastSync: null, error: null });
@@ -301,7 +335,7 @@ export async function deleteAccount(keepOnDevice: boolean) {
     const { error } = await sb.rpc('delete_account');
     fail(error);
   } catch (e) {
-    stopped = false;
+    resumeSync();
     throw e;
   }
   await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);

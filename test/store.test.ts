@@ -85,3 +85,14 @@ describe('reloading for a new version', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('another tab', () => {
+  it('hears about changes made in this one', async () => {
+    vi.resetModules();
+    const other = await import('../src/data/db');
+    const heard = vi.fn();
+    other.onChange(heard);
+    await addItem(newItem({ category: 'BELT' }), new Blob(['x']));
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+  });
+});

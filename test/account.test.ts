@@ -240,4 +240,54 @@ describe('account', () => {
       expect(await open('', '#/item/3')).toBe(null);
     });
   });
+
+  describe('with the app open in two tabs', () => {
+    /** A second copy of the app on the same storage, session and locks. */
+    const secondTab = async () => {
+      vi.resetModules();
+      const B = await import('../src/sync/account');
+      await B.startAccount();
+      await B.syncNow();
+      log.length = 0;
+      return B;
+    };
+    beforeEach(() => {
+      let last: Promise<unknown> = Promise.resolve();
+      const request = (_name: string, options: { signal?: AbortSignal }, fn: () => Promise<unknown>) => {
+        const before = last;
+        const turn = new Promise<void>((go, no) => {
+          void before.then(() => go(), () => go());
+          options.signal?.addEventListener('abort', () => no(options.signal!.reason));
+        });
+        const p = turn.then(fn);
+        last = p.catch(() => undefined);
+        return p;
+      };
+      vi.stubGlobal('navigator', { onLine: true, locks: { request } });
+    });
+
+    it('signing out waits for a sync in the other tab, which could bring the wardrobe back', async () => {
+      const B = await secondTab();
+      let finish = () => undefined as void;
+      run = () => new Promise<void>((resolve) => { finish = resolve; });
+      void A.syncNow();
+      await vi.waitFor(() => expect(log).toEqual(['sync start']));
+      run = () => uploaded();
+      const leaving = B.signOut(false);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(log).toEqual(['sync start']);
+      finish();
+      expect(await leaving).toBe(true);
+      expect(log).toEqual(['sync start', 'sync end', 'sync start', 'sync end', 'sign out', 'reload']);
+    });
+
+    it('starts no sync in the other tab while this one signs out', async () => {
+      const B = await secondTab();
+      await B.signOut(false); // keeps the lock until the page has reloaded
+      log.length = 0;
+      void A.syncNow();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(log).toEqual([]);
+    });
+  });
 });

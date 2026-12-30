@@ -1,6 +1,9 @@
 // Port of data/weather/OpenMeteoApi.kt + OpenMeteoWeatherRepository.kt (browser fetch, same URLs).
 import { isWet, type GeoLocation, type WeatherCondition, type WeatherSnapshot } from '../engine/model';
 import { loadWeather, saveWeather } from './db';
+import { fetchWithTimeout } from './fetch';
+
+const TIMEOUT_MS = 15_000;
 
 export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 export const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
@@ -87,15 +90,17 @@ export function parseGeocoding(body: any): GeoLocation[] {
 async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+    res = await fetchWithTimeout(url, { headers: { Accept: 'application/json' }, signal }, TIMEOUT_MS);
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
+    if ((e as Error).name === 'TimeoutError') throw new WeatherServiceError('Open-Meteo did not answer');
     throw new OfflineError('offline');
   }
   let body: unknown = null;
   try {
     body = await res.json();
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
     throw new WeatherServiceError('Unexpected response from Open-Meteo');
   }
   if (!res.ok) throw new WeatherServiceError(`Open-Meteo HTTP ${res.status}`);

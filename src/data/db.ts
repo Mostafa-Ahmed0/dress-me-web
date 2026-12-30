@@ -67,7 +67,14 @@ export const onChange = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
 };
-export const notify = () => listeners.forEach((l) => l());
+const heard = () => listeners.forEach((l) => l());
+/** Tells the app's other open tabs, which would otherwise show old data and could save it over the new. */
+const tabs = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('wm.data');
+if (tabs) tabs.onmessage = heard;
+export const notify = () => {
+  heard();
+  tabs?.postMessage(null);
+};
 
 // ---------------------------------------------------------------- pending changes
 
