@@ -45,6 +45,9 @@ An outfit or wear entry whose items are all unknown is skipped.
 - `server_updated_at` is set by the server. Devices pull rows with `server_updated_at >= cursor - 5 s`
   (overlap for rows committed out of order; applying a row twice is harmless), items first.
 - Each run: pull items, outfits, wears, profile; then push pending changes (items with photos first).
+- Items are pulled and pushed in batches of 24, with up to 6 photos at once; the cursor moves after each batch, so a
+  dropped connection continues from there. A run ends only when no transfer is in progress any more.
+- The server accepts photos only as `<user_id>/<uid>.jpg` (lower-case UUIDs, JPEG, at most 3 MB) and at most 5000 per account.
 - First sync of a device with an account (or with a different account than last time): every local
   record is marked pending, so the device's wardrobe is merged into the account.
 - Sign-out: pending changes are pushed first (if online); the device forgets the account and cursors; the user chooses to keep or remove local data. Removing it while
