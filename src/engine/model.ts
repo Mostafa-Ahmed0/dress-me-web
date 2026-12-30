@@ -138,6 +138,8 @@ export interface ClothingItem {
   seasons: Season[];
   favorite: boolean;
   createdAt: number;
+  /** When the photo was changed after the item was added (epoch ms). */
+  photoAt?: number;
   /** Sync id (UUID), the same on every device; set by the storage layer. */
   uid?: string;
   /** When the user last changed this record (epoch ms); set by the storage layer. */

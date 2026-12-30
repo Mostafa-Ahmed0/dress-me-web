@@ -411,6 +411,53 @@ describe('sync format', () => {
     });
   });
 
+  describe('changing the photo of an item', () => {
+    it('keeps the item, drops the old photo and its cut-out, and uploads the new one', async () => {
+      const user = crypto.randomUUID();
+      await D.clearAll();
+      local.setState({ userId: null, cursors: {} });
+      const id = await D.addItem(item('coat', 0x111111), photo('blurry'));
+      await runSync(local, server.remote(user), user);
+      const before = (await D.getItem(id))!;
+      await D.setCutout(before.imageId, photo('cut'));
+      await D.replacePhoto(id, photo('sharp'));
+      const after = (await D.getItem(id))!;
+      expect(after).toMatchObject({ uid: before.uid, name: 'coat' });
+      expect(await blobText(await D.getImage(after.imageId))).toBe('sharp');
+      expect(await D.getImage(before.imageId)).toBeUndefined();
+      expect((await D.allCutouts()).size).toBe(0);
+      await runSync(local, server.remote(user), user);
+      expect(await blobText(server.photos.get(photoPath(user, after.uid!)))).toBe('sharp');
+    });
+
+    it('reaches a device that already has the old photo, once', async () => {
+      const user = crypto.randomUUID();
+      await D.clearAll();
+      local.setState({ userId: null, cursors: {} });
+      const id = await D.addItem(item('coat', 0x111111), photo('old'));
+      await runSync(local, server.remote(user), user);
+      const mine = (await D.getItem(id))!;
+      await D.setCutout(mine.imageId, photo('cut of the old one'));
+      const path = photoPath(user, mine.uid!);
+      const elsewhere = async (o: object, ms: number) => server.remote(user).push('items', [{ id: mine.uid!, data: { ...encodeItem(mine), ...o }, deleted: false, modified_at: later(ms), photo_path: path }]);
+      let downloads = 0;
+      const r = server.remote(user);
+      const counted = { ...r, downloadPhoto: async (p: string) => (downloads++, r.downloadPhoto(p)) };
+      server.photos.set(path, photo('new'));
+      await elsewhere({ photoAt: Date.now() + 1000 }, 60_000);
+      await runSync(local, counted, user);
+      const now = (await D.getItem(id))!;
+      expect(await blobText(await D.getImage(now.imageId))).toBe('new');
+      expect(now.imageId).not.toBe(mine.imageId); // screens cache pictures by this id
+      expect((await D.allCutouts()).size).toBe(0);
+      // Android does not know photoAt: an edit made there comes without it and must change nothing here.
+      await elsewhere({ name: 'edited on Android' }, 120_000);
+      await runSync(local, counted, user);
+      expect(downloads).toBe(1);
+      expect(await D.getItem(id)).toMatchObject({ name: 'edited on Android', photoAt: now.photoAt, imageId: now.imageId });
+    });
+  });
+
   it('round-trips colours between signed and unsigned ARGB', () => {
     expect(toHex(0xff1f2a44)).toBe('#1F2A44');
     expect(toHex(-14734780)).toBe('#1F2A44'); // Kotlin Int for 0xFF1F2A44

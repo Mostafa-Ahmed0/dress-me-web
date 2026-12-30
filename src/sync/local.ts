@@ -104,7 +104,8 @@ export const browserLocalSync: LocalSync = {
       await forEachPhoto(rows, async (r) => {
         if (r.deleted || !r.photo_path) return;
         const local = await d.getFromIndex('items', 'uid', r.id);
-        if (local && (await getImage(local.imageId))) return;
+        const changed = ((r.data as ItemData | null)?.photoAt ?? 0) > (local?.photoAt ?? 0);
+        if (local && !changed && (await getImage(local.imageId))) return;
         const pend = await d.get('pending', `items:${r.id}`);
         if (pend && pend.modifiedAt > Date.parse(r.modified_at)) return;
         const b = await photo(r.photo_path);
@@ -135,10 +136,17 @@ export const browserLocalSync: LocalSync = {
       }
       const base = { uid: r.id, modifiedAt: remoteAt };
       if (table === 'items') {
-        const imageId = local?.imageId ?? crypto.randomUUID();
+        const b = photos.get(r.id);
+        // A changed photo gets a new id (pictures on screen are cached by it); the old one goes, with its cut-out.
+        const imageId = local && !b ? local.imageId : crypto.randomUUID();
         const it = decodeItem(r.data as ItemData, { ...base, id: local?.id as number, imageId });
         if (!it) continue;
-        const b = photos.get(r.id);
+        if (b && local) {
+          await tx.objectStore('images').delete(local.imageId);
+          await tx.objectStore('images').delete(cutoutId(local.imageId));
+        }
+        // Android leaves photoAt out when it saves an item.
+        if (local?.photoAt && !it.photoAt) it.photoAt = local.photoAt;
         if (b) await tx.objectStore('images').put({ ...b, id: imageId });
         const { id, ...rest } = it;
         await store.put((local ? it : rest) as never);

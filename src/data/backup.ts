@@ -93,6 +93,7 @@ function repairItem(i: ClothingItem): ClothingItem {
       createdAt: isNumber(i.createdAt) ? i.createdAt : Date.now(),
     }),
     uid: i.uid,
+    ...(isNumber(i.photoAt) ? { photoAt: i.photoAt } : {}),
   };
 }
 

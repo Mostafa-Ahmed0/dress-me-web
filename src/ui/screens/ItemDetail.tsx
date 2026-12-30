@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, itemSlot } from '../../engine/model';
-import { deleteItem, getImage, updateItem } from '../../data/db';
+import { deleteItem, getImage, getItem, replacePhoto, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
-import { photoPixels } from '../../image/photo';
+import { importPhoto, photoPixels } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { relativeDay, wearStats } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
@@ -95,7 +95,10 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
           <div className="col gap20">
             <div className="col gap4">
               <Photo imageId={item.imageId} alt={`Photo of ${displayName(item)}`} className="detail-photo" fit="contain" />
-              <CutOutButton key={item.imageId} imageId={item.imageId} />
+              <div className="row wrap">
+                <CutOutButton key={item.imageId} imageId={item.imageId} />
+                <ChangePhotoButton id={item.id} />
+              </div>
             </div>
             <section className="col gap8">
               <h2 className="title-l">Colours</h2>
@@ -166,6 +169,37 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
 }
 
 export const CUT_FAILED = "Couldn't load the tool for this. The first time, it needs an internet connection.";
+
+/** Takes another photo of the same garment. Its colours are only changed if the user wants that. */
+function ChangePhotoButton({ id }: { id: number }) {
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const change = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const p = await importPhoto(file);
+      await replacePhoto(id, p.jpeg);
+      const recolour = async () => {
+        const colors = await engine.extractColors(p.analysis.pixels, p.analysis.width, p.analysis.height);
+        const now = await getItem(id);
+        if (now && colors.length) await updateItem({ ...now, colors });
+        else toast("Couldn't find colours in the new photo. The old ones stay.");
+      };
+      toast('Photo changed. The colours are still the old ones.', { label: 'Use new colours', run: () => void recolour().catch(() => toast("Couldn't update the colours.")) });
+    } catch {
+      toast("Couldn't open that photo. The old one stays.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <input ref={input} type="file" accept="image/*" hidden data-testid="change-photo" onChange={(e) => { void change(e.target.files?.[0]); e.target.value = ''; }} />
+      <button className="btn text small" onClick={() => input.current?.click()} disabled={busy}><Icon name="camera" size={18} /> {busy ? 'Changing…' : 'Change photo'}</button>
+    </>
+  );
+}
 
 /** Offers the garment without its background; the photo stays, and the user decides which one to see. */
 function CutOutButton({ imageId }: { imageId: string }) {

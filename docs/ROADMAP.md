@@ -12,6 +12,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Trip packing modes:** pack light (as on Android) or fresh tops, an occasion, and a packing list to share.
 - **Safari and Firefox engines** are tested on GitHub before every deployment. This found that adding clothes failed
   on Safari's engine (photos could not be stored); fixed.
+- **Change the photo** of an item without losing its history (other devices fetch the new one), and **log earlier days**
+  in the wear history.
 
 ## Next
 

@@ -36,6 +36,8 @@ export interface ItemData {
   seasons: Season[];
   favorite: boolean;
   createdAt: number;
+  /** Only if the photo was changed later: tells devices that have the old one to fetch it again. */
+  photoAt?: number;
 }
 
 export interface OutfitData {
@@ -91,6 +93,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     seasons: it.seasons,
     favorite: it.favorite,
     createdAt: it.createdAt,
+    ...(it.photoAt ? { photoAt: it.photoAt } : {}),
   };
 }
 
@@ -113,6 +116,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       seasons: (d.seasons ?? []).filter((s) => SEASONS.includes(s)),
       favorite: !!d.favorite,
       createdAt: d.createdAt ?? Date.now(),
+      ...(typeof d.photoAt === 'number' ? { photoAt: d.photoAt } : {}),
     };
   } catch {
     return null;

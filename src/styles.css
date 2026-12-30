@@ -397,3 +397,13 @@ fieldset.plain label { min-height: 44px; }
 /* Pictures without background */
 .photo.cutout { background: linear-gradient(var(--sc-high), var(--sc-highest)); }
 .photo.cutout img { padding: 6%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .28)); }
+
+/* Logging a past day */
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.pick-item { position: relative; display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 4px; border: 0; border-radius: var(--radius-m); background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.pick-item .photo { aspect-ratio: 1; border-radius: var(--radius-s); }
+.pick-item .label-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-item.on { background: var(--secondary-container); color: var(--on-secondary-container); }
+.pick-check { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
+.pick-outfit { display: flex; gap: 2px; flex: none; min-height: 48px; padding: 4px; border: 1px solid var(--outline-variant); border-radius: var(--radius-m); background: none; cursor: pointer; }
+.sheet-actions { position: sticky; bottom: 0; display: flex; justify-content: center; padding: 8px 0; background: var(--sc-low); }

@@ -49,7 +49,7 @@ export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
     },
 
     async downloadPhoto(path: string) {
-      const { data, error } = await sb.storage.from(PHOTO_BUCKET).download(path);
+      const { data, error } = await sb.storage.from(PHOTO_BUCKET).download(path, {}, { cache: 'no-store' }); // a changed photo has the same address
       if (!error) return data;
       // Only "not there" means no photo; anything else (offline, server error) must fail the sync, or the
       // item would be stored without its photo and never ask for it again.

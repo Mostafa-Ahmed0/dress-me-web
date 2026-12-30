@@ -13,7 +13,8 @@ Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Ko
 { "v": 1, "name": "Navy tee" | null, "category": "T_SHIRT",
   "colors": [{ "color": "#1F2A44", "proportion": 0.82 }],   // dominant first
   "warmth": 1..5, "formality": "CASUAL", "pattern": "SOLID", "waterResistant": false,
-  "seasons": ["SUMMER"], "favorite": false, "createdAt": 1765800000000 }
+  "seasons": ["SUMMER"], "favorite": false, "createdAt": 1765800000000,
+  "photoAt": 1765900000000 }   // only if the photo was changed later: a device whose own photoAt is lower fetches the photo again
 // outfits
 { "v": 1, "name": null, "items": ["<item uid>", ...], "createdAt": 1765800000000 }
 // wears

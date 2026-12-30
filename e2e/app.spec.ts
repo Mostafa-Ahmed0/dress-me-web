@@ -174,6 +174,40 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.locator('.detail-photo img')).toBeVisible();
   });
 
+  test('changes the photo of an item, and its colours if asked to', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Chinos,/ }).click();
+    await expect(page.getByTestId('item-colours')).toContainText('tan');
+    const src = await page.locator('.detail-photo img').getAttribute('src');
+    await page.getByTestId('change-photo').setInputFiles(QA('07_burgundy_jumper_wood.png'));
+    await expect(page.locator('.detail-photo img')).not.toHaveAttribute('src', src!);
+    await expect(page.getByTestId('item-colours')).toContainText('tan');
+    await page.getByRole('button', { name: 'Use new colours' }).click();
+    await expect(page.getByTestId('item-colours')).toContainText('burgundy');
+    await page.getByTestId('change-photo').setInputFiles(QA('03_tan_chinos_light.png'));
+    await page.getByRole('button', { name: 'Use new colours' }).click();
+    await expect(page.getByTestId('item-colours')).toContainText('tan');
+  });
+
+  test('logs what was worn on an earlier day', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: 'Wear history' }).click();
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await page.getByRole('button', { name: /^(\D+ 10|10 \D+)$/ }).click();
+    await page.getByRole('button', { name: 'Log what you wore' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: 'Pick what you wore' })).toBeDisabled();
+    await sheet.getByRole('button', { name: 'Jeans' }).click();
+    await sheet.getByRole('button', { name: 'Shirt (button-up)' }).click();
+    await shot(page, '22_log_past_day');
+    await sheet.getByRole('button', { name: 'Log 2 pieces' }).click();
+    await expect(page.getByRole('button', { name: /10.*, 1 outfit$/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Most worn' })).toBeVisible();
+    await page.getByRole('button', { name: 'Remove from log' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
+  });
+
   test('the Back button does not throw away unsaved work', async () => {
     const ask = page.getByRole('alertdialog');
     await nav(page, 'Wardrobe');

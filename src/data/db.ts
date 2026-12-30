@@ -150,6 +150,23 @@ export async function updateItem(item: ClothingItem): Promise<void> {
   notify();
 }
 
+/** Gives an item another photo. Everything else stays; a cut-out of the old photo goes. */
+export async function replacePhoto(id: number, photo: Blob): Promise<void> {
+  // A new id: pictures on screen are cached by it.
+  const image = await imageRecord(crypto.randomUUID(), photo);
+  const tx = (await db()).transaction(['items', 'images', 'pending'], 'readwrite');
+  const item = await tx.objectStore('items').get(id);
+  if (!item) return;
+  const modifiedAt = nextEditTime(item.modifiedAt);
+  await tx.objectStore('images').put(image);
+  await tx.objectStore('images').delete(item.imageId);
+  await tx.objectStore('images').delete(cutoutId(item.imageId));
+  await tx.objectStore('items').put({ ...item, imageId: image.id, photoAt: modifiedAt, modifiedAt });
+  await markPending(tx, 'items', item.uid, false, modifiedAt, true);
+  await tx.done;
+  notify();
+}
+
 export async function deleteItem(id: number): Promise<void> {
   const d = await db();
   const tx = d.transaction(['items', 'images', 'outfits', 'wears', 'ratings', 'pending'], 'readwrite');
