@@ -1,7 +1,7 @@
 // App-wide state: everything in browser storage, reloaded whenever a write notifies.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClothingItem, Rating, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
-import { allItems, allRatings, allSavedOutfits, allWears, getImage, loadProfile, loadWeather, onChange, saveProfile, type StoredWeather } from '../data/db';
+import { allCutouts, allItems, allRatings, allSavedOutfits, allWears, cutoutId, getImage, loadProfile, loadWeather, onChange, saveProfile, setCutout, type StoredWeather } from '../data/db';
 import { holdReload } from './reload';
 
 let version = 0;
@@ -44,10 +44,11 @@ export function useAppData(): AppData {
   }));
   useEffect(() => {
     let live = true;
-    Promise.all([allItems(), allSavedOutfits(), allWears(), allRatings()])
-      .then(([items, saved, wears, ratings]) => {
+    Promise.all([allItems(), allSavedOutfits(), allWears(), allRatings(), allCutouts()])
+      .then(([items, saved, wears, ratings, cuts]) => {
         if (!live) return;
-        prunePhotoUrls(new Set(items.map((i) => i.imageId)));
+        cutouts = cuts;
+        prunePhotoUrls(new Set(items.flatMap((i) => [i.imageId, cutoutId(i.imageId)])));
         setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, wears, ratings, profile: loadProfile(), weather: loadWeather() }));
       })
       .catch(() => live && setData((d) => ({ ...d, loaded: true, error: "Couldn't load your wardrobe." })));
@@ -64,6 +65,24 @@ export const updateProfile = (fn: (p: UserProfile) => UserProfile) => saveProfil
 // ---------------------------------------------------------------- photo URLs
 
 const urlCache = new Map<string, Promise<string | null>>();
+/** Ids of the cut-outs there are; loaded with the rest of the data. */
+let cutouts = new Set<string>();
+export const hasCutout = (imageId: string) => cutouts.has(cutoutId(imageId));
+
+/** The picture to show for an item: without its background if the user chose that. */
+export function usePictureUrl(imageId: string): { url: string | null; cutout: boolean } {
+  const cutout = hasCutout(imageId);
+  return { url: usePhotoUrl(cutout ? cutoutId(imageId) : imageId), cutout };
+}
+
+/** Stores or removes (null) the cut-out of an item's photo. */
+export async function changeCutout(imageId: string, cut: Blob | null) {
+  const old = urlCache.get(cutoutId(imageId));
+  urlCache.delete(cutoutId(imageId));
+  await setCutout(imageId, cut);
+  void old?.then((u) => u && setTimeout(() => URL.revokeObjectURL(u), 1000));
+}
+
 export function photoUrl(imageId: string): Promise<string | null> {
   let p = urlCache.get(imageId);
   if (!p) {

@@ -5,7 +5,7 @@ import {
   type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason,
 } from '../engine/model';
 import { components, cssColor, isUnscored, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
-import { go, usePhotoUrl } from './store';
+import { go, usePictureUrl } from './store';
 
 // ---------------------------------------------------------------- icons (inline, no icon font)
 
@@ -146,10 +146,10 @@ export function ColorBar({ colors, height = 10, label }: { colors: ItemColor[]; 
 }
 
 export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: string; alt: string; className?: string; fit?: 'cover' | 'contain' }) {
-  const url = usePhotoUrl(imageId);
+  const { url, cutout } = usePictureUrl(imageId);
   return (
-    <div className={'photo ' + (className ?? '')}>
-      {url ? <img src={url} alt={alt} style={{ objectFit: fit }} draggable={false} /> : <span className="photo-ph" aria-label={alt} role="img" />}
+    <div className={'photo ' + (cutout ? 'cutout ' : '') + (className ?? '')}>
+      {url ? <img src={url} alt={alt} style={{ objectFit: cutout ? 'contain' : fit }} draggable={false} /> : <span className="photo-ph" aria-label={alt} role="img" />}
     </div>
   );
 }

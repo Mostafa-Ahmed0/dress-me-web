@@ -393,3 +393,7 @@ fieldset.plain label { min-height: 44px; }
 .whatif-count { min-width: 72px; text-align: right; }
 
 .select { min-height: 44px; max-width: 100%; padding: 0 10px; border: 1px solid var(--outline); border-radius: 10px; background: var(--bg); color: inherit; font: inherit; font-size: 14px; }
+
+/* Pictures without background */
+.photo.cutout { background: linear-gradient(var(--sc-high), var(--sc-highest)); }
+.photo.cutout img { padding: 6%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .28)); }

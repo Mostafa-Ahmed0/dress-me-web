@@ -141,7 +141,10 @@ export async function deleteItem(id: number): Promise<void> {
   const item = await tx.objectStore('items').get(id);
   const now = nextEditTime(item?.modifiedAt);
   await tx.objectStore('items').delete(id);
-  if (item?.imageId) await tx.objectStore('images').delete(item.imageId);
+  if (item?.imageId) {
+    await tx.objectStore('images').delete(item.imageId);
+    await tx.objectStore('images').delete(cutoutId(item.imageId));
+  }
   await markPending(tx, 'items', item?.uid, true, now);
   // Saved outfits lose the deleted garment (they may become incomplete), as on Android.
   let cursor = await tx.objectStore('outfits').openCursor();
@@ -181,6 +184,22 @@ export async function deleteItem(id: number): Promise<void> {
 
 export async function getImage(imageId: string): Promise<Blob | undefined> {
   return (await (await db()).get('images', imageId))?.blob;
+}
+
+/** Where the garment without its background is kept, next to the photo it was made from. On this device only. */
+export const cutoutId = (imageId: string) => `cut:${imageId}`;
+
+/** The ids of all cut-outs. */
+export async function allCutouts(): Promise<Set<string>> {
+  return new Set(((await (await db()).getAllKeys('images')) as string[]).filter((k) => k.startsWith(cutoutId(''))));
+}
+
+/** Keeps [cut] as the item's picture, or goes back to the photo with null. The photo itself is never changed. */
+export async function setCutout(imageId: string, cut: Blob | null): Promise<void> {
+  const d = await db();
+  if (cut) await d.put('images', { id: cutoutId(imageId), blob: cut });
+  else await d.delete('images', cutoutId(imageId));
+  notify();
 }
 
 // ---------------------------------------------------------------- outfits

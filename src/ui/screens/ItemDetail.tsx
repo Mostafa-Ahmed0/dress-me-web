@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, itemSlot } from '../../engine/model';
 import { deleteItem, getImage, updateItem } from '../../data/db';
+import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { photoPixels } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { relativeDay, wearStats } from '../wear';
-import { ColorBar, Confirm, EmptyState, Icon, Loading, Photo, Swatch, TopBar } from '../components';
+import { ColorBar, Confirm, EmptyState, Icon, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
 import { warmthLabel } from '../format';
-import { back, go, toast, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
+import { back, changeCutout, go, hasCutout, toast, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, ReviewForm, type ItemDraft } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
@@ -92,7 +93,10 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
           <ReviewForm photoUrl={url} draft={edit} onChange={(fn) => setEdit((d) => (d ? fn(d) : d))} colorsLoading={false} colorsFailed={false} onPickAt={pickAt} />
         ) : (
           <div className="col gap20">
-            <Photo imageId={item.imageId} alt={`Photo of ${displayName(item)}`} className="detail-photo" fit="contain" />
+            <div className="col gap4">
+              <Photo imageId={item.imageId} alt={`Photo of ${displayName(item)}`} className="detail-photo" fit="contain" />
+              <CutOutButton key={item.imageId} imageId={item.imageId} />
+            </div>
             <section className="col gap8">
               <h2 className="title-l">Colours</h2>
               {item.colors.length === 0 ? (
@@ -158,5 +162,57 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
           onConfirm={() => (setConfirmDiscard(false), setEdit(null))} onCancel={() => setConfirmDiscard(false)} />
       )}
     </div>
+  );
+}
+
+export const CUT_FAILED = "Couldn't load the tool for this. The first time, it needs an internet connection.";
+
+/** Offers the garment without its background; the photo stays, and the user decides which one to see. */
+function CutOutButton({ imageId }: { imageId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [cut, setCut] = useState<{ blob: Blob; url: string } | null>(null);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => { live.current = false; };
+  }, []);
+  useEffect(() => () => { if (cut) URL.revokeObjectURL(cut.url); }, [cut]);
+  if (!canCutOut()) return null;
+  if (hasCutout(imageId))
+    return <button className="btn text small" onClick={() => changeCutout(imageId, null).catch(() => toast("Couldn't change the picture."))}><Icon name="gallery" size={18} /> Show the photo again</button>;
+  const start = async () => {
+    setBusy(true);
+    try {
+      const photo = await getImage(imageId);
+      const blob = photo ? await cutOut(photo) : null;
+      if (!live.current) return;
+      if (blob) setCut({ blob, url: URL.createObjectURL(blob) });
+      else toast("Couldn't tell the garment from its background. The photo stays as it is.");
+    } catch {
+      if (live.current) toast(CUT_FAILED);
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  };
+  const keep = () => {
+    changeCutout(imageId, cut!.blob).catch(() => toast("Couldn't save the picture. The device may be full."));
+    setCut(null);
+  };
+  return (
+    <>
+      <button className="btn text small" onClick={start} disabled={busy}>
+        {busy ? <span className="spinner small" aria-hidden="true" /> : <Icon name="sparkle" size={18} />} {busy ? 'Removing the background…' : 'Remove background'}
+      </button>
+      {cut && (
+        <Sheet title="Use this picture?" onClose={() => setCut(null)}>
+          <div className="photo cutout detail-photo"><img src={cut.url} alt="The garment without its background" style={{ objectFit: 'contain' }} /></div>
+          <p className="body-m muted">Check the edges, sleeves and any gaps. Your photo is kept either way, and colours still come from it.</p>
+          <div className="row gap12">
+            <button className="btn outlined grow" onClick={() => setCut(null)}>Keep the photo</button>
+            <button className="btn filled grow" onClick={keep}>Use this</button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

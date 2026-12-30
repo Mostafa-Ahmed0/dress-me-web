@@ -1,6 +1,7 @@
 // LocalSync on this browser's storage (src/data/db.ts).
 import {
   SYNC_TABLES,
+  cutoutId,
   db,
   getImage,
   loadProfile,
@@ -180,7 +181,10 @@ export const browserLocalSync: LocalSync = {
 /** An item deleted on another device: drop its photo, and drop it from saved outfits, the wear log and thumbs. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function removeItemLocally(t: any, id: number, imageId: string, at: number) {
-  if (imageId) await t.objectStore('images').delete(imageId);
+  if (imageId) {
+    await t.objectStore('images').delete(imageId);
+    await t.objectStore('images').delete(cutoutId(imageId));
+  }
   for (const name of ['outfits', 'wears'] as SyncTable[]) {
     let c = await t.objectStore(name).openCursor();
     while (c) {

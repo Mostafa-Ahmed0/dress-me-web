@@ -147,6 +147,30 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '09_match_jeans');
   });
 
+  test('removes the background on the device, with a preview, and goes back to the photo', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    await page.getByRole('button', { name: 'Remove background' }).click();
+    const preview = page.getByRole('dialog', { name: 'Use this picture?' });
+    await expect(preview.locator('img')).toBeVisible({ timeout: 60_000 });
+    await shot(page, '20_cutout_preview');
+    await preview.getByRole('button', { name: 'Use this' }).click();
+    await expect(page.locator('.detail-photo.cutout img')).toBeVisible();
+    // The corner is see-through, the garment is not.
+    const [corner, middle] = await page.locator('.detail-photo.cutout img').evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d')!;
+      c.drawImage(img, 0, 0);
+      const at = (x: number, y: number) => c.getImageData(x, y, 1, 1).data[3];
+      return [at(1, 1), at(Math.round(img.naturalWidth * 0.3), Math.round(img.naturalHeight * 0.3))];
+    });
+    expect(corner).toBe(0);
+    expect(middle).toBe(255);
+    await page.getByRole('button', { name: 'Show the photo again' }).click();
+    await expect(page.locator('.detail-photo.cutout')).toHaveCount(0);
+    await expect(page.locator('.detail-photo img')).toBeVisible();
+  });
+
   test('the Back button does not throw away unsaved work', async () => {
     const ask = page.getByRole('alertdialog');
     await nav(page, 'Wardrobe');

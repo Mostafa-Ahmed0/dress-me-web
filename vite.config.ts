@@ -1,4 +1,7 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -25,7 +28,7 @@ function contentSecurityPolicy(): Plugin {
           'http-equiv': 'Content-Security-Policy',
           content: [
             "default-src 'self'",
-            "script-src 'self'",
+            "script-src 'self' 'wasm-unsafe-eval'", // WebAssembly for the cut-outs; no other eval
             "style-src 'self' 'unsafe-inline'", // colour swatches set style attributes
             "img-src 'self' blob: data:",
             `connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com${accounts}`,
@@ -39,11 +42,29 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/** The ONNX runtime for cut-outs, packed (15 MB to 4 MB: GitHub Pages does not compress it), next to the model. */
+function cutoutRuntime(): Plugin {
+  const path = 'models/ort-wasm.gz';
+  const packed = () => gzipSync(readFileSync(fileURLToPath(new URL('./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', import.meta.url))), { level: 9 });
+  return {
+    name: 'cutout-runtime',
+    configureServer(server) {
+      server.middlewares.use('/dress-me-web/' + path, (_req, res) => void res.end(packed()));
+    },
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const name of Object.keys(bundle)) if (name.endsWith('.wasm')) delete bundle[name]; // the unpacked one is never used
+      this.emitFile({ type: 'asset', fileName: path, source: packed() });
+    },
+  };
+}
+
 export default defineConfig({
   base: '/dress-me-web/',
   plugins: [
     react(),
     contentSecurityPolicy(),
+    cutoutRuntime(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,

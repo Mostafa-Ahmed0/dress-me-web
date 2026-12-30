@@ -1,0 +1,80 @@
+/// <reference lib="webworker" />
+// Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
+// never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
+import * as ort from 'onnxruntime-web/wasm';
+import { CUTOUT_EDGE, MODEL_EDGE, garmentBox, toAlpha, toModelInput } from '../image/cutout';
+
+const CACHE = 'wm-cutout-1';
+const FILES = { model: 'models/u2netp.onnx.gz', runtime: 'models/ort-wasm.gz' };
+
+async function load(path: string): Promise<ArrayBuffer> {
+  const url = new URL(import.meta.env.BASE_URL + path, self.location.origin).href;
+  const cache = await caches.open(CACHE).catch(() => null);
+  let res = await cache?.match(url);
+  if (!res) {
+    res = await fetch(url);
+    if (!res.ok) throw new Error('offline');
+    await cache?.put(url, res.clone()).catch(() => undefined); // storage full: works, only not offline
+  }
+  const bytes = await res.arrayBuffer();
+  const head = new Uint8Array(bytes, 0, 2);
+  // Some servers unpack .gz files on the way.
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return bytes;
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+let session: Promise<ort.InferenceSession> | null = null;
+function getSession() {
+  session ??= (async () => {
+    const [model, runtime] = await Promise.all([load(FILES.model), load(FILES.runtime)]);
+    ort.env.wasm.numThreads = 1; // more would need headers that GitHub Pages cannot send
+    ort.env.wasm.wasmBinary = runtime;
+    return ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'] });
+  })();
+  session.catch(() => { session = null; }); // try again next time
+  return session;
+}
+
+async function cutOut(photo: Blob): Promise<Blob | null> {
+  const s = await getSession();
+  const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
+  try {
+    const small = new OffscreenCanvas(MODEL_EDGE, MODEL_EDGE).getContext('2d', { willReadFrequently: true })!;
+    small.imageSmoothingQuality = 'high';
+    small.drawImage(image, 0, 0, MODEL_EDGE, MODEL_EDGE);
+    const input = new ort.Tensor('float32', toModelInput(small.getImageData(0, 0, MODEL_EDGE, MODEL_EDGE).data), [1, 3, MODEL_EDGE, MODEL_EDGE]);
+    const answer = await s.run({ [s.inputNames[0]]: input });
+    const alpha = toAlpha(answer[s.outputNames[0]].data as Float32Array);
+    const box = garmentBox(alpha);
+    if (!box) return null;
+
+    const mask = new OffscreenCanvas(MODEL_EDGE, MODEL_EDGE);
+    const m = mask.getContext('2d')!;
+    const pixels = m.createImageData(MODEL_EDGE, MODEL_EDGE);
+    for (let i = 0; i < alpha.length; i++) pixels.data[i * 4 + 3] = alpha[i];
+    m.putImageData(pixels, 0, 0);
+
+    const [bw, bh] = [(box.right - box.left) * image.width, (box.bottom - box.top) * image.height];
+    const scale = Math.min(1, CUTOUT_EDGE / Math.max(bw, bh));
+    const [w, h] = [Math.max(1, Math.round(bw * scale)), Math.max(1, Math.round(bh * scale))];
+    const out = new OffscreenCanvas(w, h);
+    const c = out.getContext('2d')!;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(mask, box.left * MODEL_EDGE, box.top * MODEL_EDGE, (box.right - box.left) * MODEL_EDGE, (box.bottom - box.top) * MODEL_EDGE, 0, 0, w, h);
+    c.globalCompositeOperation = 'source-in';
+    c.drawImage(image, box.left * image.width, box.top * image.height, bw, bh, 0, 0, w, h);
+    return await out.convertToBlob({ type: 'image/webp', quality: 0.9 }); // PNG where WebP cannot be written
+  } finally {
+    image.close();
+  }
+}
+
+// One photo at a time: several at once would only compete for memory.
+let last: Promise<unknown> = Promise.resolve();
+self.onmessage = (e: MessageEvent<{ id: number; photo: Blob }>) => {
+  const { id, photo } = e.data;
+  last = last.then(() => cutOut(photo)).then(
+    (cut) => self.postMessage({ id, cut }),
+    (err) => self.postMessage({ id, error: String((err as Error)?.message ?? err) }),
+  );
+};
