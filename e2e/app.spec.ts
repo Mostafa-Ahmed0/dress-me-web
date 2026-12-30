@@ -80,7 +80,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: OFFLINE_APP() ? 'allow' : 'block', acceptDownloads: true });
     page = await context.newPage();
     await mockOpenMeteo(page);
-    page.on('console', (m) => m.text().includes('Content Security Policy') && blocked.push(m.text()));
+    page.on('console', (m) => /Content.Security.Policy/i.test(m.text()) && blocked.push(m.text()));
     await page.goto('./');
   });
 
@@ -416,8 +416,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   test('the content security policy is on and blocked nothing', async () => {
     expect(blocked).toEqual([]);
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
-    const reached = await page.evaluate(() => fetch('https://example.com/').then(() => true, () => false));
-    expect(reached).toBe(false);
-    expect(blocked.length).toBeGreaterThan(0);
+    const stoppedBy = await page.evaluate(() => new Promise<string>((done) => {
+      document.addEventListener('securitypolicyviolation', (e) => done(e.effectiveDirective));
+      fetch('https://example.com/').then(() => done('not blocked'), () => undefined);
+    }));
+    expect(stoppedBy).toBe('connect-src');
   });
 });
