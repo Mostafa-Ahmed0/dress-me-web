@@ -139,7 +139,7 @@ img { display: block; max-width: 100%; }
 
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   height: calc(var(--nav-h) + var(--safe-bottom));
   padding: 8px var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--sc);
@@ -152,7 +152,7 @@ img { display: block; max-width: 100%; }
 .nav-pill { display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; transition: background .2s; }
 .bottom-nav a.active { color: var(--on-bg); }
 .bottom-nav a.active .nav-pill { background: var(--secondary-container); color: var(--on-secondary-container); }
-.nav-label { font-size: 12px; font-weight: 600; }
+.nav-label { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* buttons */
 .btn {
@@ -264,6 +264,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .tier-fair { background: var(--secondary-container); color: var(--on-secondary-container); }
 .tier-weak { background: var(--sc-highest); color: var(--on-surface-variant); }
 .garments { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+@media (min-width: 600px) { .garments { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); } }
 .garment { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .garment .label-s { overflow: hidden; text-overflow: ellipsis; }
 .reasons { display: flex; flex-direction: column; gap: 6px; }
@@ -390,3 +391,5 @@ fieldset.plain label { min-height: 44px; }
 .whatif-row .bar { margin: 0; }
 .whatif-name { width: 92px; flex: none; }
 .whatif-count { min-width: 72px; text-align: right; }
+
+.select { min-height: 44px; max-width: 100%; padding: 0 10px; border: 1px solid var(--outline); border-radius: 10px; background: var(--bg); color: inherit; font: inherit; font-size: 14px; }

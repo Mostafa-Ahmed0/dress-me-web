@@ -8,6 +8,7 @@ import { localDay, toggleWornToday, wornOn } from '../wear';
 import { poolSize, rank, thumbs } from '../rank';
 import { learned } from '../taste';
 import { Taught } from './Taste';
+import { PlannedToday } from './Week';
 import {
   LocationPermissionError, LocationUnavailableError, OfflineError, clearManualOverride, conditionLabel, currentPosition, fetchCurrent,
   rainLabel, searchCities, setManualOverride,
@@ -211,7 +212,7 @@ export function TodayScreen({ data }: { data: AppData }) {
           </div>
           {snapshot ? (
             <>
-              <div className="row center-v gap12">
+              <div className="row center-v gap12 wrap">
                 <span className="display-m" aria-label={`Temperature ${temperature(snapshot.temperatureC, unit)}`}>{temperature(snapshot.temperatureC, unit)}</span>
                 <div className="col">
                   <span className="title-s" data-testid="condition">{conditionLabel(snapshot, CONDITION_NAME[snapshot.condition])}</span>
@@ -289,8 +290,12 @@ export function TodayScreen({ data }: { data: AppData }) {
         )}
 
         {data.items.length > 0 && (
-          <button className="btn outlined" onClick={() => go('trip')}><Icon name="luggage" size={18} /> Plan a trip</button>
+          <div className="row gap8 wrap">
+            <button className="btn outlined grow" onClick={() => go('week')}><Icon name="calendar" size={18} /> Plan my week</button>
+            <button className="btn outlined grow" onClick={() => go('trip')}><Icon name="luggage" size={18} /> Plan a trip</button>
+          </div>
         )}
+        <PlannedToday data={data} weather={snapshot} />
         <h2 className="title-l">Outfits for today</h2>
         <div className="row wrap gap8" role="group" aria-label="Occasion">
           {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}

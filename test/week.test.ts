@@ -1,0 +1,57 @@
+// Planning a week: variety between days, choices that stay, and what the user turned down.
+import { describe, expect, it } from 'vitest';
+import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
+import { chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
+
+let id = 0;
+const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
+const [t1, t2, t3] = [piece('T_SHIRT'), piece('SHIRT'), piece('POLO')];
+const [b1, b2] = [piece('JEANS'), piece('CHINOS')];
+const shoes = piece('SNEAKERS');
+const items = [t1, t2, t3, b1, b2, shoes];
+const outfit = (total: number, ...of: ClothingItem[]): Outfit => makeOutfit([...of, shoes], { ...UNSCORED, total });
+const all = () => [outfit(90, t1, b1), outfit(88, t2, b1), outfit(86, t3, b1), outfit(85, t1, b2), outfit(84, t2, b2), outfit(82, t3, b2)];
+const dates = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'];
+const day = (i: number, o: Partial<WeekDay> = {}): WeekDay => ({ date: dates[i], occasion: null, candidates: all(), fixed: null, skipped: [], ...o });
+const plan = (days: WeekDay[], wears: { date: string; itemIds: number[] }[] = []) =>
+  chooseWeek(days, { items, ratings: [], wears: wears.map((w, i) => ({ ...w, id: i, createdAt: 0 })) });
+const tops = (p: (Outfit | null)[]) => p.map((o) => o?.items[0].id);
+
+describe('planning a week', () => {
+  it('does not repeat a top while another good one is free', () => {
+    const p = plan([day(0), day(1), day(2)]);
+    expect(new Set(tops(p)).size).toBe(3);
+    expect(tops(p)[0]).toBe(t1.id); // the best one first
+  });
+  it('gives trousers a rest, but less strictly than tops', () => {
+    const p = plan([day(0), day(1)]);
+    expect(p.map((o) => o!.items[1].id)).toEqual([b1.id, b2.id]);
+  });
+  it('keeps a choice made before and plans the other days around it', () => {
+    const kept = outfit(70, t2, b1);
+    const p = plan([day(0), day(1, { fixed: kept }), day(2)]);
+    expect(p[1]).toBe(kept);
+    expect(tops(p)[0]).not.toBe(t2.id);
+    expect(tops(p)[2]).not.toBe(t2.id);
+  });
+  it('does not offer what was turned down for that day, until nothing else is left', () => {
+    const [first] = plan([day(0)]);
+    expect(outfitKey(plan([day(0, { skipped: [outfitKey(first!)] })])[0]!)).not.toBe(outfitKey(first!));
+    expect(plan([day(0, { skipped: all().map(outfitKey) })])[0]).not.toBeNull();
+  });
+  it('takes what was worn in the last days into account', () => {
+    expect(tops(plan([day(0)], [{ date: '2026-12-29', itemIds: [t1.id, b1.id, shoes.id] }]))[0]).not.toBe(t1.id);
+  });
+  it('never picks clothes that do not suit the weather just for variety', () => {
+    const suits = makeOutfit([t1, b1, shoes], { ...UNSCORED, total: 90, weatherFit: 0.9 });
+    const cold = makeOutfit([t2, b2, shoes], { ...UNSCORED, total: 80, weatherFit: 0.4 });
+    expect(plan([0, 1, 2].map((i) => day(i, { candidates: [suits, cold] })))).toEqual([suits, suits, suits]);
+    expect(weatherTurned(0.9, 0.85)).toBe(false);
+    expect(weatherTurned(0.9, 0.5)).toBe(true);
+    expect(weatherTurned(undefined, 0.1)).toBe(false);
+  });
+  it('repeats when there is only one outfit, and leaves a day empty without any', () => {
+    const only = outfit(90, t1, b1);
+    expect(plan([day(0, { candidates: [only] }), day(1, { candidates: [only] }), day(2, { candidates: [] })])).toEqual([only, only, null]);
+  });
+});

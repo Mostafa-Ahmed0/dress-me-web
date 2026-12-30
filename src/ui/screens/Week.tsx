@@ -1,0 +1,187 @@
+// Plan my week: an outfit for each of the next seven days, from the forecast and the occasion of each weekday.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type WeatherSnapshot } from '../../engine/model';
+import { OfflineError, fetchTripForecast } from '../../data/weather';
+import { engine } from '../../worker/client';
+import { Icon, InfoCard, Loading, OutfitCard, TopBar } from '../components';
+import { temperature } from '../format';
+import { thumbs } from '../rank';
+import { back, go, updateProfile, useAsync, type AppData } from '../store';
+import { WEEK_DAYS, chooseWeek, loadWeek, saveWeek, weatherTurned, type StoredWeek } from '../week';
+import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
+import { CitySheet } from './Today';
+
+const POOL = 40;
+
+interface Planned {
+  date: string;
+  weather: WeatherSnapshot;
+  outfit: Outfit | null;
+  occasion: Formality | null;
+  weatherChanged: boolean;
+}
+
+const own = (ids: number[] | undefined, items: ClothingItem[]) => {
+  const found = (ids ?? []).map((id) => items.find((i) => i.id === id)).filter((i) => i != null);
+  return ids?.length && found.length === ids.length ? found : null;
+};
+
+export function WeekScreen({ data }: { data: AppData }) {
+  const { profile } = data;
+  const today = localDay();
+  const [week, setWeek] = useState<StoredWeek>(loadWeek);
+  const [note, setNote] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const run = useRef(0);
+  const store = useCallback((fn: (w: StoredWeek) => StoredWeek) => {
+    const next = fn(loadWeek()); // read fresh, so quick changes never undo each other
+    saveWeek(next, localDay());
+    setWeek(loadWeek());
+  }, []);
+
+  const place = profile.location;
+  const placeKey = place ? `${place.latitude},${place.longitude}` : null;
+  const refresh = useCallback(async () => {
+    if (!place || !placeKey) return;
+    const id = ++run.current;
+    setLoading(true);
+    setNote(null);
+    try {
+      const days = await fetchTripForecast(place, today, addDays(today, WEEK_DAYS - 1));
+      if (id === run.current) store((w) => ({ ...w, forecast: { place: placeKey, days } }));
+    } catch (e) {
+      if (id === run.current) setNote(e instanceof OfflineError ? "You're offline. This is the last forecast." : "The weather service didn't answer. This is the last forecast.");
+    } finally {
+      if (id === run.current) setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placeKey, today, store]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const forecast = week.forecast && week.forecast.place === placeKey ? week.forecast.days.filter((d) => d.date >= today) : [];
+  const key = data.loaded && forecast.length ? JSON.stringify([data.rev, week]) : null;
+  const [plan, retry] = useAsync<Planned[]>(key, async () => {
+    const days = await Promise.all(forecast.map(async ({ date, weather }) => {
+      const occasion = week.occasions[parseDay(date).getDay()] ?? null;
+      const ctx = { profile, weather, targetFormality: occasion };
+      const candidates = (await engine.outfitsForWeather(data.items, ctx, POOL)).filter(isComplete);
+      const kept = own(week.days[date]?.itemIds, data.items);
+      const fixed = kept ? makeOutfit(kept, await engine.scoreOutfit(makeOutfit(kept), ctx)) : null;
+      return { date, weather, occasion, candidates, fixed, skipped: week.days[date]?.skipped ?? [] };
+    }));
+    const chosen = chooseWeek(days, data);
+    return days.map((d, i) => ({
+      date: d.date, weather: d.weather, occasion: d.occasion, outfit: chosen[i],
+      weatherChanged: d.fixed != null && weatherTurned(week.days[d.date]?.fit, d.fixed.score.weatherFit),
+    }));
+  }, "Couldn't plan the week right now.");
+
+  // A plan once shown stays, whatever the forecast or the wardrobe do later.
+  useEffect(() => {
+    if (plan.state !== 'ready' || plan.updating) return;
+    const now = loadWeek();
+    const fresh = plan.value.filter((d) => d.outfit && !own(now.days[d.date]?.itemIds, data.items));
+    if (!fresh.length) return;
+    store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(fresh.map((d) => [d.date, { itemIds: d.outfit!.items.map((i) => i.id), skipped: w.days[d.date]?.skipped ?? [], fit: d.outfit!.score.weatherFit }])) } }));
+  }, [plan, data.items, store]);
+
+  const another = (d: Planned) => store((w) => ({ ...w, days: { ...w.days, [d.date]: { itemIds: [], skipped: [...(w.days[d.date]?.skipped ?? []), outfitKey(d.outfit!)] } } }));
+  const setOccasion = (d: Planned, f: Formality | null) => {
+    const weekday = parseDay(d.date).getDay();
+    store((w) => {
+      const occasions = { ...w.occasions };
+      if (f) occasions[weekday] = f;
+      else delete occasions[weekday];
+      const days = { ...w.days };
+      delete days[d.date];
+      return { ...w, occasions, days };
+    });
+  };
+  const again = () => store((w) => ({ ...w, days: {} }));
+  const dayName = (d: string) => (d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : parseDay(d).toLocaleDateString(undefined, { weekday: 'long' }));
+  const unit = profile.temperatureUnit;
+
+  let body;
+  if (!data.loaded) body = <Loading text="Loading wardrobe…" />;
+  else if (data.items.length === 0)
+    body = <InfoCard icon="wardrobe" title="Your wardrobe is empty" message="Add some clothes first; the plan uses your own wardrobe." actionLabel="Go to Wardrobe" onAction={() => go('wardrobe')} />;
+  else if (!place)
+    body = <InfoCard icon="place" title="Where will you be?" message="The plan needs the forecast for a town or city." actionLabel="Choose a place" onAction={() => setPicking(true)} />;
+  else if (!forecast.length)
+    body = loading ? <Loading text="Checking the forecast…" /> : <InfoCard icon="cloudOff" title="No forecast yet" message="Connect to the internet to plan your week." actionLabel="Try again" onAction={() => void refresh()} />;
+  else if (plan.state === 'loading') body = <Loading text="Planning your week…" />;
+  else if (plan.state === 'error') body = <InfoCard icon="sparkle" title={plan.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
+  else if (plan.value.every((d) => !d.outfit))
+    body = <InfoCard icon="sparkle" title="Not enough for a full outfit yet" message="Add a top and a bottom (or a dress) plus shoes." actionLabel="Add clothes" onAction={() => go('add')} />;
+  else
+    body = (
+      <>
+        {plan.updating && <div className="progress" role="progressbar" aria-label="Updating the plan" />}
+        {plan.value.map((d) => (
+          <section key={d.date} className="col gap8" aria-label={dayName(d.date)} data-testid="week-day">
+            <div className="row center-v gap8 wrap">
+              <div className="grow">
+                <h2 className="title-l">{dayName(d.date)}</h2>
+                <p className="body-s muted">
+                  {temperature(d.weather.dailyMinC ?? d.weather.temperatureC, unit)}–{temperature(d.weather.dailyMaxC ?? d.weather.temperatureC, unit)}, {CONDITION_NAME[d.weather.condition].toLowerCase()}
+                  {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% rain` : ''}
+                </p>
+              </div>
+              <select className="select" aria-label={`Occasion on ${parseDay(d.date).toLocaleDateString(undefined, { weekday: 'long' })}s`} value={d.occasion ?? ''}
+                onChange={(e) => setOccasion(d, (e.target.value || null) as Formality | null)}>
+                <option value="">Any occasion</option>
+                {FORMALITIES.map((f) => <option key={f} value={f}>{FORMALITY_NAME[f]}</option>)}
+              </select>
+            </div>
+            {d.weatherChanged && <p className="body-m error-text">The forecast has changed: this may not suit the weather any more.</p>}
+            {d.outfit ? (
+              <OutfitCard outfit={d.outfit} maxCollapsed={1} rating={thumbs(d.outfit, data, d.occasion)}
+                wornToday={d.date === today ? wornOn(data.wears, d.outfit.items.map((i) => i.id), today) != null : undefined} onToggleWorn={() => void toggleWornToday(d.outfit!, data.wears)}
+                footer={<button className="btn text small" onClick={() => another(d)}><Icon name="refresh" size={18} /> Show another</button>} />
+            ) : <p className="body-m muted">Nothing in your wardrobe makes a full outfit for this day.</p>}
+          </section>
+        ))}
+        <button className="btn outlined" onClick={again}><Icon name="refresh" size={18} /> Plan the whole week again</button>
+        <p className="body-s muted">The plan and the occasions are kept on this device.</p>
+      </>
+    );
+  return (
+    <div className="screen">
+      <TopBar title="My week" onBack={() => back('today')} />
+      <main className="content col gap16">
+        {place && data.items.length > 0 && (
+          <div className="row center-v gap8">
+            <Icon name="place" size={18} />
+            <span className="body-m grow">{geoLabel(place)}</span>
+            {loading && <span className="spinner small" role="status" aria-label="Updating the forecast" />}
+            <button className="btn text" onClick={() => setPicking(true)}>Change place</button>
+          </div>
+        )}
+        {note && forecast.length > 0 && <p className="body-s error-text" role="status">{note}</p>}
+        {body}
+      </main>
+      {picking && (
+        <CitySheet canUseDevice={false} onUseDevice={() => setPicking(false)} onClose={() => setPicking(false)} offlineMessage="You're offline."
+          onSelect={(g) => { setPicking(false); updateProfile((x) => ({ ...x, location: g })); }} />
+      )}
+    </div>
+  );
+}
+
+/** The outfit planned for today, for the Today screen. */
+export function PlannedToday({ data, weather }: { data: AppData; weather: WeatherSnapshot | null }) {
+  const today = localDay();
+  const week = loadWeek();
+  const items = own(week.days[today]?.itemIds, data.items);
+  const occasion = week.occasions[parseDay(today).getDay()] ?? null;
+  const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, week.days[today].itemIds, occasion]) : null,
+    async () => makeOutfit(items!, await engine.scoreOutfit(makeOutfit(items!), { profile: data.profile, weather, targetFormality: occasion })), '');
+  if (!items || outfit.state !== 'ready') return null;
+  const o = outfit.value;
+  return (
+    <OutfitCard outfit={o} title="Planned for today" maxCollapsed={1} rating={thumbs(o, data, occasion)}
+      wornToday={wornOn(data.wears, o.items.map((i) => i.id), today) != null} onToggleWorn={() => void toggleWornToday(o, data.wears)}
+      footer={<button className="btn text small" onClick={() => go('week')}>See my week</button>} />
+  );
+}

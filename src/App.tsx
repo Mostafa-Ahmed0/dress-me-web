@@ -11,6 +11,7 @@ import { SuggestionsScreen } from './ui/screens/Suggestions';
 import { TasteScreen } from './ui/screens/Taste';
 import { TodayScreen } from './ui/screens/Today';
 import { TripScreen } from './ui/screens/Trip';
+import { WeekScreen } from './ui/screens/Week';
 import { WhatIfScreen } from './ui/screens/WhatIf';
 import { WardrobeScreen } from './ui/screens/Wardrobe';
 
@@ -90,6 +91,7 @@ export function App() {
     case 'add': screen = <AddItemScreen />; tab = null; break;
     case 'item': screen = <ItemDetailScreen key={id} id={id} data={data} />; tab = null; break;
     case 'taste': screen = <TasteScreen data={data} />; tab = null; break;
+    case 'week': screen = <WeekScreen data={data} />; tab = null; break;
     case 'whatif': screen = <WhatIfScreen data={data} category={arg} hex={arg2} />; tab = null; break;
     case 'trip': screen = <TripScreen data={data} />; tab = null; break;
     case 'history': screen = <HistoryScreen data={data} />; tab = null; break;

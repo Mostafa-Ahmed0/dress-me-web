@@ -4,7 +4,7 @@ import {
   type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type Rating, type UserProfile, type WearEntry,
 } from '../engine/model';
 import { nextEditTime } from './clock';
-import { SYNC_TABLES, allItems, allRatings, allSavedOutfits, allWears, db, getImage, loadProfile, notify, pendingTx, saveProfile, type SyncTable } from './db';
+import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, loadProfile, notify, pendingTx, saveProfile, writeJsonValue, type SyncTable } from './db';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
 
@@ -189,6 +189,7 @@ export async function importBackup(file: Blob): Promise<number> {
     console.error(e);
     throw new Error((e as Error)?.name === 'QuotaExceededError' ? "There isn't enough space on this device for the backup. Nothing was changed." : DAMAGED);
   }
+  writeJsonValue(WEEK_KEY, null); // the numbers in the plan may now belong to other items
   if (data.profile) saveProfile(repairProfile(data.profile));
   notify();
   return data.items.length;

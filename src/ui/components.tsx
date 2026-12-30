@@ -294,7 +294,7 @@ export function ReasonList({ reasons }: { reasons: ScoreReason[] }) {
     <ul className="reasons">
       {reasons.map((r, i) => (
         <li key={i} className={'reason ' + r.impact.toLowerCase()} aria-label={`${r.impact === 'POSITIVE' ? 'Plus' : r.impact === 'NEGATIVE' ? 'Minus' : 'Note'}: ${r.text}`}>
-          <Icon name={r.impact === 'POSITIVE' ? 'thumbUp' : r.impact === 'NEGATIVE' ? 'thumbDown' : 'info'} size={16} />
+          <Icon name={r.impact === 'POSITIVE' ? 'check' : r.impact === 'NEGATIVE' ? 'warning' : 'info'} size={16} />
           <span>{r.text}</span>
         </li>
       ))}

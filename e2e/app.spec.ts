@@ -12,6 +12,14 @@ const FORECAST = {
   hourly: { precipitation_probability: [10, 20, 35, 40, 30, 20, 10, 5, 5, 0, 0, 0] },
   daily: { temperature_2m_min: [7.1], temperature_2m_max: [13.0], precipitation_probability_max: [40] },
 };
+/** Seven days for the trip and week planners, starting on the first day asked for. */
+const DAILY = (start: string) => ({
+  daily: {
+    time: Array.from({ length: 7 }, (_, i) => new Date(Date.parse(start) + i * 86_400_000).toISOString().slice(0, 10)),
+    weather_code: [3, 61, 0, 3, 71, 2, 0], temperature_2m_min: [7, 6, 8, 5, -2, 9, 10], temperature_2m_max: [13, 11, 16, 12, 2, 17, 19],
+    precipitation_probability_max: [40, 80, 0, 10, 60, 5, 0],
+  },
+});
 const GEO = {
   results: [
     { name: 'London', latitude: 51.50853, longitude: -0.12574, admin1: 'England', country: 'United Kingdom', country_code: 'GB' },
@@ -20,12 +28,15 @@ const GEO = {
 };
 
 const requests: string[] = [];
+let weatherDown = false;
 const blocked: string[] = []; // by the content security policy
 
 async function mockOpenMeteo(page: Page) {
   await page.context().route('https://api.open-meteo.com/**', (r) => {
     requests.push(r.request().url());
-    return r.fulfill({ json: FORECAST, headers: { 'access-control-allow-origin': '*' } });
+    if (weatherDown) return r.abort('internetdisconnected');
+    const start = new URL(r.request().url()).searchParams.get('start_date');
+    return r.fulfill({ json: start ? DAILY(start) : FORECAST, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.context().route('https://geocoding-api.open-meteo.com/**', (r) => {
     requests.push(r.request().url());
@@ -288,6 +299,35 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '17_taste_taught');
     await page.getByRole('button', { name: "See today's outfits" }).click();
     await expect(page.locator('.thumb-btn.on').first()).toBeVisible();
+  });
+
+  test('plans a week that stays, and changes one day on request', async () => {
+    await nav(page, 'Today');
+    await page.getByRole('button', { name: 'Plan my week' }).click();
+    const days = page.getByTestId('week-day');
+    await expect(days).toHaveCount(7);
+    const keys = () => page.locator('[data-testid="week-day"] .outfit-card').evaluateAll((l) => l.map((e) => e.getAttribute('data-key')));
+    await expect.poll(async () => (await keys()).length).toBe(7);
+    const before = await keys();
+    expect(new Set(before).size).toBeGreaterThan(1); // varied, though there is one top and two bottoms
+    await expect(page.getByText('The forecast has changed')).toHaveCount(0);
+    await shot(page, '19_week');
+    await days.nth(1).getByRole('button', { name: 'Show another' }).click();
+    await expect.poll(async () => (await keys())[1]).not.toBe(before[1]);
+    const after = await keys();
+    expect([after[0], ...after.slice(2)]).toEqual([before[0], ...before.slice(2)]);
+    await page.reload();
+    await expect.poll(keys).toEqual(after);
+    const weekday = days.nth(2).getByRole('combobox');
+    await weekday.selectOption('FORMAL');
+    await expect(weekday).toHaveValue('FORMAL');
+    weatherDown = true;
+    await page.reload();
+    await expect(page.getByText("You're offline. This is the last forecast.")).toBeVisible();
+    await expect(days).toHaveCount(7);
+    weatherDown = false;
+    await nav(page, 'Today');
+    await expect(page.getByRole('article', { name: 'Planned for today' })).toHaveAttribute('data-key', after[0]!);
   });
 
   test('export then import a backup', async () => {

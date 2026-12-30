@@ -281,6 +281,7 @@ const PROFILE_KEY = 'wm.profile';
 const PROFILE_MODIFIED_KEY = 'wm.profileModifiedAt';
 const PROFILE_DIRTY_KEY = 'wm.profileDirty';
 const WEATHER_KEY = 'wm.weather';
+export const WEEK_KEY = 'wm.week';
 export const PROMPT_KEY = 'wm.profilePromptDismissed';
 
 function readJson<T>(key: string): T | null {
@@ -391,4 +392,5 @@ export async function clearAll(): Promise<void> {
   const tx = d.transaction([...names], 'readwrite');
   await Promise.all(names.map((s) => tx.objectStore(s).clear()));
   await tx.done;
+  writeJson(WEEK_KEY, null); // the plan names items that are gone
 }

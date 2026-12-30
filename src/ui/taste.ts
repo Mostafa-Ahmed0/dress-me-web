@@ -58,21 +58,26 @@ function votes(items: ClothingItem[], ratings: Rating[], occasion: Formality | n
   return { pieces, pairs };
 }
 
-/** The outfits in the order of score plus taste; those turned down come last. Scores stay as they are. */
-export function byTaste(outfits: Outfit[], items: ClothingItem[], ratings: Rating[], occasion: Formality | null, penalty: (o: Outfit) => number = () => 0): Outfit[] {
+/** What each of [outfits] is worth: its score plus taste. Those turned down come out far below all others. */
+export function tasteRanker(outfits: Outfit[], items: ClothingItem[], ratings: Rating[], occasion: Formality | null): (o: Outfit) => number {
   const { pieces, pairs } = votes(items, ratings, occasion);
   const exact = new Map(ratings.map((r) => [keyOf(r.itemIds), r.liked]));
   const bestWeather = Math.max(...outfits.map((o) => o.score.weatherFit ?? 0));
-  const rank = (o: Outfit) => {
+  return (o) => {
     const liked = exact.get(outfitKey(o));
     if (liked === false) return o.score.total - 1000;
     const pair = colourPair(o.items);
     let points = o.items.reduce((sum, i) => sum + PIECE_POINTS[itemSlot(i)] * lean(pieces.get(i.id)), 0) + (pair ? PAIR_POINTS * lean(pairs.get(pair)) : 0);
     points = Math.min(MOST_POINTS, Math.max(-MOST_POINTS, points)) + (liked ? SAME_OUTFIT_POINTS : 0);
     if (points > 0 && o.score.weatherFit != null && o.score.weatherFit < bestWeather - WEATHER_MARGIN) points = 0;
-    return o.score.total + points - penalty(o);
+    return o.score.total + points;
   };
-  return outfits.map((o, i) => ({ o, i, k: rank(o) })).sort((a, b) => b.k - a.k || a.i - b.i).map((x) => x.o);
+}
+
+/** The outfits in the order of score plus taste; those turned down come last. Scores stay as they are. */
+export function byTaste(outfits: Outfit[], items: ClothingItem[], ratings: Rating[], occasion: Formality | null, penalty: (o: Outfit) => number = () => 0): Outfit[] {
+  const rank = tasteRanker(outfits, items, ratings, occasion);
+  return outfits.map((o, i) => ({ o, i, k: rank(o) - penalty(o) })).sort((a, b) => b.k - a.k || a.i - b.i).map((x) => x.o);
 }
 
 const CLEAR_LEAN = 0.4;
