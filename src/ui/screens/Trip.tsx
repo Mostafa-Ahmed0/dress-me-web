@@ -135,7 +135,7 @@ export function TripScreen({ data }: { data: AppData }) {
                         <Photo imageId={item.imageId} alt="" className="mini-thumb" />
                         <span className="col grow">
                           <span className="body-m">{displayName(item)}</span>
-                          <span className="label-s muted">{SLOT_NAME[itemSlot(item)]} · {days.length === status.plan.days.length ? 'every day' : `${days.length} ${days.length === 1 ? 'day' : 'days'}`}</span>
+                          <span className="label-s muted">{SLOT_NAME[itemSlot(item)]} · {days.length === status.plan.days.length ? 'every day' : `${days.length} ${days.length === 1 ? 'day' : 'days'}`}{data.items.find((i) => i.id === item.id)?.away ? ' · in the wash now' : ''}</span>
                         </span>
                       </label>
                     </li>

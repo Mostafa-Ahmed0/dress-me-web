@@ -150,6 +150,20 @@ export async function updateItem(item: ClothingItem): Promise<void> {
   notify();
 }
 
+/** Puts items in the wash, or takes them out again. */
+export async function setAway(ids: number[], away: boolean): Promise<void> {
+  const tx = (await db()).transaction(['items', 'pending'], 'readwrite');
+  for (const id of ids) {
+    const item = await tx.objectStore('items').get(id);
+    if (!item || !!item.away === away) continue;
+    const modifiedAt = nextEditTime(item.modifiedAt);
+    await tx.objectStore('items').put({ ...item, away, modifiedAt });
+    await markPending(tx, 'items', item.uid, false, modifiedAt);
+  }
+  await tx.done;
+  notify();
+}
+
 /** Gives an item another photo. Everything else stays; a cut-out of the old photo goes. */
 export async function replacePhoto(id: number, photo: Blob): Promise<void> {
   // A new id: pictures on screen are cached by it.

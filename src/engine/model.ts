@@ -140,6 +140,8 @@ export interface ClothingItem {
   createdAt: number;
   /** When the photo was changed after the item was added (epoch ms). */
   photoAt?: number;
+  /** In the wash (or lent out): not suggested until it is back. */
+  away?: boolean;
   /** Sync id (UUID), the same on every device; set by the storage layer. */
   uid?: string;
   /** When the user last changed this record (epoch ms); set by the storage layer. */
@@ -163,6 +165,9 @@ export function newItem(p: Partial<ClothingItem> & { category: Category }): Clot
     createdAt: p.createdAt ?? 0,
   };
 }
+
+/** What can be worn right now. */
+export const wearable = (items: ClothingItem[]): ClothingItem[] => items.filter((i) => !i.away);
 
 export const itemSlot = (i: ClothingItem): Slot => CATEGORY[i.category].slot;
 export const dominantColor = (i: ClothingItem): number | null => (i.colors.length ? i.colors[0].argb : null);

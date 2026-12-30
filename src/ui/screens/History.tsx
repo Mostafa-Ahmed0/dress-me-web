@@ -2,7 +2,7 @@
 // pieces not worn for a month or more (or never).
 import { useMemo, useState } from 'react';
 import { displayName, itemSlot, slotOrdinal, type ClothingItem } from '../../engine/model';
-import { deleteWear, logWear } from '../../data/db';
+import { deleteWear, logWear, setAway } from '../../data/db';
 import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, TopBar } from '../components';
 import { back, go, toast, type AppData } from '../store';
 import { idleItems, localDay, parseDay, relativeDay, wearStats } from '../wear';
@@ -82,7 +82,12 @@ export function HistoryScreen({ data }: { data: AppData }) {
                   <div className="garment" key={it.id}><ItemThumb item={it} showDetails={false} /></div>
                 ))}
               </div>
-              <button className="btn text small start" onClick={() => setRemove(w.id)}><Icon name="trash" size={18} /> Remove from log</button>
+              <div className="row wrap">
+                {w.itemIds.some((id) => byId.get(id) && !byId.get(id)!.away) && (
+                  <button className="btn text small" onClick={() => setAway(w.itemIds, true).then(() => toast('In the wash.', { label: 'Undo', run: () => void setAway(w.itemIds, false) }), () => toast("Couldn't save that. Please try again."))}><Icon name="refresh" size={18} /> Put in the wash</button>
+                )}
+                <button className="btn text small" onClick={() => setRemove(w.id)}><Icon name="trash" size={18} /> Remove from log</button>
+              </div>
             </article>
           ))}
           {data.items.length > 0 && <button className="btn outlined self-start" onClick={() => setLogging(true)}><Icon name="plus" size={18} /> Log what you wore</button>}

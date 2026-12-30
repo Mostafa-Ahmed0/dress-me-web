@@ -9,8 +9,8 @@ const mem = new Map<string, string>();
   removeItem: (k: string) => void mem.delete(k),
 };
 
-import { newItem } from '../src/engine/model';
-import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, setCutout, toggleSavedOutfit } from '../src/data/db';
+import { newItem, wearable } from '../src/engine/model';
+import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, setAway, setCutout, toggleSavedOutfit } from '../src/data/db';
 import { holdReload, reloadWhenSafe } from '../src/ui/reload';
 import { photoUrl, prunePhotoUrls, updateProfile } from '../src/ui/store';
 
@@ -113,5 +113,16 @@ describe('browsers that cannot store photo files (Safari in private browsing)', 
     expect((await getImage('cut:hat'))!.type).toBe('image/webp');
     expect(await (await getImage('before'))!.text()).toBe('old photo');
     expect(id).toBeGreaterThan(0);
+  });
+});
+
+describe('clothes in the wash', () => {
+  it('are left out of what can be worn, and come back together', async () => {
+    const ids = [await addItem(newItem({ category: 'SHIRT', name: 'a' }), new Blob(['x'])), await addItem(newItem({ category: 'SHIRT', name: 'b' }), new Blob(['x']))];
+    await setAway(ids, true);
+    const mine = (await allItems()).filter((i) => ids.includes(i.id));
+    expect(wearable(mine)).toEqual([]);
+    await setAway(ids, false);
+    expect(wearable((await allItems()).filter((i) => ids.includes(i.id)))).toHaveLength(2);
   });
 });

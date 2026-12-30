@@ -94,6 +94,7 @@ function repairItem(i: ClothingItem): ClothingItem {
     }),
     uid: i.uid,
     ...(isNumber(i.photoAt) ? { photoAt: i.photoAt } : {}),
+    ...(i.away === true ? { away: true } : {}),
   };
 }
 

@@ -411,6 +411,26 @@ describe('sync format', () => {
     });
   });
 
+  it('"in the wash" syncs both ways, and an edit on Android does not bring the item back', async () => {
+    const user = crypto.randomUUID();
+    await D.clearAll();
+    local.setState({ userId: null, cursors: {} });
+    const id = await D.addItem(item('shirt', 0x222222), photo('p'));
+    await D.setAway([id], true);
+    await runSync(local, server.remote(user), user);
+    const { uid } = (await D.getItem(id))!;
+    expect(server.get(user, 'items', uid!)!.data).toMatchObject({ away: true });
+    const elsewhere = (data: object, ms: number) => server.remote(user).push('items', [{ id: uid!, data, deleted: false, modified_at: later(ms), photo_path: photoPath(user, uid!) }]);
+    const { away: _away, ...android } = encodeItem((await D.getItem(id))!);
+    void _away;
+    await elsewhere({ ...android, name: 'renamed' }, 60_000);
+    await runSync(local, server.remote(user), user);
+    expect(await D.getItem(id)).toMatchObject({ name: 'renamed', away: true });
+    await elsewhere({ ...android, away: false }, 120_000);
+    await runSync(local, server.remote(user), user);
+    expect((await D.getItem(id))!.away).toBe(false);
+  });
+
   describe('changing the photo of an item', () => {
     it('keeps the item, drops the old photo and its cut-out, and uploads the new one', async () => {
       const user = crypto.randomUUID();

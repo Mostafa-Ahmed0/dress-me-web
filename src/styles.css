@@ -407,3 +407,7 @@ fieldset.plain label { min-height: 44px; }
 .pick-check { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: var(--on-primary); }
 .pick-outfit { display: flex; gap: 2px; flex: none; min-height: 48px; padding: 4px; border: 1px solid var(--outline-variant); border-radius: var(--radius-m); background: none; cursor: pointer; }
 .sheet-actions { position: sticky; bottom: 0; display: flex; justify-content: center; padding: 8px 0; background: var(--sc-low); }
+
+/* In the wash */
+.thumb.away .photo img { opacity: .45; }
+.thumb-away { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 10px; background: var(--inverse-surface); color: var(--inverse-on-surface); }

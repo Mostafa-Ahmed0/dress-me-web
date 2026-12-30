@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
-import { PROMPT_KEY, getFlag, setFlag } from '../../data/db';
+import { PROMPT_KEY, getFlag, setAway, setFlag } from '../../data/db';
 import { Chip, EmptyState, Icon, ItemThumb, Loading, TopBar, useDismiss } from '../components';
 import { colorSortKey, matchesSearch } from '../format';
 import { go, type AppData } from '../store';
@@ -26,6 +26,9 @@ function writeUi(key: string, v: unknown) {
   }
 }
 
+/** Opens the wardrobe on the clothes in the wash. */
+export const showWash = () => writeUi('wm.wash', true);
+
 export function filterAndSort(all: ClothingItem[], slot: Slot | null, fav: boolean, sort: Sort): ClothingItem[] {
   const f = all.filter((i) => (slot == null || itemSlot(i) === slot) && (!fav || i.favorite));
   if (sort === 'NEWEST') return f.sort((a, b) => b.createdAt - a.createdAt);
@@ -37,6 +40,7 @@ export function filterAndSort(all: ClothingItem[], slot: Slot | null, fav: boole
 export function WardrobeScreen({ data }: { data: AppData }) {
   const [slot, setSlotS] = useState<Slot | null>(() => readUi('wm.slot', null));
   const [fav, setFavS] = useState<boolean>(() => readUi('wm.fav', false));
+  const [washS, setWashS] = useState<boolean>(() => readUi('wm.wash', false));
   const [sort, setSortS] = useState<Sort>(() => readUi('wm.sort', 'NEWEST'));
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useDismiss<HTMLDivElement>(sortOpen, () => setSortOpen(false));
@@ -44,13 +48,16 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const setQuery = (q: string) => (setQueryS(q), writeUi('wm.query', q));
   const setSlot = (s: Slot | null) => (setSlotS(s), writeUi('wm.slot', s));
   const setFav = (v: boolean) => (setFavS(v), writeUi('wm.fav', v));
+  const setWash = (v: boolean) => (setWashS(v), writeUi('wm.wash', v));
   const setSort = (v: Sort) => (setSortS(v), writeUi('wm.sort', v), setSortOpen(false));
 
   const showPrompt = !data.profile.onboardingComplete && !getFlag(PROMPT_KEY);
   const total = data.items.length;
   const searchable = total >= SEARCH_FROM;
   const search = searchable ? query.trim() : '';
-  const items = filterAndSort(search ? data.items.filter((i) => matchesSearch(i, search)) : data.items, slot, fav, sort);
+  const inWash = data.items.filter((i) => i.away);
+  const wash = washS && inWash.length > 0;
+  const items = filterAndSort((search ? data.items.filter((i) => matchesSearch(i, search)) : data.items).filter((i) => !wash || i.away), slot, fav, sort);
   const present = new Set(data.items.map(itemSlot));
   const label = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 
@@ -117,14 +124,16 @@ export function WardrobeScreen({ data }: { data: AppData }) {
             )}
             <div className="chips-row scroll-x" role="group" aria-label="Filters">
               <Chip selected={fav} onClick={() => setFav(!fav)} icon="heart">Favourites</Chip>
-              <Chip selected={slot == null} onClick={() => setSlot(null)}>All</Chip>
+              {inWash.length > 0 && <Chip selected={wash} onClick={() => setWash(!wash)}>In the wash ({inWash.length})</Chip>}
+              <Chip selected={slot == null && !wash} onClick={() => (setSlot(null), setWash(false))}>All</Chip>
               {SLOTS.filter((s) => present.has(s) || s === slot).map((s) => (
                 <Chip key={s} selected={slot === s} onClick={() => setSlot(slot === s ? null : s)}>{SLOT_NAME[s]}</Chip>
               ))}
             </div>
-            <p className="label-l muted" aria-live="polite">{slot || fav || search ? `${items.length} of ${label(total)}` : label(total)}</p>
+            <p className="label-l muted" aria-live="polite">{slot || fav || search || wash ? `${items.length} of ${label(total)}` : label(total)}</p>
+            {wash && <button className="btn outlined" onClick={() => void setAway(inWash.map((i) => i.id), false)}><Icon name="check" size={18} /> Everything is back from the wash</button>}
             {items.length === 0 ? (
-              <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setQuery(''))} />
+              <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setWash(false), setQuery(''))} />
             ) : (
               <div className="grid">
                 {items.map((i) => <ItemThumb key={i.id} item={i} />)}

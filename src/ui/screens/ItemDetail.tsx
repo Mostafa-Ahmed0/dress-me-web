@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, itemSlot } from '../../engine/model';
-import { deleteItem, getImage, getItem, replacePhoto, updateItem } from '../../data/db';
+import { deleteItem, getImage, getItem, replacePhoto, setAway, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto, photoPixels } from '../../image/photo';
 import { engine } from '../../worker/client';
@@ -121,6 +121,13 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 </>
               )}
             </section>
+            <label className="switch-row">
+              <span className="col grow">
+                <span className="title-s">In the wash</span>
+                <span className="body-s muted">Not suggested until it's back.</span>
+              </span>
+              <input type="checkbox" role="switch" checked={!!item.away} onChange={(e) => setAway([item.id], e.target.checked).catch(() => toast("Couldn't save that. Please try again."))} />
+            </label>
             <section className="col gap4">
               <h2 className="title-l">Details</h2>
               {attr('Category', `${CATEGORY[item.category].displayName} (${SLOT_NAME[itemSlot(item)]})`)}

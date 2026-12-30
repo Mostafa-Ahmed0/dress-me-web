@@ -14,6 +14,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   on Safari's engine (photos could not be stored); fixed.
 - **Change the photo** of an item without losing its history (other devices fetch the new one), and **log earlier days**
   in the wear history.
+- **In the wash:** clothes that are away are not suggested; the week plan expects them back from the day after tomorrow.
+  A run of 1,600 random taps in the same round found no crash.
 
 ## Next
 

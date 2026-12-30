@@ -208,6 +208,25 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
   });
 
+  test('clothes in the wash are not suggested until they are back', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    const wash = page.getByRole('switch', { name: /In the wash/ });
+    await wash.click();
+    await expect(wash).toBeChecked();
+    await nav(page, 'Today');
+    await expect(page.locator('.outfit-card').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Chinos,/ }).first()).toBeVisible();
+    await expect(page.locator('.outfit-card').getByRole('button', { name: /^Jeans,/ })).toHaveCount(0);
+    await page.getByText('1 piece is in the wash.').locator('..').getByRole('button', { name: 'Show' }).click();
+    await expect(page.getByText('1 of 6 items')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Jeans,.*in the wash/ })).toBeVisible();
+    await shot(page, '23_in_the_wash');
+    await page.getByRole('button', { name: 'Everything is back from the wash' }).click();
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /In the wash/ })).toHaveCount(0);
+  });
+
   test('the Back button does not throw away unsaved work', async () => {
     const ask = page.getByRole('alertdialog');
     await nav(page, 'Wardrobe');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CONDITIONS, CONDITION_NAME, FORMALITY_NAME, UNIT_SYMBOL, fromCelsius, geoLabel, isComplete, makeOutfit, toCelsius, outfitKey,
+  CONDITIONS, CONDITION_NAME, FORMALITY_NAME, UNIT_SYMBOL, fromCelsius, geoLabel, isComplete, makeOutfit, toCelsius, outfitKey, wearable,
   type Formality, type GeoLocation, type Outfit, type WeatherCondition, type WeatherSnapshot,
 } from '../../engine/model';
 import { loadProfile, loadWeather, saveWeather, toggleSavedOutfit } from '../../data/db';
@@ -8,6 +8,7 @@ import { localDay, toggleWornToday, wornOn } from '../wear';
 import { poolSize, rank, thumbs } from '../rank';
 import { learned } from '../taste';
 import { Taught } from './Taste';
+import { showWash } from './Wardrobe';
 import { PlannedToday } from './Week';
 import {
   LocationPermissionError, LocationUnavailableError, OfflineError, clearManualOverride, conditionLabel, currentPosition, fetchCurrent,
@@ -173,7 +174,7 @@ export function TodayScreen({ data }: { data: AppData }) {
   const ctx = { profile, weather: snapshot, targetFormality: occasion };
   const [outfits, retry] = useAsync<Outfit[]>(
     data.loaded ? `${data.rev}|${occasion}` : null,
-    () => (data.items.length ? engine.outfitsForWeather(data.items, ctx, poolSize(data)) : Promise.resolve([])),
+    () => (data.items.length ? engine.outfitsForWeather(wearable(data.items), ctx, poolSize(data)) : Promise.resolve([])),
     "Couldn't build outfits right now.",
   );
   const [saved] = useAsync<{ id: number; outfit: Outfit }[]>(
@@ -300,6 +301,12 @@ export function TodayScreen({ data }: { data: AppData }) {
         <div className="row wrap gap8" role="group" aria-label="Occasion">
           {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}
         </div>
+        {data.items.some((i) => i.away) && (
+          <p className="row center-v gap8 body-m muted">
+            <span className="grow">{(() => { const n = data.items.filter((i) => i.away).length; return n === 1 ? '1 piece is in the wash.' : `${n} pieces are in the wash.`; })()}</span>
+            <button className="btn text" onClick={() => (showWash(), go('wardrobe'))}>Show</button>
+          </p>
+        )}
         <OutfitsSection data={data} state={outfits} retry={retry} savedKeys={savedKeys} toggleSave={toggleSave} wear={wear} occasion={occasion} />
         {data.items.length > 0 && (
           <>

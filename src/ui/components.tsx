@@ -156,7 +156,7 @@ export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: str
 
 export function ItemThumb({ item, showDetails = true, onClick }: { item: ClothingItem; showDetails?: boolean; onClick?: () => void }) {
   return (
-    <button className="thumb" onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
+    <button className={'thumb' + (item.away ? ' away' : '')} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
       {item.colors.length > 0 && <ColorBar colors={item.colors} height={6} />}
@@ -166,6 +166,7 @@ export function ItemThumb({ item, showDetails = true, onClick }: { item: Clothin
           <span className="thumb-sub">{item.colors.length ? nameOf(item.colors[0].argb) : SLOT_NAME[itemSlot(item)]}</span>
         </span>
       )}
+      {item.away && showDetails && <>{' '}<span className="thumb-away label-s">In the wash</span></>}
     </button>
   );
 }

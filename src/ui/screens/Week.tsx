@@ -1,6 +1,6 @@
 // Plan my week: an outfit for each of the next seven days, from the forecast and the occasion of each weekday.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type WeatherSnapshot } from '../../engine/model';
+import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, makeOutfit, outfitKey, wearable, type ClothingItem, type Formality, type Outfit, type WeatherSnapshot } from '../../engine/model';
 import { OfflineError, fetchTripForecast } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { Icon, InfoCard, Loading, OutfitCard, TopBar } from '../components';
@@ -25,6 +25,9 @@ const own = (ids: number[] | undefined, items: ClothingItem[]) => {
   const found = (ids ?? []).map((id) => items.find((i) => i.id === id)).filter((i) => i != null);
   return ids?.length && found.length === ids.length ? found : null;
 };
+
+/** Clothes in the wash are not there today or tomorrow; after that they are expected back. */
+const availableOn = (date: string, today: string, items: ClothingItem[]) => (date <= addDays(today, 1) ? wearable(items) : items);
 
 export function WeekScreen({ data }: { data: AppData }) {
   const { profile } = data;
@@ -65,8 +68,9 @@ export function WeekScreen({ data }: { data: AppData }) {
     const days = await Promise.all(forecast.map(async ({ date, weather }) => {
       const occasion = week.occasions[parseDay(date).getDay()] ?? null;
       const ctx = { profile, weather, targetFormality: occasion };
-      const candidates = (await engine.outfitsForWeather(data.items, ctx, POOL)).filter(isComplete);
-      const kept = own(week.days[date]?.itemIds, data.items);
+      const there = availableOn(date, today, data.items);
+      const candidates = (await engine.outfitsForWeather(there, ctx, POOL)).filter(isComplete);
+      const kept = own(week.days[date]?.itemIds, there);
       const fixed = kept ? makeOutfit(kept, await engine.scoreOutfit(makeOutfit(kept), ctx)) : null;
       return { date, weather, occasion, candidates, fixed, skipped: week.days[date]?.skipped ?? [] };
     }));
@@ -81,10 +85,10 @@ export function WeekScreen({ data }: { data: AppData }) {
   useEffect(() => {
     if (plan.state !== 'ready' || plan.updating) return;
     const now = loadWeek();
-    const fresh = plan.value.filter((d) => d.outfit && !own(now.days[d.date]?.itemIds, data.items));
+    const fresh = plan.value.filter((d) => d.outfit && !own(now.days[d.date]?.itemIds, availableOn(d.date, today, data.items)));
     if (!fresh.length) return;
     store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(fresh.map((d) => [d.date, { itemIds: d.outfit!.items.map((i) => i.id), skipped: w.days[d.date]?.skipped ?? [], fit: d.outfit!.score.weatherFit }])) } }));
-  }, [plan, data.items, store]);
+  }, [plan, data.items, today, store]);
 
   const another = (d: Planned) => store((w) => ({ ...w, days: { ...w.days, [d.date]: { itemIds: [], skipped: [...(w.days[d.date]?.skipped ?? []), outfitKey(d.outfit!)] } } }));
   const setOccasion = (d: Planned, f: Formality | null) => {
@@ -173,7 +177,7 @@ export function WeekScreen({ data }: { data: AppData }) {
 export function PlannedToday({ data, weather }: { data: AppData; weather: WeatherSnapshot | null }) {
   const today = localDay();
   const week = loadWeek();
-  const items = own(week.days[today]?.itemIds, data.items);
+  const items = own(week.days[today]?.itemIds, wearable(data.items));
   const occasion = week.occasions[parseDay(today).getDay()] ?? null;
   const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, week.days[today].itemIds, occasion]) : null,
     async () => makeOutfit(items!, await engine.scoreOutfit(makeOutfit(items!), { profile: data.profile, weather, targetFormality: occasion })), '');

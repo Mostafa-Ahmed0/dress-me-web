@@ -38,6 +38,8 @@ export interface ItemData {
   createdAt: number;
   /** Only if the photo was changed later: tells devices that have the old one to fetch it again. */
   photoAt?: number;
+  /** In the wash. Missing if it never was, or if Android saved the item: then devices keep what they have. */
+  away?: boolean;
 }
 
 export interface OutfitData {
@@ -94,6 +96,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     favorite: it.favorite,
     createdAt: it.createdAt,
     ...(it.photoAt ? { photoAt: it.photoAt } : {}),
+    ...(it.away != null ? { away: it.away } : {}),
   };
 }
 
@@ -117,6 +120,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       favorite: !!d.favorite,
       createdAt: d.createdAt ?? Date.now(),
       ...(typeof d.photoAt === 'number' ? { photoAt: d.photoAt } : {}),
+      ...(typeof d.away === 'boolean' ? { away: d.away } : {}),
     };
   } catch {
     return null;
