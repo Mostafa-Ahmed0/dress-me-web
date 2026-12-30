@@ -18,6 +18,7 @@ const GEO = {
 };
 
 const requests: string[] = [];
+const blocked: string[] = []; // by the content security policy
 
 async function mockOpenMeteo(page: Page) {
   await page.context().route('https://api.open-meteo.com/**', (r) => {
@@ -58,6 +59,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'allow', acceptDownloads: true });
     page = await context.newPage();
     await mockOpenMeteo(page);
+    page.on('console', (m) => m.text().includes('Content Security Policy') && blocked.push(m.text()));
     await page.goto('./');
   });
 
@@ -244,5 +246,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByText('6 items', { exact: true })).toBeVisible();
     await shot(page, '15_offline_reload');
     await page.context().setOffline(false);
+  });
+
+  test('the content security policy is on and blocked nothing', async () => {
+    expect(blocked).toEqual([]);
+    await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
+    const reached = await page.evaluate(() => fetch('https://example.com/').then(() => true, () => false));
+    expect(reached).toBe(false);
+    expect(blocked.length).toBeGreaterThan(0);
   });
 });

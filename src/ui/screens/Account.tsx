@@ -13,12 +13,18 @@ import {
   syncNow,
   useAccount,
   type AccountState,
+  type LinkProblem,
 } from '../../sync/account';
 import { Confirm, Icon, Sheet, TopBar } from '../components';
 import { back, toast } from '../store';
 
 const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`;
 const MIN_PASSWORD = 8;
+const LINK_PROBLEM: Record<LinkProblem, string> = {
+  expired: 'That link has expired or was already used. If you were confirming your email, try signing in. For a new password, ask for a new link.',
+  'other-browser': 'That link was opened in a different browser from the one it was asked for in. If you were confirming your email, it worked: sign in below. For a new password, ask for the link again from this browser.',
+  failed: "Sign-in didn't finish. Please try again.",
+};
 
 export function AccountScreen() {
   const acct = useAccount();
@@ -43,6 +49,11 @@ export function AccountScreen() {
               <section className="card tonal col gap8" role="status" data-testid="account-deleted">
                 <h2 className="title-m">Your account was deleted</h2>
                 <p className="body-m">It no longer exists, so you've been signed out. Your wardrobe is still on this device.</p>
+              </section>
+            )}
+            {acct.linkProblem && (
+              <section className="card tonal" role="alert" data-testid="link-problem">
+                <p className="body-m">{LINK_PROBLEM[acct.linkProblem]}</p>
               </section>
             )}
             <SignInCard />

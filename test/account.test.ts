@@ -214,4 +214,30 @@ describe('account', () => {
     expect(log).toEqual([]); // and no sync is attempted without a session
     expect(A.accountState()).toMatchObject({ user: null, status: 'idle', accountDeleted: false });
   });
+
+  describe('back from an email or Google link that did not sign in', () => {
+    const open = async (search: string, hash = '') => {
+      vi.resetModules();
+      vi.stubGlobal('location', { search, hash, origin: 'https://example.test', pathname: '/', reload: () => undefined });
+      vi.stubGlobal('history', { replaceState: () => undefined });
+      vi.stubGlobal('dispatchEvent', () => true);
+      vi.stubGlobal('HashChangeEvent', class {});
+      session = null;
+      const B = await import('../src/sync/account');
+      await B.startAccount();
+      return B.accountState().linkProblem;
+    };
+    it('says that the link expired', async () => {
+      expect(await open('?error=access_denied&error_code=otp_expired&error_description=x')).toBe('expired');
+      expect(await open('', '#error=access_denied&error_code=otp_expired')).toBe('expired');
+    });
+    it('says that it was opened in another browser', async () => {
+      expect(await open('?code=abc')).toBe('other-browser');
+    });
+    it('says that it failed otherwise, and nothing on a normal start', async () => {
+      expect(await open('?error=server_error&error_description=Call+this+number')).toBe('failed');
+      expect(await open('')).toBe(null);
+      expect(await open('', '#/item/3')).toBe(null);
+    });
+  });
 });

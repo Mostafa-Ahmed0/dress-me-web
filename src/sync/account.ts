@@ -29,9 +29,13 @@ export interface AccountState {
   recovering: boolean;
   /** Signed out because the account no longer exists (deleted on another device). */
   accountDeleted: boolean;
+  /** The user came back from an email or Google link, but it did not sign them in. */
+  linkProblem: LinkProblem | null;
 }
 
-let state: AccountState = { ready: !accountsConfigured, user: null, status: 'idle', lastSync: null, error: null, recovering: false, accountDeleted: false };
+export type LinkProblem = 'expired' | 'other-browser' | 'failed';
+
+let state: AccountState = { ready: !accountsConfigured, user: null, status: 'idle', lastSync: null, error: null, recovering: false, accountDeleted: false, linkProblem: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<AccountState>) {
   state = { ...state, ...patch };
@@ -153,22 +157,33 @@ function scheduleSync() {
   }, AUTO_SYNC_DELAY_MS);
 }
 
+/** Only the kind of problem is taken from the address, never its text: anyone can write a link. */
+function linkProblem(back: URLSearchParams): LinkProblem | null {
+  if (back.get('error_code') === 'otp_expired') return 'expired';
+  if (back.has('error')) return 'failed';
+  // Codes only work in the browser that asked for them, e.g. not in the mail app's own browser.
+  return back.has('code') ? 'other-browser' : null;
+}
+
 let started = false;
 
 /** Restores a signed-in session (if any) and starts background sync. Call once at app start. */
 export async function startAccount() {
   if (!accountsConfigured || started) return;
   started = true;
+  // Read before the client does: it removes them from the address. Errors may come in the hash instead.
+  const hash = location.hash ?? '';
+  const back = new URLSearchParams(hash.startsWith('#/') || !hash ? location.search : hash.slice(1));
   const sb = await client();
   sb.auth.onAuthStateChange((event, session) => {
     const before = state.user?.id;
-    set({ user: userOf(session), ready: true, ...(session ? { accountDeleted: false } : {}), ...(event === 'PASSWORD_RECOVERY' ? { recovering: true } : {}) });
+    set({ user: userOf(session), ready: true, ...(session ? { accountDeleted: false, linkProblem: null } : {}), ...(event === 'PASSWORD_RECOVERY' ? { recovering: true } : {}) });
     if (session && session.user.id !== before) setTimeout(() => void syncNow(), 0);
   });
   const { data } = await sb.auth.getSession();
-  set({ user: userOf(data.session), ready: true });
+  set({ user: userOf(data.session), ready: true, linkProblem: data.session ? null : linkProblem(back) });
   // Back from Google or an email link: drop ?code=… from the address and show the account screen.
-  if (new URLSearchParams(location.search).has('code') || location.search.includes('error')) {
+  if (back.has('code') || back.has('error')) {
     history.replaceState(null, '', `${location.pathname}#/account`);
     dispatchEvent(new HashChangeEvent('hashchange'));
   }

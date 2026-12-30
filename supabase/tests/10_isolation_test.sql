@@ -48,6 +48,10 @@ reset role;
 select pg_temp.expect((select data->>'name' from public.items) = 'navy tee', 'other user could not update or delete');
 select pg_temp.expect((select count(*) from storage.objects where name like '00000000-0000-0000-0000-00000000000a/%') = 1, 'other user could not delete photos');
 
+-- TRUNCATE is not limited by row level security, so nobody but the owner of the tables may have it.
+select pg_temp.expect(not bool_or(has_table_privilege(r, 'public.' || t, p)), 'no truncate, references or trigger privileges')
+  from unnest(array['anon', 'authenticated']) r, unnest(array['items', 'outfits', 'wears', 'profiles']) t, unnest(array['TRUNCATE', 'REFERENCES', 'TRIGGER']) p;
+
 -- Anonymous: nothing.
 select pg_temp.as_user(null);
 do $$ begin

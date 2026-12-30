@@ -20,3 +20,5 @@ grant all on storage.objects to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 -- New Supabase projects no longer grant table privileges by default; the migration grants
 -- what the app needs explicitly, so the stub grants nothing here.
+-- What a real project still grants to the signed-in role on every new table.
+alter default privileges in schema public grant truncate, references, trigger on tables to authenticated;
