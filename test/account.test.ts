@@ -6,6 +6,7 @@ import { newItem } from '../src/engine/model';
 
 const log: string[] = [];
 let session: object | null = null;
+let userError: { code: string; message: string } | null = null;
 let signOutError: { message: string } | null = null;
 let authChanged: (event: string, session: object | null) => void = () => undefined;
 let run: () => Promise<void> = async () => undefined;
@@ -22,6 +23,11 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: {
       onAuthStateChange: (fn: typeof authChanged) => void (authChanged = fn),
+      getUser: async () => {
+        // As the real client does: a session that was ended elsewhere is dropped here.
+        if (userError?.code === 'session_not_found') authChanged('SIGNED_OUT', (session = null));
+        return { data: { user: null }, error: userError };
+      },
       getSession: async () => ({ data: { session } }),
       signOut: async () => {
         log.push('sign out');
@@ -57,6 +63,7 @@ describe('account', () => {
     vi.stubGlobal('setInterval', () => 0);
     session = { user: { id: 'u' } };
     signOutError = null;
+    userError = null;
     run = () => uploaded();
     A = await import('../src/sync/account');
     D = await import('../src/data/db');
@@ -161,5 +168,50 @@ describe('account', () => {
     vi.stubGlobal('navigator', { onLine: false });
     expect(await A.signOut(true)).toBe(true);
     expect(await D.allItems()).toHaveLength(1);
+  });
+
+  describe('when the account was deleted on another device', () => {
+    beforeEach(async () => {
+      await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+      userError = { code: 'user_not_found', message: 'User from sub claim in JWT does not exist' };
+    });
+
+    it('signs out, says so and keeps the wardrobe', async () => {
+      await A.syncNow();
+      expect(log).toEqual(['sign out']); // no sync is attempted
+      expect(A.accountState()).toMatchObject({ user: null, accountDeleted: true, status: 'idle', error: null });
+      expect(await D.allItems()).toHaveLength(1);
+      expect(D.readJsonValue('wm.sync')).toEqual({ userId: null, cursors: {} });
+    });
+
+    it('keeps the wardrobe even when signing out to remove it: it may be the last copy', async () => {
+      expect(await A.signOut(false, true)).toBe(false);
+      expect(await D.allItems()).toHaveLength(1);
+      expect(log).toEqual(['sign out']);
+    });
+
+    it('forgets the message at the next sign-in', async () => {
+      await A.syncNow();
+      userError = null;
+      authChanged('SIGNED_IN', { user: { id: 'u2' } });
+      expect(A.accountState()).toMatchObject({ user: { id: 'u2' }, accountDeleted: false });
+      await vi.waitFor(() => expect(log).toEqual(['sign out', 'sync start', 'sync end']));
+    });
+  });
+
+  it('stays signed in and syncs when the account check fails for another reason', async () => {
+    userError = { code: 'unexpected_failure', message: 'server error' };
+    await A.syncNow();
+    expect(log).toEqual(['sync start', 'sync end']);
+    expect(A.accountState()).toMatchObject({ user: { id: 'u' }, accountDeleted: false });
+  });
+
+  it('does not remove unsynced changes when the session was ended elsewhere', async () => {
+    await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
+    userError = { code: 'session_not_found', message: 'Auth session missing!' };
+    expect(await A.signOut(false)).toBe(false);
+    expect(await D.allItems()).toHaveLength(1);
+    expect(log).toEqual([]); // and no sync is attempted without a session
+    expect(A.accountState()).toMatchObject({ user: null, status: 'idle', accountDeleted: false });
   });
 });

@@ -38,7 +38,15 @@ export function AccountScreen() {
         ) : acct.user ? (
           <SignedInCard acct={acct} />
         ) : (
-          <SignInCard />
+          <>
+            {acct.accountDeleted && (
+              <section className="card tonal col gap8" role="status" data-testid="account-deleted">
+                <h2 className="title-m">Your account was deleted</h2>
+                <p className="body-m">It no longer exists, so you've been signed out. Your wardrobe is still on this device.</p>
+              </section>
+            )}
+            <SignInCard />
+          </>
         )}
         <p className="body-s muted">
           An account is optional. Without one, everything stays in this browser only. <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>

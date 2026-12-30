@@ -27,14 +27,18 @@ export interface AccountState {
   error: string | null;
   /** Signed in from a password-reset link: the user should choose a new password. */
   recovering: boolean;
+  /** Signed out because the account no longer exists (deleted on another device). */
+  accountDeleted: boolean;
 }
 
-let state: AccountState = { ready: !accountsConfigured, user: null, status: 'idle', lastSync: null, error: null, recovering: false };
+let state: AccountState = { ready: !accountsConfigured, user: null, status: 'idle', lastSync: null, error: null, recovering: false, accountDeleted: false };
 const listeners = new Set<() => void>();
 function set(patch: Partial<AccountState>) {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 }
+
+export const accountState = () => state;
 
 export function useAccount(): AccountState {
   return useSyncExternalStore(
@@ -102,6 +106,8 @@ export function syncNow(): Promise<void> {
         set({ status: 'syncing', error: null });
         try {
           const sb = await client();
+          if (await accountGone(sb)) return await leaveDeletedAccount(sb);
+          if (!state.user) return set({ status: 'idle' }); // the check found that the session was ended elsewhere
           await runSync(browserLocalSync, supabaseRemote(sb, user.id), user.id);
           set({ status: 'idle', lastSync: Date.now() });
         } catch (e) {
@@ -113,6 +119,19 @@ export function syncNow(): Promise<void> {
     }
   })();
   return running;
+}
+
+/** Whether the server says that the account no longer exists. Any other failure is left to the sync to report. */
+async function accountGone(sb: SupabaseClient) {
+  const { error } = await sb.auth.getUser();
+  return error?.code === 'user_not_found';
+}
+
+/** The account was deleted on another device: sign out here, and keep the wardrobe (it may be the last copy). */
+async function leaveDeletedAccount(sb: SupabaseClient) {
+  await forgetLocal(true);
+  await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  set({ user: null, status: 'idle', lastSync: null, error: null, accountDeleted: true });
 }
 
 async function hasLocalChanges() {
@@ -143,7 +162,7 @@ export async function startAccount() {
   const sb = await client();
   sb.auth.onAuthStateChange((event, session) => {
     const before = state.user?.id;
-    set({ user: userOf(session), ready: true, ...(event === 'PASSWORD_RECOVERY' ? { recovering: true } : {}) });
+    set({ user: userOf(session), ready: true, ...(session ? { accountDeleted: false } : {}), ...(event === 'PASSWORD_RECOVERY' ? { recovering: true } : {}) });
     if (session && session.user.id !== before) setTimeout(() => void syncNow(), 0);
   });
   const { data } = await sb.auth.getSession();
@@ -235,11 +254,14 @@ async function forgetLocal(keepOnDevice: boolean) {
 /**
  * Signs out. With [keepOnDevice] false, the wardrobe is also removed from this browser. If that would lose
  * changes that could not be uploaded, nothing happens and it returns false, unless [discardUnsynced] is set.
+ * Also returns false if the account turns out to be deleted: then the user is signed out and the wardrobe kept.
  */
 export async function signOut(keepOnDevice: boolean, discardUnsynced = false): Promise<boolean> {
   const sb = await client();
+  const user = state.user; // the sync may find that the session has ended
   await syncNow().catch(() => undefined); // push the last changes first, above all if the copy here is removed
-  if (!keepOnDevice && !discardUnsynced && state.user && (await hasUnsynced(state.user.id))) return false;
+  if (state.accountDeleted) return false;
+  if (!keepOnDevice && !discardUnsynced && user && (await hasUnsynced(user.id))) return false;
   await stopSync();
   const { error } = await sb.auth.signOut({ scope: 'local' });
   // Offline, the session is removed here although telling the server failed: that is still signed out.

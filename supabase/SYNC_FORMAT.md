@@ -49,4 +49,6 @@ An outfit or wear entry whose items are all unknown is skipped.
   record is marked pending, so the device's wardrobe is merged into the account.
 - Sign-out: pending changes are pushed first (if online); the device forgets the account and cursors; the user chooses to keep or remove local data. Removing it while
   changes are still unsynced (offline, or the push failed) needs a second confirmation.
+- Account deleted on another device: each sync first asks the auth server for the user; on `user_not_found` the device
+  signs out, says so and keeps its local data. Any other error does not sign out.
 - Delete account: remove `photos/<user_id>/*` through the Storage API, then `rpc('delete_account')`.
