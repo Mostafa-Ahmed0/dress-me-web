@@ -11,6 +11,16 @@ const server = (port: number, build: string, outDir: string, env: Record<string,
   env,
 });
 
+const APP = 'http://localhost:4173/dress-me-web/';
+const ACCOUNTS = 'http://localhost:4174/dress-me-web/';
+const firefox = { ...devices['Desktop Firefox'], viewport: { width: 360, height: 780 } }; // it has no phone emulation
+const OTHER_ENGINES = [
+  { name: 'safari', testMatch: 'app.spec.ts', use: { ...devices['iPhone 13'], baseURL: APP } },
+  { name: 'safari-accounts', testMatch: 'account.spec.ts', use: { ...devices['iPhone 13'], baseURL: ACCOUNTS } },
+  { name: 'firefox', testMatch: 'app.spec.ts', use: { ...firefox, baseURL: APP } },
+  { name: 'firefox-accounts', testMatch: 'account.spec.ts', use: { ...firefox, baseURL: ACCOUNTS } },
+];
+
 export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000,
@@ -24,8 +34,10 @@ export default defineConfig({
     serviceWorkers: 'allow',
   },
   projects: [
-    { name: 'pixel5', testMatch: 'app.spec.ts', use: { ...devices['Pixel 5'], baseURL: 'http://localhost:4173/dress-me-web/' } },
-    { name: 'accounts', testMatch: 'account.spec.ts', use: { ...devices['Pixel 5'], baseURL: 'http://localhost:4174/dress-me-web/' } },
+    // BROWSERS=all adds the engines of Safari and Firefox (GitHub runs them; they need `npx playwright install`).
+    ...(process.env.BROWSERS === 'all' ? OTHER_ENGINES : []),
+    { name: 'pixel5', testMatch: 'app.spec.ts', use: { ...devices['Pixel 5'], baseURL: APP } },
+    { name: 'accounts', testMatch: 'account.spec.ts', use: { ...devices['Pixel 5'], baseURL: ACCOUNTS } },
   ],
   webServer: [
     // Without accounts, whatever a local .env file says.
