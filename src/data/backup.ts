@@ -4,7 +4,7 @@ import {
   type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type Rating, type UserProfile, type WearEntry,
 } from '../engine/model';
 import { nextEditTime } from './clock';
-import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, loadProfile, notify, pendingTx, saveProfile, writeJsonValue, type SyncTable } from './db';
+import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, writeJsonValue, type StoredImage, type SyncTable } from './db';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
 
@@ -124,9 +124,9 @@ export async function importBackup(file: Blob): Promise<number> {
     data.items.every((i) => i && CATEGORIES.includes(i.category) && Number.isInteger(i.id) && i.id > 0 && Array.isArray(i.colors)) &&
     [...(data.outfits ?? []), ...(data.wears ?? []), ...(data.ratings ?? [])].every((r) => Array.isArray(r?.itemIds));
   if (!usable) throw new Error(DAMAGED);
-  const blobs = new Map<string, Blob>();
+  const photos: StoredImage[] = [];
   try {
-    for (const [id, url] of Object.entries(data.images ?? {})) blobs.set(id, await dataUrlToBlob(url));
+    for (const [id, url] of Object.entries(data.images ?? {})) photos.push(await imageRecord(id, await dataUrlToBlob(url)));
   } catch {
     throw new Error(DAMAGED);
   }
@@ -160,7 +160,7 @@ export async function importBackup(file: Blob): Promise<number> {
       .map((r) => withSync({ ...r, occasion: oneOf(FORMALITIES, r.occasion) ?? null }));
     const kept = new Set([...items, ...outfits, ...wears, ...ratings].map((r) => r.uid));
     for (const s of ['items', 'images', 'outfits', 'wears', 'ratings', 'pending'] as const) await tx.objectStore(s).clear();
-    for (const [id, blob] of blobs) await tx.objectStore('images').put({ id, blob });
+    for (const p of photos) await tx.objectStore('images').put(p);
     for (const it of items) {
       await tx.objectStore('items').put(it);
       await pendingTx(tx, 'items', it.uid, false, now, true);

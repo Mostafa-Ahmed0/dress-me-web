@@ -10,7 +10,7 @@ const mem = new Map<string, string>();
 };
 
 import { newItem } from '../src/engine/model';
-import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, loadProfile, logWear, toggleSavedOutfit } from '../src/data/db';
+import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, setCutout, toggleSavedOutfit } from '../src/data/db';
 import { holdReload, reloadWhenSafe } from '../src/ui/reload';
 import { photoUrl, prunePhotoUrls, updateProfile } from '../src/ui/store';
 
@@ -94,5 +94,24 @@ describe('another tab', () => {
     other.onChange(heard);
     await addItem(newItem({ category: 'BELT' }), new Blob(['x']));
     await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+  });
+});
+
+describe('browsers that cannot store photo files (Safari in private browsing)', () => {
+  it('still keep photos and cut-outs, and read the ones stored as files before', async () => {
+    const d = await db();
+    await d.put('images', { id: 'before', blob: new Blob(['old photo'], { type: 'image/jpeg' }) });
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, value: object, key?: IDBValidKey) {
+      if (Object.values(value).some((v) => v instanceof Blob)) throw new DOMException('Error preparing Blob/File data to be stored in object store', 'UnknownError');
+      return put.call(this, value, key);
+    });
+    const id = await addItem(newItem({ category: 'HAT', imageId: 'hat' }), new Blob(['photo'], { type: 'image/jpeg' }));
+    await setCutout('hat', new Blob(['cut'], { type: 'image/webp' }));
+    const stored = await getImage('hat');
+    expect([await stored!.text(), stored!.type]).toEqual(['photo', 'image/jpeg']);
+    expect((await getImage('cut:hat'))!.type).toBe('image/webp');
+    expect(await (await getImage('before'))!.text()).toBe('old photo');
+    expect(id).toBeGreaterThan(0);
   });
 });

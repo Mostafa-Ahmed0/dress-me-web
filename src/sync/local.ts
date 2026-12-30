@@ -4,6 +4,7 @@ import {
   cutoutId,
   db,
   getImage,
+  imageRecord,
   loadProfile,
   markProfileDirty,
   notify,
@@ -14,6 +15,7 @@ import {
   storePulledProfile,
   writeJsonValue,
   type PendingChange,
+  type StoredImage,
   type SyncTable,
 } from '../data/db';
 import type { ClothingItem, Rating, SavedOutfit, WearEntry } from '../engine/model';
@@ -97,7 +99,7 @@ export const browserLocalSync: LocalSync = {
   async apply(table, rows, photo) {
     // Photos are fetched before the write transaction (IndexedDB transactions cannot wait on the network).
     const d = await db();
-    const photos = new Map<string, Blob>();
+    const photos = new Map<string, StoredImage>();
     if (table === 'items') {
       await forEachPhoto(rows, async (r) => {
         if (r.deleted || !r.photo_path) return;
@@ -106,7 +108,7 @@ export const browserLocalSync: LocalSync = {
         const pend = await d.get('pending', `items:${r.id}`);
         if (pend && pend.modifiedAt > Date.parse(r.modified_at)) return;
         const b = await photo(r.photo_path);
-        if (b) photos.set(r.id, b);
+        if (b) photos.set(r.id, await imageRecord('', b));
       });
     }
     const { idOf } = await uidMaps();
@@ -137,7 +139,7 @@ export const browserLocalSync: LocalSync = {
         const it = decodeItem(r.data as ItemData, { ...base, id: local?.id as number, imageId });
         if (!it) continue;
         const b = photos.get(r.id);
-        if (b) await tx.objectStore('images').put({ id: imageId, blob: b });
+        if (b) await tx.objectStore('images').put({ ...b, id: imageId });
         const { id, ...rest } = it;
         await store.put((local ? it : rest) as never);
         void id;

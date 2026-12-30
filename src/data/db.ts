@@ -23,9 +23,23 @@ export interface PendingChange {
   photo?: boolean;
 }
 
+/**
+ * A photo as its raw bytes. Not as a Blob: Safari cannot store those in private browsing, which made adding
+ * clothes fail there. Photos stored as a Blob by earlier versions are still read.
+ */
+export interface StoredImage {
+  id: string;
+  bytes?: ArrayBuffer;
+  type?: string;
+  blob?: Blob;
+}
+
+/** What to store for a photo. Needed before the transaction starts: one cannot wait for the bytes. */
+export const imageRecord = async (id: string, photo: Blob): Promise<StoredImage> => ({ id, bytes: await photo.arrayBuffer(), type: photo.type });
+
 interface Schema {
   items: { key: number; value: ClothingItem; indexes: { uid: string } };
-  images: { key: string; value: { id: string; blob: Blob } };
+  images: { key: string; value: StoredImage };
   outfits: { key: number; value: SavedOutfit; indexes: { uid: string } };
   wears: { key: number; value: WearEntry; indexes: { date: string; uid: string } };
   ratings: { key: number; value: Rating; indexes: { uid: string } };
@@ -108,8 +122,9 @@ export async function getItem(id: number): Promise<ClothingItem | undefined> {
 export async function addItem(item: ClothingItem, photo: Blob): Promise<number> {
   const d = await db();
   const imageId = item.imageId || crypto.randomUUID();
+  const image = await imageRecord(imageId, photo);
   const tx = d.transaction(['items', 'images', 'pending'], 'readwrite');
-  await tx.objectStore('images').put({ id: imageId, blob: photo });
+  await tx.objectStore('images').put(image);
   const { id: _omit, ...rest } = item;
   void _omit;
   const uid = item.uid ?? crypto.randomUUID();
@@ -183,7 +198,8 @@ export async function deleteItem(id: number): Promise<void> {
 }
 
 export async function getImage(imageId: string): Promise<Blob | undefined> {
-  return (await (await db()).get('images', imageId))?.blob;
+  const image = await (await db()).get('images', imageId);
+  return image?.bytes ? new Blob([image.bytes], { type: image.type }) : image?.blob;
 }
 
 /** Where the garment without its background is kept, next to the photo it was made from. On this device only. */
@@ -197,7 +213,7 @@ export async function allCutouts(): Promise<Set<string>> {
 /** Keeps [cut] as the item's picture, or goes back to the photo with null. The photo itself is never changed. */
 export async function setCutout(imageId: string, cut: Blob | null): Promise<void> {
   const d = await db();
-  if (cut) await d.put('images', { id: cutoutId(imageId), blob: cut });
+  if (cut) await d.put('images', await imageRecord(cutoutId(imageId), cut));
   else await d.delete('images', cutoutId(imageId));
   notify();
 }
