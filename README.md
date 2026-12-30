@@ -28,10 +28,10 @@ npm run dev        # development server
 npm run build      # type-check and production build into dist/
 npm run preview    # serve dist/ at http://localhost:4173/dress-me-web/
 npm test           # unit tests (Vitest)
-npm run test:e2e   # mobile end-to-end test (Playwright, Pixel 5 emulation, Open-Meteo mocked)
+npm run test:e2e   # mobile end-to-end tests (Playwright, Pixel 5 emulation; Open-Meteo and the account server are faked)
 ```
 
-Before the first `test:e2e`, run `npx playwright install chromium` once. The app is built for the base path `/dress-me-web/`. `.github/workflows/pages.yml` builds it, runs the unit tests and deploys `dist` to GitHub Pages on every push to `main`.
+Before the first `test:e2e`, run `npx playwright install chromium` once. The app is built for the base path `/dress-me-web/`. `.github/workflows/pages.yml` builds it and deploys `dist` to GitHub Pages on every push to `main`, once the unit, browser and database tests (`tests.yml`) have passed. Other branches and pull requests run the same tests without deploying.
 
 ## Data and privacy
 

@@ -1,0 +1,201 @@
+// Accounts and sync in a real browser: two devices on one account, against a fake Supabase in memory that keeps
+// the server's rules (newest edit wins, server_updated_at stamps). The real SQL is tested by scripts/test-supabase.sh.
+import { expect, test, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { ACCOUNTS_URL } from '../playwright.config';
+
+const QA = (f: string) => fileURLToPath(new URL(`../test/qa-images/${f}`, import.meta.url));
+const USER = { id: '11111111-1111-4111-8111-111111111111', email: 'test@example.com', app_metadata: { provider: 'email' }, user_metadata: {}, aud: 'authenticated' };
+const PASSWORD = 'correct horse';
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+
+type Row = { id?: string; data: unknown; modified_at: string; server_updated_at: string; deleted?: boolean; photo_path?: string | null };
+
+class FakeSupabase {
+  tables = new Map<string, Map<string, Row>>(['items', 'outfits', 'wears', 'profiles'].map((t) => [t, new Map()]));
+  photos = new Set<string>();
+  deleted = false;
+  down = false;
+  private clock = 0;
+
+  session() {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    return { access_token: `${part({ alg: 'HS256' })}.${part({ sub: USER.id, exp })}.x`, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: exp, user: USER };
+  }
+
+  async handle(route: Route) {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const send = (json: unknown, status = 200) => route.fulfill({ status, headers: { ...CORS, 'x-supabase-api-version': '2024-01-01' }, json });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: CORS });
+    if (path === '/auth/v1/settings') return send({ external: { google: false, email: true } });
+    if (this.down) return send({ message: 'The server is down' }, 500);
+    if (path === '/auth/v1/token') {
+      const ok = !this.deleted && req.postDataJSON().password === PASSWORD;
+      return ok ? send(this.session()) : send({ code: 'invalid_credentials', message: 'Invalid login credentials' }, 400);
+    }
+    if (this.deleted && path.startsWith('/auth/')) return send({ code: 'user_not_found', message: 'User from sub claim in JWT does not exist' }, 403);
+    if (path === '/auth/v1/user') return send(USER);
+    if (path === '/auth/v1/logout') return route.fulfill({ status: 204, headers: CORS });
+    if (path === '/rest/v1/rpc/server_time') return send(new Date().toISOString());
+    if (path === '/rest/v1/rpc/delete_account') {
+      this.deleted = true;
+      this.tables.forEach((t) => t.clear());
+      return route.fulfill({ status: 204, headers: CORS });
+    }
+    const table = this.tables.get(path.replace('/rest/v1/', ''));
+    if (table && req.method() === 'POST') {
+      for (const r of req.postDataJSON() as Row[]) {
+        const key = r.id ?? 'profile';
+        const old = table.get(key);
+        if (old && r.modified_at < old.modified_at) continue;
+        this.clock = Math.max(this.clock + 1, Date.now());
+        table.set(key, { ...r, server_updated_at: new Date(this.clock).toISOString() });
+      }
+      return route.fulfill({ status: 201, headers: CORS });
+    }
+    if (table) {
+      const since = url.searchParams.get('server_updated_at')?.replace('gte.', '') ?? '';
+      return send([...table.values()].filter((r) => r.server_updated_at >= since).sort((a, b) => a.server_updated_at.localeCompare(b.server_updated_at)));
+    }
+    const photo = path.replace('/storage/v1/object/photos/', '');
+    if (path === '/storage/v1/object/list/photos') return send([...this.photos].map((p) => ({ name: p.split('/')[1], id: p })));
+    if (path === '/storage/v1/object/photos' && req.method() === 'DELETE') {
+      for (const p of req.postDataJSON().prefixes as string[]) this.photos.delete(p);
+      return send([]);
+    }
+    if (req.method() === 'POST' || req.method() === 'PUT') {
+      this.photos.add(photo);
+      return send({ Key: `photos/${photo}`, Id: photo });
+    }
+    return this.photos.has(photo) ? route.fulfill({ headers: { ...CORS, 'content-type': 'image/png' }, body: readFileSync(QA('08_grey_tee_light.png')) }) : send({ message: 'not found' }, 404);
+  }
+}
+
+test.describe.serial('Accounts and sync', () => {
+  const server = new FakeSupabase();
+  let one: Page;
+  let two: Page;
+  const names = (p: Page) => p.locator('.thumb-name').allInnerTexts();
+  const go = (p: Page, path: string) => p.evaluate((h) => { location.hash = h; }, `#/${path}`);
+
+  async function device(browser: Browser) {
+    const context: BrowserContext = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
+    await context.route(`${ACCOUNTS_URL}/**`, (r) => server.handle(r));
+    const page = await context.newPage();
+    await page.goto('./');
+    return page;
+  }
+  async function add(p: Page, name: string) {
+    await go(p, 'add');
+    await p.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+    await expect(p.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
+    await p.getByRole('group', { name: 'Slot' }).getByRole('button', { name: 'Top', exact: true }).click();
+    await p.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'T-shirt', exact: true }).click();
+    await p.getByLabel('Name (optional)').fill(name);
+    await p.getByRole('button', { name: 'Save to wardrobe' }).click();
+    await expect(p.getByRole('button', { name: 'Edit item' })).toBeVisible();
+  }
+  async function signIn(p: Page, password = PASSWORD) {
+    await go(p, 'account');
+    await p.getByLabel('Email').fill(USER.email);
+    await p.getByLabel('Password').fill(password);
+    await p.getByRole('button', { name: 'Sign in', exact: true }).click();
+  }
+  async function sync(p: Page) {
+    await go(p, 'account');
+    await p.getByRole('button', { name: 'Sync now' }).click();
+    await expect(p.getByTestId('sync-status')).toContainText(/Synced \d/);
+    await go(p, 'wardrobe');
+  }
+  async function askToSignOut(p: Page) {
+    await go(p, 'account');
+    await p.getByRole('button', { name: 'Sign out' }).click();
+    await p.getByText('Remove it from this device').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  }
+
+  test.beforeAll(async ({ browser }) => {
+    one = await device(browser);
+    two = await device(browser);
+  });
+
+  test('a wrong password says so', async () => {
+    await signIn(one, 'wrong password');
+    await expect(one.getByRole('alert')).toHaveText('Invalid login credentials');
+  });
+
+  test('two devices are merged into one wardrobe, photos included', async () => {
+    await add(one, 'From one');
+    await add(two, 'From two');
+    await signIn(one);
+    await expect(one.getByTestId('sync-status')).toContainText(/Synced \d/);
+    await signIn(two);
+    await expect(two.getByTestId('sync-status')).toContainText(/Synced \d/);
+    await sync(one);
+    for (const p of [one, two]) {
+      await go(p, 'wardrobe');
+      await expect(p.getByText('2 items', { exact: true })).toBeVisible();
+      expect((await names(p)).sort()).toEqual(['From one', 'From two']);
+      await expect(p.locator('.thumb img')).toHaveCount(2);
+    }
+  });
+
+  test('a change made offline is uploaded by itself when back online', async () => {
+    await one.context().setOffline(true);
+    await add(one, 'Offline tee');
+    await go(one, 'account');
+    await expect(one.getByTestId('sync-status')).toContainText('Offline', { timeout: 10_000 });
+    await one.context().setOffline(false);
+    await expect.poll(() => server.tables.get('items')!.size).toBe(3);
+    await sync(two);
+    await expect(two.getByText('3 items', { exact: true })).toBeVisible();
+  });
+
+  test('signing out warns before it loses changes that could not be uploaded', async () => {
+    server.down = true;
+    await add(two, 'Not uploaded');
+    await askToSignOut(two);
+    const warning = two.getByRole('alertdialog', { name: 'Sign out and lose changes?' });
+    await expect(warning).toBeVisible();
+    await warning.getByRole('button', { name: 'Cancel' }).click();
+    await expect(two.getByTestId('account-email')).toBeVisible();
+    server.down = false;
+    await sync(two);
+    expect(server.tables.get('items')!.size).toBe(4);
+  });
+
+  test('signing out can empty this device, and signing in brings everything back', async () => {
+    await askToSignOut(two);
+    await expect(two.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await go(two, 'wardrobe');
+    await expect(two.getByRole('heading', { name: 'Your wardrobe is empty' })).toBeVisible();
+    await signIn(two);
+    await expect(two.getByTestId('sync-status')).toContainText(/Synced \d/);
+    await go(two, 'wardrobe');
+    await expect(two.getByText('4 items', { exact: true })).toBeVisible();
+  });
+
+  test('deleting the account empties the server; the other device says so and keeps its wardrobe', async () => {
+    await go(one, 'account');
+    await one.getByRole('button', { name: 'Delete account…' }).click();
+    await one.getByRole('button', { name: 'Continue' }).click();
+    await one.getByRole('alertdialog').getByRole('button', { name: 'Delete account' }).click();
+    await expect(one.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    expect(server.photos.size).toBe(0);
+    await go(two, 'account');
+    await two.getByRole('button', { name: 'Sync now' }).click();
+    await expect(two.getByTestId('account-deleted')).toBeVisible();
+    await go(two, 'wardrobe');
+    await expect(two.getByText('4 items', { exact: true })).toBeVisible();
+  });
+
+  test('an expired email link is explained', async () => {
+    await one.goto('./?error=access_denied&error_code=otp_expired');
+    await expect(one.getByTestId('link-problem')).toContainText('has expired');
+    await expect(one).toHaveURL(/dress-me-web\/#\/account$/);
+  });
+});
