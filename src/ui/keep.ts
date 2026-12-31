@@ -1,0 +1,65 @@
+// Keeping the wardrobe safe: when to remind of a backup, saving one, and installing the app.
+import { useSyncExternalStore } from 'react';
+import { backupFileName, exportBackup } from '../data/backup';
+import { readJsonValue, writeJsonValue } from '../data/db';
+
+const KEPT_KEY = 'wm.keptAt';
+const LATER_KEY = 'wm.backupLater';
+const WORTH_KEEPING = 10;
+const QUIET_MS = 30 * 86_400_000;
+
+/** How many pieces would be lost with this device; 0 while a reminder would only be a nuisance. */
+export function notKept(items: { createdAt: number }[], keptAt: number | null, laterAt: number | null, now: number): number {
+  const n = items.filter((i) => i.createdAt > (keptAt ?? 0)).length;
+  return n < WORTH_KEEPING || (laterAt != null && now - laterAt < QUIET_MS) ? 0 : n;
+}
+export const notKeptNow = (items: { createdAt: number }[]) => notKept(items, readJsonValue<number>(KEPT_KEY), readJsonValue<number>(LATER_KEY), Date.now());
+/** Everything there is now also exists elsewhere: in a backup file or in the account. */
+export const markKept = () => writeJsonValue(KEPT_KEY, Date.now());
+export const remindLater = () => writeJsonValue(LATER_KEY, Date.now());
+
+/** Hands the backup to the browser as a download. */
+export async function saveBackupFile() {
+  const blob = await exportBackup();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = backupFileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  markKept();
+}
+
+// ---------------------------------------------------------------- installing
+
+interface InstallEvent extends Event {
+  prompt(): Promise<unknown>;
+}
+let offer: InstallEvent | null = null;
+const listeners = new Set<() => void>();
+const setOffer = (e: InstallEvent | null) => {
+  offer = e;
+  listeners.forEach((f) => f());
+};
+// Chrome says once, early, that the app can be installed; it is kept for the button.
+globalThis.addEventListener?.('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  setOffer(e as InstallEvent);
+});
+globalThis.addEventListener?.('appinstalled', () => setOffer(null));
+
+const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+/** iPhones and iPads have no install button for pages; there it is done by hand. */
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+export function useInstall(): 'button' | 'by-hand' | null {
+  const e = useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), () => offer);
+  if (installed()) return null;
+  return e ? 'button' : isApple() ? 'by-hand' : null;
+}
+export async function install() {
+  const e = offer;
+  setOffer(null); // it can be used once
+  await e?.prompt();
+}

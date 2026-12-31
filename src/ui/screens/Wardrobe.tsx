@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
 import { PROMPT_KEY, getFlag, setAway, setFlag } from '../../data/db';
 import { Chip, EmptyState, Icon, ItemThumb, Loading, TopBar, useDismiss } from '../components';
 import { colorSortKey, matchesSearch } from '../format';
-import { go, type AppData } from '../store';
+import { go, toast, type AppData } from '../store';
+import { markKept, notKeptNow, remindLater, saveBackupFile } from '../keep';
+import { accountsConfigured, useAccount } from '../../sync/account';
 
 type Sort = 'NEWEST' | 'CATEGORY' | 'COLOUR';
 /** From this many items on, a search field is shown. */
@@ -111,7 +113,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
           </>
         ) : (
           <>
-            {prompt}
+            {prompt || <BackupReminder items={data.items} />}
             {searchable && (
               <label className="input-wrap">
                 <Icon name="search" size={20} />
@@ -140,5 +142,38 @@ export function WardrobeScreen({ data }: { data: AppData }) {
       </main>
       {total > 0 && <button className="fab" onClick={() => go('add')}><Icon name="camera" /> Add item</button>}
     </div>
+  );
+}
+
+/** A wardrobe that exists only in this browser is gone with it. */
+function BackupReminder({ items }: { items: ClothingItem[] }) {
+  const acct = useAccount();
+  const [, look] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const safe = acct.user != null && acct.status === 'idle' && acct.lastSync != null;
+  useEffect(() => {
+    if (safe) markKept();
+  }, [safe, acct.lastSync]);
+  const n = acct.ready && !acct.user ? notKeptNow(items) : 0;
+  if (!n) return null;
+  const save = async () => {
+    setBusy(true);
+    try {
+      await saveBackupFile();
+      toast('Backup saved to your downloads.');
+    } catch {
+      toast("Couldn't save the backup. Please try again.");
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="card tonal" aria-label="Backup">
+      <p>{n === items.length ? `Your ${n} pieces are only on this device.` : `${n} new pieces are only on this device.`} Clearing the browser would delete them.</p>
+      <div className="row wrap gap8">
+        <button className="btn filled" onClick={() => void save()} disabled={busy}><Icon name="download" size={18} /> {busy ? 'Saving…' : 'Save a backup'}</button>
+        {accountsConfigured && <button className="btn text" onClick={() => go('account')}>Sync instead</button>}
+        <button className="btn text" onClick={() => (remindLater(), look((x) => x + 1))}>Later</button>
+      </div>
+    </section>
   );
 }

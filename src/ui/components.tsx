@@ -8,6 +8,7 @@ import { components, cssColor, isUnscored, matchesSearch, missingText, orderedIt
 import { go, usePictureUrl } from './store';
 import { calm } from './motion';
 import { isJustWorn } from './wear';
+import { install, useInstall } from './keep';
 
 // ---------------------------------------------------------------- icons (inline, no icon font)
 
@@ -143,6 +144,24 @@ export function InfoCard({ icon, title, message, actionLabel, onAction, secondar
           {secondaryLabel && onSecondary && <button className="btn text" onClick={onSecondary}>{secondaryLabel}</button>}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Offers to put the app on the home screen, where the browser allows it. */
+export function InstallCard({ hasClothes }: { hasClothes: boolean }) {
+  const how = useInstall();
+  if (!how) return null;
+  return (
+    <section className="card" aria-label="Install the app">
+      <div>
+        <h2 className="title-m">Put it on your home screen</h2>
+        <p className="body-m muted">
+          {how === 'button' ? 'Opens like any other app, full screen, and works offline.'
+            : `Tap Share, then “Add to Home Screen”. The installed app keeps its own wardrobe, so ${hasClothes ? 'save a backup first and import it there, or sign in to sync.' : 'do this before you add clothes.'}`}
+        </p>
+      </div>
+      {how === 'button' && <button className="btn tonal self-start" onClick={() => void install()}><Icon name="download" size={18} /> Install</button>}
     </section>
   );
 }

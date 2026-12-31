@@ -683,6 +683,51 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await context.close();
   });
 
+  test('offers to install the app, and to back up a wardrobe that is only on this phone', async ({ browser }) => {
+    const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'block', acceptDownloads: true });
+    const phone = await context.newPage();
+    await phone.goto('./');
+    await expect(phone.getByRole('heading', { name: 'Your first outfit in three steps' })).toBeVisible();
+    const install = phone.getByRole('region', { name: 'Install the app' });
+    if (test.info().project.name === 'safari') await expect(install).toContainText('Add to Home Screen');
+    else {
+      await expect(install).toHaveCount(0); // the browser has not offered it
+      await phone.evaluate(() => {
+        const w = window as unknown as { asked: number };
+        w.asked = 0;
+        dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), { prompt: () => { w.asked++; return Promise.resolve({ outcome: 'accepted' }); } }));
+      });
+      await install.getByRole('button', { name: 'Install' }).click();
+      expect(await phone.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
+      await expect(install).toHaveCount(0);
+    }
+
+    // Ten new pieces, typed in here because a restored backup counts as kept.
+    await phone.evaluate(() => new Promise<void>((done, fail) => {
+      const open = indexedDB.open('wardrobe-match');
+      open.onerror = () => fail(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('items', 'readwrite');
+        for (let k = 1; k <= 10; k++) tx.objectStore('items').put({ id: k, uid: crypto.randomUUID(), imageId: 'none', name: null, category: 'SHIRT', colors: [], warmth: 2, formality: 'CASUAL', pattern: 'SOLID', waterResistant: false, seasons: [], favorite: false, createdAt: Date.now(), modifiedAt: Date.now() });
+        tx.oncomplete = () => (open.result.close(), done());
+        tx.onerror = () => fail(tx.error);
+      };
+    }));
+    await phone.evaluate(() => localStorage.setItem('wm.profilePromptDismissed', '1'));
+    await phone.goto('./?again#/wardrobe');
+    const card = phone.getByRole('region', { name: 'Backup' });
+    await expect(card).toContainText('10 pieces are only on this device');
+    await shot(phone, '29_backup_reminder');
+    const file = phone.waitForEvent('download');
+    await card.getByRole('button', { name: 'Save a backup' }).click();
+    expect((await file).suggestedFilename()).toMatch(/^wardrobe-match-backup-/);
+    await expect(card).toHaveCount(0);
+    await phone.reload();
+    await expect(phone.getByText('10 items', { exact: true })).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await context.close();
+  });
+
   test('the content security policy is on and blocked nothing', async () => {
     expect(blocked).toEqual([]);
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);

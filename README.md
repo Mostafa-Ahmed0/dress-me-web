@@ -56,7 +56,7 @@ Before the first `test:e2e`, run `npx playwright install chromium` once. The app
 
 ## Install to the home screen
 
-- **Android (Chrome):** open the site, then tap the menu (⋮) → **Add to Home screen** / **Install app**. The app then opens full screen and works offline. Weather still needs a connection.
+- **Android (Chrome):** open the site, then tap **Install** on the Today or Profile screen, or the menu (⋮) → **Add to Home screen** / **Install app**. The app then opens full screen and works offline. Weather still needs a connection.
 - **iPhone / iPad (Safari):** open the site in Safari, tap **Share** → **Add to Home Screen**. You must use Safari, because other iOS browsers cannot install web apps on older iOS versions.
 
 ## Parity with the Android app

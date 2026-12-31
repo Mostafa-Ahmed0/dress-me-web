@@ -13,7 +13,7 @@ import {
   rainLabel, searchCities, setManualOverride,
 } from '../../data/weather';
 import { engine } from '../../worker/client';
-import { Chip, Icon, InfoCard, Loading, OutfitCard, Sheet, Skeleton, TopBar } from '../components';
+import { Chip, Icon, InfoCard, InstallCard, Loading, OutfitCard, Sheet, Skeleton, TopBar } from '../components';
 import { freshness, temperature } from '../format';
 import { roomColour, useTint } from '../motion';
 import { go, toast, updateProfile, useAsync, type AppData } from '../store';
@@ -263,7 +263,10 @@ export function TodayScreen({ data }: { data: AppData }) {
         )}
 
         {data.loaded && data.items.length === 0 ? (
-          <FirstSteps data={data} hasWeather={snapshot != null} onWeather={() => setSheet('city')} />
+          <>
+            <FirstSteps data={data} hasWeather={snapshot != null} onWeather={() => setSheet('city')} />
+            <InstallCard hasClothes={false} />
+          </>
         ) : (
           <>
             {ask && (

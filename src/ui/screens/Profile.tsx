@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { estimateUndertone, nameOf } from '../../engine/analyzer';
 import { UNDERTONES, UNDERTONE_NAME, UNIT_SYMBOL, type NamedColor, type TemperatureUnit, type Undertone, type UserProfile } from '../../engine/model';
-import { backupFileName, exportBackup, importBackup } from '../../data/backup';
+import { importBackup } from '../../data/backup';
+import { markKept, saveBackupFile } from '../keep';
 import { getImage, requestPersistence } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { photoPixels } from '../../image/photo';
 import { circleToNormRect, fitImage } from '../../image/skin';
 import { engine } from '../../worker/client';
-import { Confirm, Icon, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
+import { Confirm, Icon, InstallCard, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
@@ -83,6 +84,7 @@ export function ProfileScreen({ data }: { data: AppData }) {
             value={p.temperatureUnit} onChange={(u) => update((x) => ({ ...x, temperatureUnit: u }))} />
         </Section>
         {data.items.length > 0 && canCutOut() && <PicturesCard data={data} />}
+        <InstallCard hasClothes={data.items.length > 0} />
         <DataCard count={data.items.length} />
       </main>
       {sheet && (
@@ -447,14 +449,7 @@ function DataCard({ count }: { count: number }) {
   const doExport = async () => {
     setBusy('export');
     try {
-      const blob = await exportBackup();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = backupFileName();
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      await saveBackupFile();
       toast('Backup exported.');
     } catch {
       toast("Couldn't export the backup.");
@@ -467,6 +462,7 @@ function DataCard({ count }: { count: number }) {
     setBusy('import');
     try {
       const n = await importBackup(f);
+      markKept(); // the file is still there
       toast(`Backup restored: ${n} item${n === 1 ? '' : 's'}.`);
     } catch (e) {
       toast((e as Error).message || "Couldn't import the backup.");

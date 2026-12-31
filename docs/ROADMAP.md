@@ -31,6 +31,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   Save are on one screen. Photos that would not open are counted at the end.
 - **The next morning:** an app left open overnight shows the new day on every screen, and weather set by hand ends with its
   day (unless no place is known).
+- **Keeping it safe:** ten pieces that exist only on one device bring up a reminder to save a backup (or sync); the app offers
+  to install itself where the browser allows it, and explains it on iPhones (`src/ui/keep.ts`).
 
 ## Next
 
