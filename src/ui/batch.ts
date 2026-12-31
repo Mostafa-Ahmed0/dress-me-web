@@ -2,7 +2,7 @@
 // The photos are stored as they arrive and the rest is remembered, so nothing is lost when the app closes.
 import { useSyncExternalStore } from 'react';
 import type { Category, ClothingItem } from '../engine/model';
-import { WAITING_KEY, addItems, dropPhotos, keepPhoto, onChange, readJsonValue, storedAlready, writeJsonValue } from '../data/db';
+import { WAITING_KEY, addItems, dropPhotos, keepPhoto, onChange, photoSizes, readJsonValue, samePhoto, storedAlready, writeJsonValue } from '../data/db';
 import { importPhoto } from '../image/photo';
 import { engine } from '../worker/client';
 import { Draft, emptyDraft, type ItemDraft } from './draft';
@@ -34,7 +34,16 @@ onChange(() => { pieces(); tell(); });
 export const usePieces = () => useSyncExternalStore(subscribe, () => list);
 export const useArriving = () => useSyncExternalStore(subscribe, () => arriving);
 
-export interface Missed { unopened: number; noRoom: number }
+/** Photos that were not taken in. [known]: the app has them already. */
+export interface Missed { unopened: number; noRoom: number; known: number }
+export function missedText({ unopened, noRoom, known }: Missed): string {
+  const photos = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
+  return [
+    known && `${photos(known)} ${known === 1 ? 'was left out: you added it before.' : 'were left out: you added them before.'}`,
+    unopened && `${photos(unopened)} couldn't be opened.`,
+    noRoom && `${photos(noRoom)} couldn't be stored: this device is full.`,
+  ].filter(Boolean).join(' ');
+}
 let queue: File[] = [];
 let running: Promise<Missed> | null = null;
 /** Takes [files] in, one after the other, also while other screens are open. Resolves when all have arrived. */
@@ -50,16 +59,25 @@ async function takeIn(): Promise<Missed> {
   const release = holdReload();
   const ask = (e: BeforeUnloadEvent) => e.preventDefault(); // what has not arrived would be missing
   globalThis.addEventListener?.('beforeunload', ask);
-  const missed: Missed = { unopened: 0, noRoom: 0 };
+  const missed: Missed = { unopened: 0, noRoom: 0, known: 0 };
+  const sizes = await photoSizes().catch(() => new Map<number, string[]>());
+  // The same file gives the same bytes again. Two photos of the same thing differ.
+  const isKnown = async (photo: Blob) => {
+    for (const id of sizes.get(photo.size) ?? []) if (await samePhoto(id, photo)) return true;
+    return false;
+  };
   while (queue.length) {
     const photo = await importPhoto(queue.shift()!).catch(() => null);
     if (!photo) missed.unopened++;
+    else if (await isKnown(photo.jpeg).catch(() => false)) missed.known++;
     else {
       const { pixels, width, height } = photo.analysis;
       const colors = await engine.extractColors(pixels, width, height).catch(() => []);
       const id = await keepPhoto(photo.jpeg).catch(() => null);
-      if (id) update((l) => [...l, { id, draft: Draft.withExtracted(emptyDraft(), colors) }]);
-      else {
+      if (id) {
+        sizes.set(photo.jpeg.size, [...(sizes.get(photo.jpeg.size) ?? []), id]);
+        update((l) => [...l, { id, draft: Draft.withExtracted(emptyDraft(), colors) }]);
+      } else {
         missed.noRoom += 1 + queue.length; // the device is full: the others would not fit either
         queue = [];
       }

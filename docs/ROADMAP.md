@@ -46,6 +46,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   Google sign-in is not offered in it, and links in emails open in the browser, so a new password is chosen there. The signing key is not in the repository.
 - **Many photos at once** (`src/ui/batch.ts`, `src/ui/screens/AddMany.tsx`): choose any number, tap all of one kind in a grid, say what they are, save
   the lot. They wait in the browser's storage until sorted, also after the app was closed.
+  A photo that is there already is left out.
 
 ## Next
 

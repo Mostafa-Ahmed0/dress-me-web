@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addItem, getItem } from '../../data/db';
 import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
-import { addPhotos, tidy, useArriving, usePieces } from '../batch';
+import { addPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
 import { clearByItself } from '../clear';
 import { Confirm, Icon, Loading, TopBar } from '../components';
 import { Draft, emptyDraft, type ItemDraft } from '../draft';
@@ -20,9 +20,8 @@ export function AddItemScreen({ photo }: { photo?: string }) {
   const arriving = useArriving();
   useEffect(() => void tidy(), []);
   const add = async (files: File[]) => {
-    const { unopened, noRoom } = await addPhotos(files);
-    const n = unopened + noRoom;
-    if (n) toast(`${n === 1 ? '1 photo' : `${n} photos`} couldn't be ${noRoom ? 'stored: this device is full' : 'opened'}.`);
+    const missed = missedText(await addPhotos(files));
+    if (missed) toast(missed);
   };
   const open = pieces.find((p) => p.id === photo);
   if (open) return <PieceScreen piece={open} />;

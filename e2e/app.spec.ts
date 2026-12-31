@@ -710,10 +710,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('many photos: sorted later, removed, and saved a part at a time', async () => {
-    const photo = (name: string) => ({ name, mimeType: 'image/png', buffer: readFileSync(QA(name)) });
+    const photo = async (colour: string) => ({ name: `${colour}.png`, mimeType: 'image/png', buffer: Buffer.from((await page.evaluate((c) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });
+      const g = canvas.getContext('2d')!;
+      g.fillStyle = '#eee'; g.fillRect(0, 0, 300, 400);
+      g.fillStyle = c; g.fillRect(70, 80, 160, 240);
+      return canvas.toDataURL();
+    }, colour)).split(',')[1], 'base64') });
+    const [grey, blue, navy] = [await photo('#888888'), await photo('#4a6a90'), await photo('#1b2a4a')];
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: 'Add item' }).click();
-    await page.getByTestId('gallery-input').setInputFiles([photo('08_grey_tee_light.png'), { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') }, photo('04_jeans_wood.png'), photo('01_navy_jumper_light.png')]);
+    await page.getByTestId('gallery-input').setInputFiles([grey, { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') }, blue, navy]);
     const toSort = page.getByRole('list', { name: 'Photos to sort' }).getByRole('button');
     await expect(page.locator('.snackbar')).toHaveText("1 photo couldn't be opened.");
     await expect(toSort).toHaveCount(3);
@@ -734,7 +741,8 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Save 1 item' }).click();
     await expect(page.locator('.snackbar')).toHaveText('Saved 1 item. 1 photo left to sort.');
     // More can join those that wait.
-    await page.getByTestId('gallery-input').setInputFiles(photo('05_black_shoes_light.png'));
+    await page.getByTestId('gallery-input').setInputFiles([grey, blue, await photo('#111111')]); // of which one is saved and one waits already
+    await expect(page.locator('.snackbar')).toHaveText('2 photos were left out: you added them before.');
     await expect(toSort).toHaveCount(2);
     await page.getByRole('button', { name: 'Select all' }).click();
     await page.getByRole('button', { name: 'Choose kind (2)' }).click();

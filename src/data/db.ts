@@ -161,6 +161,21 @@ export async function keepPhoto(photo: Blob): Promise<string> {
   await (await db()).put('images', image);
   return image.id;
 }
+/** The size of every stored photo, with the ids of those that have it. Reads one at a time: there may be hundreds. */
+export async function photoSizes(): Promise<Map<number, string[]>> {
+  const sizes = new Map<number, string[]>();
+  for (let c = await (await db()).transaction('images').store.openCursor(); c; c = await c.continue()) {
+    const size = c.value.bytes?.byteLength ?? c.value.blob?.size ?? 0;
+    sizes.set(size, [...(sizes.get(size) ?? []), c.value.id]);
+  }
+  return sizes;
+}
+export async function samePhoto(id: string, photo: Blob): Promise<boolean> {
+  const stored = await getImage(id);
+  if (stored?.size !== photo.size) return false;
+  const [a, b] = (await Promise.all([stored.arrayBuffer(), photo.arrayBuffer()])).map((x) => new Uint8Array(x));
+  return a.every((x, i) => x === b[i]);
+}
 export async function dropPhotos(ids: string[]): Promise<void> {
   const tx = (await db()).transaction('images', 'readwrite');
   await Promise.all(ids.map((id) => tx.store.delete(id)));
