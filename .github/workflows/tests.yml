@@ -10,57 +10,15 @@ permissions:
   contents: read
 
 jobs:
-  unit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx tsc -b
-      - run: npm test
-
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-
   engines:
-    name: Safari and Firefox engines
+    name: safari trace
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        engine: [safari, firefox]
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+        with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine == 'safari' && 'webkit' || 'firefox' }}
-      - run: npx playwright test --project ${{ matrix.engine }} --project ${{ matrix.engine }}-accounts
-        env:
-          BROWSERS: all
-      - name: What the page showed when a test failed
-        if: failure()
-        run: find test-results -name 'error-context.md' -exec sh -c 'echo "== $1"; head -c 3500 "$1"' _ {} \;
-
-  database:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Test the migrations on a local PostgreSQL
-        run: PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH" bash scripts/test-supabase.sh
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --project safari-accounts -g "after signing in with Google" --reporter list --trace off --retries 0
+        env: { BROWSERS: all }

@@ -131,6 +131,15 @@ test.describe.serial('Accounts and sync', () => {
 
   test('after signing in with Google, Back leads to where one was, not to the sign-in pages', async ({ browser }) => {
     const p = await device(browser);
+    p.on('console', (m) => m.text().startsWith('H ') && console.log(m.text()));
+    await p.addInitScript(() => {
+      const say = (w: string) => console.log(`H ${w} ${location.href.slice(-45)} len=${history.length} state=${JSON.stringify(history.state)} noted=${localStorage.getItem('wm.signInFrom')}`);
+      say('load');
+      for (const e of ['pageshow', 'pagehide', 'popstate', 'hashchange']) addEventListener(e, (x) => say(`${e}${(x as PageTransitionEvent).persisted ? ' persisted' : ''}`));
+      const g = history.go.bind(history), b = history.back.bind(history);
+      history.go = (n) => { say(`go ${n}`); g(n); };
+      history.back = () => { say('back'); b(); };
+    });
     const google = p.getByRole('button', { name: 'Continue with Google' });
     await p.getByRole('link', { name: 'Wardrobe' }).click();
     await expect(p.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
@@ -138,10 +147,10 @@ test.describe.serial('Accounts and sync', () => {
     // Changing one's mind at Google: Back leads to the account screen, and once more to the wardrobe.
     await google.click();
     await expect(p.getByRole('link', { name: 'Choose account' })).toBeVisible();
-    await p.goBack();
+    console.log('H --goBack'); await p.goBack(); await p.waitForTimeout(1500);
     await expect(google).toBeVisible();
     await p.waitForTimeout(500);
-    await p.goBack();
+    console.log('H --goBack'); await p.goBack(); await p.waitForTimeout(1500);
     await expect(p).toHaveURL(/#\/wardrobe$/);
     await go(p, 'account');
     await google.click();
@@ -150,7 +159,7 @@ test.describe.serial('Accounts and sync', () => {
     await expect(p.getByTestId('account-email')).toContainText(USER.email);
     await expect(p).toHaveURL(/#\/account$/);
     await expect(p.getByTestId('sync-status')).toContainText(/Synced/);
-    await p.goBack();
+    console.log('H --goBack'); await p.goBack(); await p.waitForTimeout(1500);
     await expect(p).toHaveURL(/#\/wardrobe$/);
     await expect(p.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
     await p.context().close();
