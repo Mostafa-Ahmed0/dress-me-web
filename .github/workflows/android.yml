@@ -15,6 +15,13 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - phone: default # without Google's services, which update themselves meanwhile and end apps that use them
+          - phone: google_apis # with Chrome, for the sign-in only
+            only: signs in with Google
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -25,13 +32,13 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Start the emulator # without Google's services, which update themselves meanwhile and end apps that use them
+      - name: Start the emulator
         run: |
           echo ANDROID_AVD_HOME=$HOME/.android/avd >> $GITHUB_ENV
           export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
           S=$ANDROID_HOME/cmdline-tools/latest/bin
-          yes | $S/sdkmanager --install 'system-images;android-34;google_apis;x86_64' emulator platform-tools > /dev/null
-          echo no | $S/avdmanager create avd -n phone -k 'system-images;android-34;google_apis;x86_64' -d pixel_5
+          yes | $S/sdkmanager --install 'system-images;android-34;${{ matrix.phone }};x86_64' emulator platform-tools > /dev/null
+          echo no | $S/avdmanager create avd -n phone -k 'system-images;android-34;${{ matrix.phone }};x86_64' -d pixel_5
           nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back virtualscene > emulator.log 2>&1 &
       - name: Build the app
         working-directory: android
@@ -41,10 +48,12 @@ jobs:
           ls -l app/build/outputs/apk/*/
       - uses: actions/upload-artifact@v7
         with:
-          name: apk
+          name: apk-${{ matrix.phone }}
           path: android/app/build/outputs/apk
       - run: npm ci && npm run build
       - name: Use the app
+        env:
+          ONLY: ${{ matrix.only }}
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
@@ -57,5 +66,5 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shots
+          name: shots-${{ matrix.phone }}
           path: android/build/shots

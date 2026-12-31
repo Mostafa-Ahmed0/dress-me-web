@@ -40,8 +40,11 @@ const tap = async (what, test) => {
 };
 const back = () => sh('input keyevent 4');
 let failed = 0;
+const CHROME = 'signs in with Google'; // needs a phone with Chrome
+const { ONLY } = process.env;
 /** One thing a person does. The next ones are tried even if it fails. */
 async function step(name, f) {
+  if (ONLY ? !name.startsWith(ONLY) : name.startsWith(CHROME)) return;
   try {
     await f();
     console.log('ok  ', name);
