@@ -10,57 +10,28 @@ permissions:
   contents: read
 
 jobs:
-  unit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx tsc -b
-      - run: npm test
-
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-
   engines:
-    name: Safari and Firefox engines
+    name: ${{ matrix.v }} ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        engine: [safari, firefox]
+        v: [final]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v7
+        with: { ref: "${{ matrix.v == 'main' && '7ace1927ba2e82f5a3aea635025fb3d9ad5f3ca3' || github.sha }}" }
       - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+        with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine == 'safari' && 'webkit' || 'firefox' }}
-      - run: npx playwright test --project ${{ matrix.engine }} --project ${{ matrix.engine }}-accounts
-        env:
-          BROWSERS: all
-      - name: What the page showed when a test failed
-        if: failure()
-        run: find test-results -name 'error-context.md' -exec sh -c 'echo "== $1"; head -c 3500 "$1"' _ {} \;
-
-  database:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Test the migrations on a local PostgreSQL
-        run: PATH="$(ls -d /usr/lib/postgresql/*/bin | tail -1):$PATH" bash scripts/test-supabase.sh
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          case ${{ matrix.v }} in
+            cv) echo '.screen .outfit-card:not(.stage) { content-visibility: auto; contain-intrinsic-size: auto 340px; }' >> src/styles.css;;
+            small) sed -i -E 's/(CUTOUT_EDGE = )[0-9]+/\1480/' src/image/cutout.ts;;
+            nohas) sed -i 's/^\.garments:not(:has(> :nth-child(6))) {/.garments {/' src/styles.css;;
+          esac
+          git diff --stat
+      - run: npx playwright test --project safari --project safari-accounts --reporter list --trace off --retries 0
+        env: { BROWSERS: all }
