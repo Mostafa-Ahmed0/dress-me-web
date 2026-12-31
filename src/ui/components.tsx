@@ -5,88 +5,36 @@ import {
   type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason, type Slot,
 } from '../engine/model';
 import { components, cssColor, isUnscored, matchesSearch, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
-import { go, toast, usePictureUrl } from './store';
+import { go, hasCutout, toast, usePictureUrl } from './store';
+import { FILLED, LINES } from './icons';
+import { layOut, outfitName } from './lay';
 import { shareOutfit } from './collage';
 import { calm } from './motion';
 import { isJustWorn } from './wear';
 import { install, useInstall } from './keep';
 
-// ---------------------------------------------------------------- icons (inline, no icon font)
-
-const P: Record<string, string> = {
-  wardrobe: 'M12 3a2.5 2.5 0 0 0-1 4.8V9L3.6 14.3A1.8 1.8 0 0 0 4.6 17.6h14.8a1.8 1.8 0 0 0 1-3.3L13 9V8a1 1 0 0 0-1-1 .9.9 0 1 1 .9-.9h2A2.9 2.9 0 0 0 12 3Zm0 7.6 6.6 5H5.4Z',
-  today: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5 1 3h-2Zm0 20-1-3h2ZM2 12l3-1v2Zm20 0-3 1v-2ZM4.9 4.9l2.8 1.4-1.4 1.4Zm14.2 14.2-2.8-1.4 1.4-1.4ZM4.9 19.1l1.4-2.8 1.4 1.4Zm14.2-14.2-1.4 2.8-1.4-1.4Z',
-  suggestions: 'M12 2l2.4 6.6L21 9l-5.2 4.2L17.6 20 12 16.3 6.4 20l1.8-6.8L3 9l6.6-.4Z',
-  profile: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z',
-  back: 'M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20Z',
-  camera: 'M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3Zm3 5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
-  gallery: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 13h16l-5-6.5-3.8 5-2.7-3.2Z',
-  plus: 'M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7Z',
-  heart: 'M12 21 10.6 19.7C5.4 15 2 12 2 8.3 2 5.3 4.4 3 7.4 3c1.7 0 3.4.8 4.6 2.1A6.2 6.2 0 0 1 16.6 3C19.6 3 22 5.3 22 8.3c0 3.7-3.4 6.7-8.6 11.4Z',
-  heartOutline: 'M16.6 3c-1.7 0-3.4.8-4.6 2.1A6.2 6.2 0 0 0 7.4 3C4.4 3 2 5.3 2 8.3c0 3.7 3.4 6.7 8.6 11.4L12 21l1.4-1.3C18.6 15 22 12 22 8.3 22 5.3 19.6 3 16.6 3Zm-4.5 15.2h-.2C7.1 13.9 4 11.1 4 8.3 4 6.3 5.5 5 7.4 5c1.5 0 3 1 3.6 2.4h2C13.6 6 15.1 5 16.6 5 18.5 5 20 6.3 20 8.3c0 2.8-3.1 5.6-7.9 9.9Z',
-  edit: 'M3 17.2V21h3.8L17.8 10l-3.8-3.8ZM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8Z',
-  trash: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14Z',
-  sparkle: 'M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z',
-  share: 'M12 2 7 7l1.4 1.4L11 5.8V15h2V5.8l2.6 2.6L17 7Zm-7 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9h-2v9H7v-9Z',
-  bookmark: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z',
-  bookmarkOutline: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Zm1 2v12.6l5-2.9 5 2.9V5Z',
-  next: 'M9 5.400 7.600 6.800 12.800 12l-5.200 5.200L9 18.600 15.600 12Z',
-  up: 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6Z',
-  down: 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6Z',
-  thumbUp: 'M2 21h4V9H2Zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 1 6.6 7.6C6.2 8 6 8.5 6 9v10a2 2 0 0 0 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7Z',
-  thumbDown: 'M22 3h-4v12h4ZM2 14a2 2 0 0 0 2 2h6.3l-1 4.6v.3c0 .4.2.8.4 1.1l1.1 1 6.6-6.6c.4-.4.6-.9.6-1.4V5a2 2 0 0 0-2-2H7c-.8 0-1.5.5-1.8 1.2l-3 7.1c-.1.2-.2.5-.2.7Z',
-  info: 'M11 7h2v2h-2Zm0 4h2v6h-2Zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z',
-  warning: 'M1 21h22L12 2Zm12-3h-2v-2h2Zm0-4h-2v-4h2Z',
-  place: 'M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z',
-  search: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
-  refresh: 'M17.7 6.3A8 8 0 1 0 19.7 14h-2.1A6 6 0 1 1 12 6c1.7 0 3.1.7 4.2 1.8L13 11h7V4Z',
-  thermo: 'M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0Zm-3-9a1 1 0 0 1 1 1v3h-2V5a1 1 0 0 1 1-1Z',
-  location: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.9 3A9 9 0 0 0 13 3.1V1h-2v2.1A9 9 0 0 0 3.1 11H1v2h2.1a9 9 0 0 0 7.9 7.9V23h2v-2.1a9 9 0 0 0 7.9-7.9H23v-2ZM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z',
-  close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12Z',
-  sort: 'M3 18h6v-2H3Zm0-12v2h18V6Zm0 7h12v-2H3Z',
-  check: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4Z',
-  palette: 'M12 3a9 9 0 0 0 0 18c.8 0 1.5-.7 1.5-1.5 0-.4-.2-.7-.4-1a1.5 1.5 0 0 1 1.1-2.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z',
-  picker: 'M20.7 5.6 18.4 3.3a1 1 0 0 0-1.4 0l-3.1 3.1-1.9-1.9-1.4 1.4 1.4 1.4L3 16.3V21h4.7l9-9 1.4 1.4 1.4-1.4-1.9-1.9 3.1-3.1a1 1 0 0 0 0-1.4ZM6.9 19H5v-1.9l8.1-8.1 1.9 1.9Z',
-  cloudOff: 'M19.4 10A7.5 7.5 0 0 0 12 4c-1.5 0-2.9.4-4 1.2l1.5 1.5A5.5 5.5 0 0 1 17.5 11v.5H19a3 3 0 0 1 1.1 5.8l1.5 1.5A5 5 0 0 0 19.4 10ZM3 5.3l2.8 2.7A6 6 0 0 0 6 20h11.7l2 2 1.3-1.3L4.3 4ZM7.7 10l8 8H6a4 4 0 0 1-.3-8h2Z',
-  lock: 'M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2Zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0Z',
-  download: 'M5 20h14v-2H5Zm14-11h-4V3H9v6H5l7 7Z',
-  upload: 'M5 20h14v-2H5Zm4-4h6v-6h4l-7-7-7 7h4Z',
-  hanger: 'M12 4a2.5 2.5 0 0 0-1 4.8V10L3 15.8A1.2 1.2 0 0 0 3.7 18h16.6a1.2 1.2 0 0 0 .7-2.2L13 10V8.9a1 1 0 0 0-.4-.8.6.6 0 0 1-.1-.1A.6.6 0 1 1 13.1 7h2A3 3 0 0 0 12 4Zm0 8.2 5.9 4.3H6.1Z',
-  history: 'M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2 4.9l-1.4 1.4A9 9 0 1 0 13 3Zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8Z',
-  calendar: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14Zm0-12H5V6h14Z',
-  luggage: 'M17 6h-2V3a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2 1 1 0 0 0 2 0h6a1 1 0 0 0 2 0 2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Zm-6-2h2v2h-2Zm-2 14H8V9h1Zm3.5 0h-1V9h1Zm3.5 0h-1V9h1Z',
-  cloud: 'M19.4 10A7.5 7.5 0 0 0 5.4 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10Z',
-  plan: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V9h14Zm-8.4-2.2-3.4-3.4 1.4-1.4 2 2 4.6-4.6 1.4 1.4Z',
-  sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 1h2v3h-2Zm0 19h2v3h-2ZM1 11h3v2H1Zm19 0h3v2h-3ZM3.5 4.9 4.9 3.5 7 5.6 5.6 7ZM17 18.4l1.4-1.4 2.1 2.1-1.4 1.4ZM17 5.6l2.1-2.1 1.4 1.4L18.4 7ZM3.5 19.1 5.6 17 7 18.4l-2.1 2.1Z',
-  partly: 'M8 2h1.6v2.4H8ZM1.8 8.2h2.4v1.6H1.8ZM3 3.9l1.1-1.1 1.7 1.7-1.1 1.1Zm9 .6 1.7-1.7 1.1 1.1-1.7 1.7ZM5 9a3.9 3.9 0 0 1 7.2-2 7 7 0 0 0-5.7 4.6A3.9 3.9 0 0 1 5 9Zm14.6 4.3A5.7 5.7 0 0 0 9 11.8 4.6 4.6 0 0 0 9.4 21h9.5a3.9 3.9 0 0 0 .7-7.7Z',
-  fog: 'M19.4 7.5A7.5 7.5 0 0 0 5.4 6 5.5 5.5 0 0 0 2 11h20a4.6 4.6 0 0 0-2.6-3.5ZM3 13h18v2H3Zm3 4h15v2H6Zm-3 4h12v2H3Z',
-  rain: 'M19.4 7A7.5 7.5 0 0 0 5.4 5 5.7 5.7 0 0 0 6.5 16H18a4.5 4.5 0 0 0 1.4-9ZM7 17.5l1.8.7-1.5 4-1.8-.7Zm5 0 1.8.7-1.5 4-1.8-.7Zm5 0 1.8.7-1.5 4-1.8-.7Z',
-  snow: 'M19.4 7A7.5 7.5 0 0 0 5.4 5 5.7 5.7 0 0 0 6.5 16H18a4.5 4.5 0 0 0 1.4-9ZM7 18a1.4 1.4 0 1 1 0 2.8A1.4 1.4 0 0 1 7 18Zm5 1.700a1.400 1.400 0 1 1 0 2.800 1.400 1.400 0 0 1 0-2.800ZM17 18a1.400 1.400 0 1 1 0 2.800 1.400 1.400 0 0 1 0-2.800Z',
-  storm: 'M19.4 7A7.5 7.5 0 0 0 5.4 5 5.7 5.7 0 0 0 6.500 16H9l2.500-4h4l-2 4H18a4.500 4.500 0 0 0 1.400-9ZM11.600 13.500 8.500 18.500h3L10 23l5.500-6h-3.200l1.700-3.500Z',
-  account: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 14a8 8 0 0 1-6-2.8c.1-2 4-3.1 6-3.1s5.9 1.1 6 3.1A8 8 0 0 1 12 20Z',
-};
-
-export function Icon({ name, size = 22, className }: { name: keyof typeof P | string; size?: number; className?: string }) {
+export function Icon({ name, size = 24, className }: { name: string; size?: number; className?: string }) {
+  const line = LINES[name];
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d={P[name] ?? ''} fill="currentColor" />
+    <svg className={'icon ' + (className ?? '')} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={line ?? FILLED[name] ?? ''} fill={line ? 'none' : 'currentColor'} stroke="currentColor" strokeWidth={size < 20 ? 2 : 1.7} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
 // ---------------------------------------------------------------- layout
 
-export function TopBar({ title, over, onBack, actions }: { title: string; /** A small line above the title. */ over?: string; onBack?: () => void; actions?: ReactNode }) {
+/** A tab has a large title that scrolls away; a screen below it a bar that stays. [clear]: only its round buttons show. */
+export function TopBar({ title, onBack, actions, clear }: { title: string; onBack?: () => void; actions?: ReactNode; clear?: boolean }) {
   return (
-    <header className={'topbar' + (onBack ? ' sub' : '') + (over ? ' dated' : '')}>
+    <header className={'topbar' + (onBack ? ' sub' : '') + (clear ? ' clear' : '')}>
       {onBack && (
         <button className="icon-btn" onClick={onBack} aria-label="Back">
           <Icon name="back" />
         </button>
       )}
       <div className="topbar-title">
-        {over && <p className="body-s muted">{over}</p>}
-        <h1>{title}</h1>
+        {!clear && <h1>{title}</h1>}
       </div>
       <div className="topbar-actions">{actions}</div>
     </header>
@@ -201,21 +149,12 @@ export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: str
   );
 }
 
-export function ItemThumb({ item, showDetails = true, onClick }: { item: ClothingItem; showDetails?: boolean; onClick?: () => void }) {
+export function ItemThumb({ item, onClick, style }: { item: ClothingItem; onClick?: () => void; style?: CSSProperties }) {
   return (
-    <button data-item={item.id} className={'thumb' + (item.away ? ' away' : '')} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
+    <button data-item={item.id} style={style} className={'thumb' + (item.away ? ' away' : '')} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
-      {showDetails && (
-        <span className="thumb-text">
-          <span className="thumb-name">{displayName(item)}</span>{' '}
-          <span className="thumb-sub">
-            {item.colors.length > 0 && <span className="dots" aria-hidden="true">{item.colors.slice(0, 3).map((c, i) => <span key={i} style={{ background: cssColor(c.argb) }} />)}</span>}
-            {item.colors.length ? nameOf(item.colors[0].argb) : SLOT_NAME[itemSlot(item)]}
-          </span>
-        </span>
-      )}
-      {item.away && showDetails && <>{' '}<span className="thumb-away label-s">In the wash</span></>}
+      {item.away && <span className="thumb-away label-s">In the wash</span>}
     </button>
   );
 }
@@ -453,7 +392,7 @@ export function ReasonList({ reasons }: { reasons: ScoreReason[] }) {
   );
 }
 
-function ShareButton({ outfit }: { outfit: Outfit }) {
+function ShareButton({ outfit, small }: { outfit: Outfit; small?: boolean }) {
   const [busy, setBusy] = useState(false);
   const share = async () => {
     setBusy(true);
@@ -464,83 +403,146 @@ function ShareButton({ outfit }: { outfit: Outfit }) {
     }
     setBusy(false);
   };
-  return <button className="btn text small" disabled={busy} aria-label="Share this outfit as a picture" onClick={() => void share()}><Icon name="share" size={18} /> Share</button>;
+  return <button className={'btn ' + (small ? 'text small' : 'action')} disabled={busy} aria-label="Share this outfit as a picture" onClick={() => void share()}><Icon name="share" size={small ? 18 : 24} /> Share</button>;
 }
 
-export function OutfitCard({ outfit, title, hero, saved, onToggleSave, wornToday, onToggleWorn, rating, footer, maxCollapsed = 3 }: {
+/** The pieces without background lie free, as on a bed; as long as one still is a photo, all are tiles. */
+export function Look({ items, plain }: { items: ClothingItem[]; /** Pictures only, nothing to tap. */ plain?: boolean }) {
+  const free = items.every((i) => hasCutout(i.imageId));
+  const places = free ? layOut(items.map(itemSlot)) : [];
+  return (
+    <div className={'look ' + (free ? 'free' : 'tiled')} data-n={Math.min(7, items.length)}>
+      {items.map((it, k) => {
+        const p = places[k];
+        const style = p && { left: `${p.x}%`, top: `${p.y}%`, width: `${p.w}%`, height: `${p.h}%`, rotate: `${p.r}deg` };
+        return plain ? <span key={it.id} className="look-piece" style={style}><Photo imageId={it.imageId} alt={displayName(it)} /></span> : <ItemThumb key={it.id} item={it} style={style} />;
+      })}
+    </div>
+  );
+}
+
+type Rating = { liked: boolean | null; onRate: (liked: boolean | null) => void };
+const Thumb = ({ rating, like }: { rating: Rating; like: boolean }) => (
+  <button className={'icon-btn thumb-btn' + (rating.liked === like ? ' on' : '')} aria-pressed={rating.liked === like} aria-label={like ? 'Like this outfit' : 'Not for me'}
+    onClick={() => rating.onRate(rating.liked === like ? null : like)}><Icon name={like ? 'thumbUp' : 'thumbDown'} /></button>
+);
+
+/** What makes the weather or the colours right, in one line. */
+const why = (score: Outfit['score']) => (score.reasons.find((r) => /°/.test(r.text)) ?? score.reasons.find((r) => r.impact === 'POSITIVE') ?? score.reasons[0])?.text;
+
+/** One outfit that fills the screen: the clothes, its name, one button. Everything else is a tap on the name away. */
+export function OutfitStage({ outfit, title, saved, onToggleSave, wornToday, onToggleWorn, rating }: {
+  outfit: Outfit; title: string; saved: boolean; onToggleSave: () => void; wornToday?: boolean; onToggleWorn?: () => void; rating?: Rating;
+}) {
+  const [open, setOpen] = useState(false);
+  const items = orderedItems(outfit);
+  const name = outfitName(items);
+  const scored = !isUnscored(outfit.score);
+  const missing = missingText(outfit);
+  const pal = palette(outfit);
+  const celebrate = wornToday && isJustWorn(outfitKey(outfit));
+  return (
+    <article className="outfit-card stage" data-key={outfitKey(outfit)} aria-label={title}>
+      <Look items={items} />
+      <div className="stage-text">
+        <h2><button aria-haspopup="dialog" onClick={() => setOpen(true)}>{name}<span className="hidden-text">, details</span> <Icon name="next" size={16} /></button></h2>
+        {missing ? <p className="error-text">{missing}, so not a full outfit yet</p> : <p className="muted">{why(outfit.score)}</p>}
+      </div>
+      {wornToday != null && onToggleWorn && (
+        <div className="wear-row">
+          {celebrate && <Burst colors={pal} />}
+          {rating && <Thumb rating={rating} like={false} />}
+          <button className={'btn wear ' + (wornToday ? 'tonal' : 'filled') + (celebrate ? ' just-worn' : '')} aria-pressed={wornToday} onClick={onToggleWorn}>
+            {wornToday && <Icon name="check" size={20} />} {wornToday ? 'Worn today' : 'Wear this'}
+          </button>
+          {rating && <Thumb rating={rating} like />}
+        </div>
+      )}
+      {open && (
+        <Sheet title={name} onClose={() => setOpen(false)}>
+          <div className="row center-v gap12">
+            {scored && <ScoreBadge total={outfit.score.total} />}
+            <p className="grow">{[scored ? scoreLabel(outfit.score.total) : null, pieceCount(outfit)].filter(Boolean).join(', ')}</p>
+          </div>
+          {pal.length > 0 && <ColorBar colors={pal} height={8} label="Colour palette of the outfit" />}
+          <ReasonList reasons={outfit.score.reasons} />
+          {scored && <Breakdown score={outfit.score} />}
+          <div className="actions">
+            <button className="btn action" onClick={onToggleSave} aria-pressed={saved}><Icon name={saved ? 'bookmark' : 'bookmarkOutline'} /> {saved ? 'Remove from saved outfits' : 'Save outfit'}</button>
+            <ShareButton outfit={outfit} />
+          </div>
+        </Sheet>
+      )}
+    </article>
+  );
+}
+
+function Breakdown({ score, id }: { score: Outfit['score']; id?: string }) {
+  return (
+    <div id={id} className="breakdown">
+      {components(score).length === 0 && <p className="body-s muted">No detailed breakdown for this outfit.</p>}
+      {components(score).map(([label, v]) => {
+        const pct = Math.round(v * 100);
+        return (
+          <div key={label} aria-label={`${label} ${pct} percent`} role="group">
+            <div className="row"><span className="grow">{label}</span><span>{pct}%</span></div>
+            <div className="bar"><span style={{ width: `${pct}%` }} /></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onToggleWorn, rating, footer, maxCollapsed = 3 }: {
   outfit: Outfit; title?: string;
-  /** Shows the pieces as one large picture. */
-  hero?: boolean;
   saved?: boolean; onToggleSave?: () => void;
   /** Wear log: whether exactly this outfit is logged for today, and the toggle. */
   wornToday?: boolean; onToggleWorn?: () => void;
   /** Thumbs: tapping the one that is set takes it back. */
-  rating?: { liked: boolean | null; onRate: (liked: boolean | null) => void };
+  rating?: Rating;
   footer?: ReactNode; maxCollapsed?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const score = outfit.score;
   const scored = !isUnscored(score);
   const missing = missingText(outfit);
-  const pal = palette(outfit);
   const regionId = useId();
   const celebrate = wornToday && isJustWorn(outfitKey(outfit));
-  const pieces = orderedItems(outfit).map((it) => <ItemThumb key={it.id} item={it} showDetails={false} />);
-  const save = saved != null && onToggleSave && (
-    <button className="icon-btn" onClick={onToggleSave} aria-pressed={saved} aria-label={saved ? 'Remove from saved outfits' : 'Save outfit'}>
-      <Icon name={saved ? 'bookmark' : 'bookmarkOutline'} />
-    </button>
-  );
-  const thumbs = rating && (
-    <span className="row">
-      <button className={'icon-btn thumb-btn' + (rating.liked === false ? ' on' : '')} aria-pressed={rating.liked === false} aria-label="Not for me"
-        onClick={() => rating.onRate(rating.liked === false ? null : false)}><Icon name="thumbDown" size={20} /></button>
-      <button className={'icon-btn thumb-btn' + (rating.liked === true ? ' on' : '')} aria-pressed={rating.liked === true} aria-label="Like this outfit"
-        onClick={() => rating.onRate(rating.liked === true ? null : true)}><Icon name="thumbUp" size={20} /></button>
-    </span>
-  );
-  const wear = ((wornToday != null && onToggleWorn) || (thumbs && !hero)) && (
-    <div className="wear-row">
-      {celebrate && <Burst colors={pal} />}
-      {wornToday != null && onToggleWorn && (
-        <button className={'btn grow ' + (wornToday ? 'tonal' : hero ? 'filled' : 'outlined') + (celebrate ? ' just-worn' : '')} aria-pressed={wornToday} onClick={onToggleWorn}>
-          <Icon name={wornToday ? 'check' : 'hanger'} size={20} /> {wornToday ? 'Worn today' : 'Wear today'}
-        </button>
-      )}
-      {!hero && thumbs}
-    </div>
-  );
-  const heading = (
-    <div className="grow">
-      {title && <h3 className="title-m">{title}</h3>}
-      <p className="body-s muted">{[scored ? scoreLabel(score.total) : null, pieceCount(outfit)].filter(Boolean).join(' · ')}</p>
-    </div>
-  );
+  const items = orderedItems(outfit);
   return (
     <article className="card outfit-card" data-key={outfitKey(outfit)} aria-label={title ?? 'Outfit'}>
-      {hero ? (
-        <>
-          <div className="look" data-n={Math.min(7, pieces.length)}>
-            {pieces}
-            {scored && <ScoreBadge total={score.total} />}
-            {save}
-          </div>
-          <div className="row center-v gap8">{heading}{thumbs}</div>
-          {wear}
-        </>
-      ) : (
-        <>
-          <div className="row center-v gap12">{scored && <ScoreBadge total={score.total} />}{heading}{save}</div>
-          <div className="garments">{pieces}</div>
-        </>
-      )}
+      <div className="row center-v gap12">
+        <div className="grow">
+          {title ? <h3 className="title-m">{title}</h3> : <p className="title-m">{outfitName(items)}</p>}
+          <p className="body-s muted">{[scored ? scoreLabel(score.total) : null, pieceCount(outfit)].filter(Boolean).join(', ')}</p>
+        </div>
+        {scored && <ScoreBadge total={score.total} />}
+        {saved != null && onToggleSave && (
+          <button className="icon-btn" onClick={onToggleSave} aria-pressed={saved} aria-label={saved ? 'Remove from saved outfits' : 'Save outfit'}>
+            <Icon name={saved ? 'bookmark' : 'bookmarkOutline'} />
+          </button>
+        )}
+      </div>
+      <div className="garments">{items.map((it) => <ItemThumb key={it.id} item={it} />)}</div>
       {missing && (
         <p className="row gap8 center-v error-text label-l">
           <Icon name="warning" size={16} /> {missing}, so not a full outfit yet
         </p>
       )}
-      {pal.length > 0 && <ColorBar colors={pal} height={8} label="Colour palette of the outfit" />}
       {score.reasons.length > 0 && <ReasonList reasons={expanded ? score.reasons : score.reasons.slice(0, maxCollapsed)} />}
+      {((wornToday != null && onToggleWorn) || rating) && (
+        <div className="wear-row">
+          {celebrate && <Burst colors={palette(outfit)} />}
+          {rating && <Thumb rating={rating} like={false} />}
+          {wornToday != null && onToggleWorn && (
+            <button className={'btn wear ' + (wornToday ? 'tonal' : 'filled') + (celebrate ? ' just-worn' : '')} aria-pressed={wornToday} onClick={onToggleWorn}>
+              {wornToday && <Icon name="check" size={20} />} {wornToday ? 'Worn today' : 'Wear this'}
+            </button>
+          )}
+          {rating && <Thumb rating={rating} like />}
+        </div>
+      )}
       <div className="row center-v">
         {scored && (
           <button className="btn text small" aria-expanded={expanded} aria-controls={regionId} onClick={() => setExpanded(!expanded)}>
@@ -548,27 +550,9 @@ export function OutfitCard({ outfit, title, hero, saved, onToggleSave, wornToday
           </button>
         )}
         <span className="grow" />
-        <ShareButton outfit={outfit} />
+        <ShareButton outfit={outfit} small />
       </div>
-      {scored && (
-        <>
-          {expanded && (
-            <div id={regionId} className="breakdown">
-              {components(score).length === 0 && <p className="body-s muted">No detailed breakdown for this outfit.</p>}
-              {components(score).map(([label, v]) => {
-                const pct = Math.round(v * 100);
-                return (
-                  <div key={label} aria-label={`${label} ${pct} percent`} role="group">
-                    <div className="row"><span className="grow">{label}</span><span>{pct}%</span></div>
-                    <div className="bar"><span style={{ width: `${pct}%` }} /></div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
-      {!hero && wear}
+      {expanded && <Breakdown score={score} id={regionId} />}
       {footer && <div className="card-footer">{footer}</div>}
     </article>
   );
@@ -604,7 +588,7 @@ export function GapCard({ gap }: { gap: GapSuggestion }) {
           <p className="label-l muted">Completes this outfit</p>
           <div className="row gap6 center-v scroll-x">
             {orderedItems(o).map((it) => (
-              <div className="mini" key={it.id}><ItemThumb item={it} showDetails={false} /></div>
+              <div className="mini" key={it.id}><ItemThumb item={it} /></div>
             ))}
             <Icon name="plus" className="muted" />
             <span className="mini mini-gap" role="img" aria-label={`Plus the suggested ${gapTitle(gap)}`}>

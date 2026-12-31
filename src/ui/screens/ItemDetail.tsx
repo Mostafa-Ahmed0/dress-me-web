@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, dominantColor, itemSlot } from '../../engine/model';
+import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, dominantColor, itemSlot, wearable, type ClothingItem } from '../../engine/model';
 import { deleteItem, getImage, getItem, replacePhoto, setAway, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto, photoPixels } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { relativeDay, wearStats } from '../wear';
-import { ColorBar, Confirm, EmptyState, Icon, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
+import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
 import { warmthLabel } from '../format';
+import { clearByItself, keepPhotos } from '../clear';
 import { useTint } from '../motion';
-import { back, changeCutout, go, hasCutout, toast, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
+import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, ReviewForm, type ItemDraft } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
@@ -67,6 +68,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
     }
   };
 
+  const worn = wearStats(data.wears).get(item.id);
   const attr = (label: string, value: string) => (
     <div className="attr" key={label}><span className="muted">{label}</span><span>{value}</span></div>
   );
@@ -77,6 +79,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
         <TopBar title="Edit item" onBack={() => setConfirmDiscard(true)} />
       ) : (
         <TopBar
+          clear
           title={displayName(item)}
           onBack={() => back()}
           actions={
@@ -85,7 +88,6 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 <Icon name={item.favorite ? 'heart' : 'heartOutline'} className={item.favorite ? 'primary' : ''} />
               </button>
               <button className="icon-btn" onClick={() => setEdit(Draft.from(item))} aria-label="Edit item"><Icon name="edit" /></button>
-              <button className="icon-btn" onClick={() => setConfirmDelete(true)} aria-label="Delete item"><Icon name="trash" /></button>
             </>
           }
         />
@@ -95,13 +97,12 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
           <ReviewForm photoUrl={url} draft={edit} onChange={(fn) => setEdit((d) => (d ? fn(d) : d))} colorsLoading={false} colorsFailed={false} onPickAt={pickAt} />
         ) : (
           <div className="col gap16">
-            <div className="col gap8">
-              <Photo imageId={item.imageId} alt={`Photo of ${displayName(item)}`} className="detail-photo" fit="contain" />
-              <div className="actions">
-                <CutOutButton key={item.imageId} imageId={item.imageId} />
-                <ChangePhotoButton id={item.id} />
-              </div>
+            <Photo imageId={item.imageId} alt={`Photo of ${displayName(item)}`} className="detail-photo" fit="contain" />
+            <div>
+              <h1 className="item-name">{displayName(item)}</h1>
+              <p className="muted item-worn">{worn ? `Worn ${worn.count === 1 ? 'once' : `${worn.count} times`}, last ${relativeDay(worn.last)}` : 'Not worn yet'}</p>
             </div>
+            <GoesWith item={item} data={data} />
             <section className="card">
               <h2>Colours</h2>
               {item.colors.length === 0 ? (
@@ -141,12 +142,13 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               {attr('Seasons', item.seasons.length === 0 ? 'Any season' : SEASONS.filter((s) => item.seasons.includes(s)).map((s) => SEASON_NAME[s]).join(', '))}
               {attr('Favourite', item.favorite ? 'Yes' : 'No')}
               {attr('Added', new Date(item.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }))}
-              {(() => {
-                const s = wearStats(data.wears).get(item.id);
-                return attr('Worn', s ? `${s.count} ${s.count === 1 ? 'time' : 'times'} · last ${relativeDay(s.last)}` : 'Not logged yet');
-              })()}
               </div>
             </section>
+            <div className="actions">
+              <CutOutButton key={item.imageId} imageId={item.imageId} />
+              <ChangePhotoButton id={item.id} />
+            </div>
+            <button className="btn danger" onClick={() => setConfirmDelete(true)}>Delete item</button>
           </div>
         )}
       </main>
@@ -158,7 +160,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               <button className="btn filled grow" onClick={saveEdit} disabled={!edit.category || saving}>{saving ? 'Saving…' : 'Save changes'}</button>
             </>
           ) : (
-            <button className="btn filled grow" onClick={() => go(`match/${item.id}`)}><Icon name="sparkle" /> Match this</button>
+            <button className="btn filled grow" onClick={() => go(`match/${item.id}`)}>Match this</button>
           )}
         </div>
       </footer>
@@ -179,6 +181,22 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   );
 }
 
+/** What the app would wear with it, one of a kind each, best first. */
+function GoesWith({ item, data }: { item: ClothingItem; data: AppData }) {
+  const weather = data.weather.override ?? data.weather.fetched;
+  const [found] = useAsync<ClothingItem[]>(`${data.rev}|${item.id}`, async () => {
+    const outfits = await engine.outfitsAround(item, wearable(data.items), { profile: data.profile, weather, targetFormality: null }, 10);
+    return [...new Map(outfits.flatMap((o) => o.items).filter((i) => i.id !== item.id).map((i) => [i.id, i])).values()].slice(0, 8);
+  }, '');
+  if (found.state !== 'ready' || !found.value.length) return null;
+  return (
+    <section aria-labelledby="with-h">
+      <h2 id="with-h" className="title-m">Goes with</h2>
+      <div className="shelf scroll-x">{found.value.map((i) => <ItemThumb key={i.id} item={i} />)}</div>
+    </section>
+  );
+}
+
 export const CUT_FAILED = "Couldn't load the tool for this. The first time, it needs an internet connection.";
 
 /** Takes another photo of the same garment. Its colours are only changed if the user wants that. */
@@ -191,6 +209,8 @@ function ChangePhotoButton({ id }: { id: number }) {
     try {
       const p = await importPhoto(file);
       await replacePhoto(id, p.jpeg);
+      const changed = await getItem(id);
+      if (changed) clearByItself(changed);
       const recolour = async () => {
         const colors = await engine.extractColors(p.analysis.pixels, p.analysis.width, p.analysis.height);
         const now = await getItem(id);
@@ -224,7 +244,7 @@ function CutOutButton({ imageId }: { imageId: string }) {
   useEffect(() => () => { if (cut) URL.revokeObjectURL(cut.url); }, [cut]);
   if (!canCutOut()) return null;
   if (hasCutout(imageId))
-    return <button className="btn action" onClick={() => changeCutout(imageId, null).catch(() => toast("Couldn't change the picture."))}><Icon name="gallery" size={18} /> Show the photo again</button>;
+    return <button className="btn action" onClick={() => changeCutout(imageId, null).then(() => keepPhotos([imageId])).catch(() => toast("Couldn't change the picture."))}><Icon name="gallery" size={18} /> Show the photo again</button>;
   const start = async () => {
     setBusy(true);
     try {

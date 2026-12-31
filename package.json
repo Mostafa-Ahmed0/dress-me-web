@@ -13,7 +13,7 @@
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/outfit": "6.0.1",
+    "@fontsource-variable/inter": "6.0.2",
     "@supabase/supabase-js": "2.121.0",
     "idb": "8.0.4",
     "onnxruntime-web": "1.31.1",

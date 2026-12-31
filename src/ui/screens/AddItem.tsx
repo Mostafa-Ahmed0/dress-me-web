@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { newItem } from '../../engine/model';
-import { addItem } from '../../data/db';
+import { addItem, getItem } from '../../data/db';
 import { importPhoto, photoPixels, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
+import { clearByItself } from '../clear';
 import { Confirm, Icon, Loading, TopBar } from '../components';
 import { back, go, toast, useUnsavedWork } from '../store';
 import { Draft, ReviewForm, emptyDraft, type ItemDraft } from './ReviewForm';
@@ -143,6 +144,7 @@ export function AddItemScreen() {
         }),
         photo.jpeg,
       );
+      void getItem(id).then((i) => i && clearByItself(i));
       if (myGen !== gen.current) return;
       const ids = [...saved, id];
       setSaved(ids);
@@ -183,9 +185,9 @@ export function AddItemScreen() {
           <div className="source-chooser">
             <Icon name="camera" size={64} className="primary" />
             <h2 className="headline-s">Add a garment</h2>
-            <p className="body-m muted">Lay it flat or hang it up against a plain background, in good light.</p>
+            <p className="body-m muted">Lay it flat or hang it up against a plain background, in good light. The app then takes the background away, right on this device.</p>
             <button className="btn filled wide" onClick={() => cameraRef.current?.click()}><Icon name="camera" /> Take photo</button>
-            <button className="btn outlined wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
+            <button className="btn tonal wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
             <p className="body-s muted">You can pick up to {MAX_BATCH} photos and review them one by one.</p>
           </div>
         )}

@@ -1,9 +1,10 @@
 // A round of outfits from the user's own clothes to say yes or no to, by swiping, with buttons or arrow keys.
 import { useEffect, useRef, useState } from 'react';
-import { FORMALITIES, FORMALITY_NAME, displayName, isComplete, type Formality, type Outfit } from '../../engine/model';
+import { FORMALITIES, FORMALITY_NAME, isComplete, type Formality, type Outfit } from '../../engine/model';
 import { rateOutfit } from '../../data/db';
 import { engine } from '../../worker/client';
-import { EmptyState, Icon, Loading, Photo, TopBar } from '../components';
+import { caption } from '../collage';
+import { EmptyState, Icon, Loading, Look, TopBar } from '../components';
 import { orderedItems } from '../format';
 import { calm } from '../motion';
 import { back, go, toast, type AppData } from '../store';
@@ -103,10 +104,8 @@ export function TasteScreen({ data }: { data: AppData }) {
             else { start.current = null; setDrag(0); }
           }}
           onPointerCancel={() => { start.current = null; setDrag(0); }}>
-          <div className="look" data-n={Math.min(7, card.outfit.items.length)}>
-            {orderedItems(card.outfit).map((i) => <Photo key={i.id} imageId={i.imageId} alt={displayName(i)} />)}
-          </div>
-          <p className="body-m">{orderedItems(card.outfit).map(displayName).join(', ')}</p>
+          <Look plain items={orderedItems(card.outfit)} />
+          <p className="body-m">{caption(orderedItems(card.outfit))}</p>
           {Math.abs(drag) > 20 && <span className={'taste-say ' + (drag > 0 ? 'yes' : 'no')} aria-hidden="true">{drag > 0 ? 'Like' : 'Not for me'}</span>}
         </div>
         <div className="row gap12">

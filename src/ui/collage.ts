@@ -48,7 +48,7 @@ export async function outfitPicture(outfit: Outfit): Promise<Blob> {
   const items = orderedItems(outfit);
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d')!;
-  const font = '500 34px "Outfit Variable", system-ui, sans-serif';
+  const font = '500 34px -apple-system, "Inter Variable", system-ui, sans-serif';
   await document.fonts?.load(font).catch(() => undefined);
   g.font = font;
   const lines = wrap(caption(items), W - 2 * PAD, 2, (s) => g.measureText(s).width);

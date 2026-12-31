@@ -51,7 +51,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
           <>
             <section className="card tonal">
               <div className="row gap12 center-v">
-                <div className="anchor-thumb"><ItemThumb item={anchor} showDetails={false} /></div>
+                <div className="anchor-thumb"><ItemThumb item={anchor} /></div>
                 <div className="col gap4 grow">
                   <h2 className="title-l">{displayName(anchor)}</h2>
                   <p className="body-m">{CATEGORY[anchor.category].displayName} · {FORMALITY_NAME[anchor.formality]}</p>

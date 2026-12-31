@@ -23,8 +23,12 @@ globalThis.addEventListener?.('popstate', (e) => {
 
 const PATIENCE_MS = 400;
 const NAME = 'garment';
-const thumbOf = (id: string) => document.querySelector<HTMLElement>(`.grid [data-item="${CSS.escape(id)}"] .photo`);
-/** The picture that is the same garment on both screens: its photo in the wardrobe and on its own page. */
+const inView = (e: Element) => {
+  const b = e.getBoundingClientRect();
+  return b.right > 1 && b.left < innerWidth - 1 && b.bottom > 0 && b.top < innerHeight;
+};
+const thumbOf = (id: string) => [...document.querySelectorAll<HTMLElement>(`:is(.grid, .look) [data-item="${CSS.escape(id)}"] .photo`)].find(inView) ?? null;
+/** The picture that is the same garment on both screens: in the wardrobe or an outfit, and on its own page. */
 const garment = (route: string, other: string) => {
   if (route.startsWith('item/')) return document.querySelector<HTMLElement>('main .detail-photo');
   return other.startsWith('item/') ? thumbOf(other.slice(5)) : null;

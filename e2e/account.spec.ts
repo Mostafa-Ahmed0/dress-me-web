@@ -79,7 +79,7 @@ test.describe.serial('Accounts and sync', () => {
   const server = new FakeSupabase();
   let one: Page;
   let two: Page;
-  const names = (p: Page) => p.locator('.thumb-name').allInnerTexts();
+  const names = (p: Page) => p.locator('.grid .thumb').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')!.split(',')[0]));
   const go = (p: Page, path: string) => p.evaluate((h) => { location.hash = h; }, `#/${path}`);
 
   async function device(browser: Browser) {

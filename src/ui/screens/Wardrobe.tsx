@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
 import { PROMPT_KEY, getFlag, setAway, setFlag } from '../../data/db';
 import { Chip, EmptyState, Icon, ItemThumb, Loading, TopBar, useDismiss } from '../components';
+import { CUT_FAILED } from './ItemDetail';
 import { colorSortKey, matchesSearch } from '../format';
 import { go, toast, type AppData } from '../store';
+import { clearBackgrounds, keepPhotos, openPhotos, setByItself, useClearing } from '../clear';
+import { canCutOut } from '../../image/cutoutClient';
 import { notKeptNow, remindLater, saveBackupFile } from '../keep';
 import { accountsConfigured, useAccount } from '../../sync/account';
 
@@ -47,6 +50,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useDismiss<HTMLDivElement>(sortOpen, () => setSortOpen(false));
   const [query, setQueryS] = useState<string>(() => readUi('wm.query', ''));
+  const [searching, setSearching] = useState(query !== '');
   const setQuery = (q: string) => (setQueryS(q), writeUi('wm.query', q));
   const setSlot = (s: Slot | null) => (setSlotS(s), writeUi('wm.slot', s));
   const setFav = (v: boolean) => (setFavS(v), writeUi('wm.fav', v));
@@ -78,7 +82,8 @@ export function WardrobeScreen({ data }: { data: AppData }) {
     <div className="screen">
       <TopBar
         title="Wardrobe"
-        actions={total > 0 && (
+        actions={total > 0 && (<>
+          {searchable && <button className="icon-btn" aria-label="Search" aria-expanded={searching} onClick={() => (setSearching(!searching), searching && setQuery(''))}><Icon name={searching ? 'close' : 'search'} /></button>}
           <div className="menu-wrap" ref={sortRef}>
             <button className="icon-btn" aria-haspopup="menu" aria-expanded={sortOpen} aria-label={`Sort, currently by ${SORT_LABEL[sort].toLowerCase()}`} onClick={() => setSortOpen(!sortOpen)}>
               <Icon name="sort" />
@@ -93,7 +98,8 @@ export function WardrobeScreen({ data }: { data: AppData }) {
               </div>
             )}
           </div>
-        )}
+          <button className="icon-btn" aria-label="Add item" onClick={() => go('add')}><Icon name="plus" /></button>
+        </>)}
       />
       <main className="content">
         {!data.loaded ? (
@@ -114,34 +120,60 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         ) : (
           <>
             {prompt || <BackupReminder items={data.items} />}
-            {searchable && (
+            <ClearCard items={data.items} />
+            {searchable && searching && (
               <label className="input-wrap">
                 <Icon name="search" size={20} />
-                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your wardrobe" aria-label="Search your wardrobe" enterKeyHint="search" autoComplete="off" />
+                <input type="search" autoFocus={!query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your wardrobe" aria-label="Search your wardrobe" enterKeyHint="search" autoComplete="off" />
               </label>
             )}
-            <div className="chips-row scroll-x" role="group" aria-label="Filters">
+            <div className="tabs-row scroll-x" role="group" aria-label="Filters">
               <Chip selected={slot == null && !wash && !fav} onClick={() => (setSlot(null), setWash(false), setFav(false))}>All</Chip>
               {inWash.length > 0 && <Chip selected={wash} onClick={() => setWash(!wash)}>In the wash ({inWash.length})</Chip>}
               {SLOTS.filter((s) => present.has(s) || s === slot).map((s) => (
                 <Chip key={s} selected={slot === s} onClick={() => setSlot(slot === s ? null : s)}>{SLOT_NAME[s]}</Chip>
               ))}
-              <Chip selected={fav} onClick={() => setFav(!fav)} icon="heart">Favourites</Chip>
+              <Chip selected={fav} onClick={() => setFav(!fav)} >Favourites</Chip>
             </div>
-            <p className="muted" aria-live="polite">{slot || fav || search || wash ? `${items.length} of ${label(total)}` : label(total)}</p>
             {wash && <button className="btn outlined" onClick={() => void setAway(inWash.map((i) => i.id), false)}><Icon name="check" size={18} /> Everything is back from the wash</button>}
             {items.length === 0 ? (
-              <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setWash(false), setQuery(''))} />
+              <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setWash(false), setQuery(''), setSearching(false))} />
             ) : (
               <div className="grid">
                 {items.map((i) => <ItemThumb key={i.id} item={i} />)}
               </div>
             )}
+            <p className="muted center-text" aria-live="polite">{slot || fav || search || wash ? `${items.length} of ${label(total)}` : label(total)}</p>
           </>
         )}
       </main>
-      {total > 0 && <button className="fab" onClick={() => go('add')}><Icon name="camera" /> Add item</button>}
     </div>
+  );
+}
+
+/** Clothes look best without the floor they were photographed on. */
+function ClearCard({ items }: { items: ClothingItem[] }) {
+  const job = useClearing();
+  const open = openPhotos(items);
+  if (job)
+    return job.of > 1 ? (
+      <p className="row center-v center gap8 muted" role="status"><span className="spinner small" aria-hidden="true" /> Removing backgrounds, {job.done + 1 > job.of ? job.of : job.done + 1} of {job.of}</p>
+    ) : null;
+  if (!open.length || !canCutOut()) return null;
+  const start = async () => {
+    setByItself(true);
+    const { made, failed } = await clearBackgrounds(open);
+    if (failed) toast(CUT_FAILED);
+    else if (made < open.length) toast(`${made} of ${open.length} done. The others keep their photo.`);
+  };
+  return (
+    <section className="card tonal" aria-label="Backgrounds">
+      <p><strong>Let your clothes stand on their own.</strong> The app can take away the background of {open.length === 1 ? 'one photo' : `${open.length} photos`}. This happens on this device, and the photos are kept.</p>
+      <div className="row wrap gap8">
+        <button className="btn filled" onClick={() => void start()}>{open.length === 1 ? 'Remove background' : 'Remove backgrounds'}</button>
+        <button className="btn text" onClick={() => keepPhotos(open.map((i) => i.imageId))}>Not now</button>
+      </div>
+    </section>
   );
 }
 

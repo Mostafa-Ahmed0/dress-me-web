@@ -13,7 +13,7 @@ import {
   rainLabel, searchCities, setManualOverride,
 } from '../../data/weather';
 import { engine } from '../../worker/client';
-import { Chip, Icon, InfoCard, InstallCard, Loading, OutfitCard, Sheet, Skeleton, TopBar } from '../components';
+import { Chip, Icon, InfoCard, InstallCard, Loading, OutfitStage, Sheet, Skeleton, TopBar } from '../components';
 import { freshness, temperature } from '../format';
 import { roomColour, useTint } from '../motion';
 import { go, toast, updateProfile, useAsync, type AppData } from '../store';
@@ -66,8 +66,7 @@ export function TodayScreen({ data }: { data: AppData }) {
   const unit = profile.temperatureUnit;
   const [refreshing, setRefreshing] = useState(false);
   const [, force] = useState(0);
-  const [sheet, setSheet] = useState<'none' | 'city' | 'manual'>('none');
-  const [details, setDetails] = useState(false);
+  const [sheet, setSheet] = useState<'none' | 'weather' | 'city' | 'manual'>('none');
   const [occasion, setOccasion] = useState<Formality | null>(null);
   const [now, setNow] = useState(Date.now());
   const rerender = () => force((x) => x + 1);
@@ -188,83 +187,45 @@ export function TodayScreen({ data }: { data: AppData }) {
   const wear = { worn, toggle: (o: Outfit) => toggleWornToday(o, data.wears) };
 
   const ask = session.decided && prompt !== 'NONE';
-  const rain = snapshot && !manual && snapshot.precipitationProbability >= 30 ? `${snapshot.precipitationProbability}% rain` : null;
   const problem = session.problem && !manual && (
     <p className="row gap8 center-v body-s error-text" aria-live="polite"><Icon name="cloudOff" size={16} /> {PROBLEM_TEXT[session.problem]}</p>
+  );
+  // Below the outfits: they are what one came for, with or without weather.
+  const noWeather = !snapshot && session.decided && !ask && (
+    <section className="card">
+      <h2 className="title-m">No weather yet</h2>
+      <p>Outfits are ranked on colour and style only for now.</p>
+      {problem}
+      <div className="row wrap gap8">
+        <button className="btn tonal" onClick={() => refresh()} disabled={refreshing}>Refresh</button>
+        <button className="btn text" onClick={() => setSheet('manual')}>Set manually</button>
+        <button className="btn text" onClick={() => setSheet('city')}>Change place</button>
+      </div>
+    </section>
   );
   const away = data.items.filter((i) => i.away).length;
 
   return (
     <div className="screen">
-      <TopBar title="Today" over={new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} />
-      <main className="content">
+      <TopBar title="Today" actions={snapshot && (
+        <button className="weather-now" aria-haspopup="dialog" onClick={() => setSheet('weather')}>
+          {refreshing ? <span className="spinner small" role="status" aria-label="Updating weather" /> : <Icon name={WEATHER_ICON[snapshot.condition]} />}
+          <span className="hidden-text" data-testid="condition">{conditionLabel(snapshot, CONDITION_NAME[snapshot.condition])}</span>{' '}
+          <span>{Math.round(fromCelsius(unit, snapshot.temperatureC))}°</span>
+        </button>
+      )} />
+      <main className="content today">
         {snapshot ? (
-          <section className="card weather" aria-label="Weather">
-            <button className="weather-now" aria-expanded={details} aria-controls="weather-more" onClick={() => setDetails(!details)}>
-              <Icon name={WEATHER_ICON[snapshot.condition]} size={32} />
-              <span className="weather-temp">{temperature(snapshot.temperatureC, unit)}</span>{' '}
-              <span className="col grow">
-                <span className="title-m" data-testid="condition">{conditionLabel(snapshot, CONDITION_NAME[snapshot.condition])}</span>{' '}
-                <span className="body-s muted">{[manual ? (data.weather.fetched || profile.location ? 'Set by you for today' : 'Set by you') : placeLabel?.split(',')[0], rain].filter(Boolean).join(' · ')}</span>
-              </span>
-              {refreshing ? <span className="spinner small" role="status" aria-label="Updating weather" /> : <Icon name={details ? 'up' : 'down'} />}
-            </button>
-            {!details && problem}
-            {!details && stale && !problem && <p className="body-s error-text">Saved weather from {freshness(snapshot.fetchedAt, now)}, may be out of date</p>}
-            {details && (
-              <div id="weather-more" className="weather-more">
-                {(() => {
-                  const facts: string[] = placeLabel ? [placeLabel] : [];
-                  if (!manual) facts.push(`Feels like ${temperature(snapshot.feelsLikeC, unit)}`);
-                  const r = rainLabel(snapshot);
-                  if (r) facts.push(r);
-                  if (snapshot.dailyMinC != null && snapshot.dailyMaxC != null) facts.push(`Low ${temperature(snapshot.dailyMinC, unit)}, high ${temperature(snapshot.dailyMaxC, unit)}`);
-                  if (!manual) facts.push(`Wind ${Math.round(snapshot.windKph)} km/h`);
-                  return facts.length ? <ul className="col gap4" data-testid="weather-facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul> : null;
-                })()}
-                <div className="row center-v gap8">
-                <p className={'body-s grow ' + (stale ? 'error-text' : 'muted')}>
-                  {manual
-                    ? `Set manually ${freshness(snapshot.fetchedAt, now)}`
-                    : stale
-                      ? `Saved weather from ${freshness(snapshot.fetchedAt, now)}, may be out of date`
-                      : `Updated ${freshness(snapshot.fetchedAt, now)}`}
-                </p>
-                {!manual && <button className="icon-btn" onClick={() => refresh()} disabled={refreshing} aria-label="Refresh weather"><Icon name="refresh" size={20} /></button>}
-                </div>
-                {problem}
-                <div className="row wrap gap8">
-                  {manual ? (
-                    <>
-                      <button className="btn filled" onClick={useLive}><Icon name="refresh" size={20} /> Back to live weather</button>
-                      <button className="btn text" onClick={() => setSheet('manual')}>Adjust</button>
-                    </>
-                  ) : (
-                    <>
-                      <button className="btn tonal" onClick={() => setSheet('city')}>Change place</button>
-                      <button className="btn text" onClick={() => setSheet('manual')}>Set manually</button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </section>
-        ) : !session.decided ? <Loading text="Getting the weather…" /> : !ask && (
-          <section className="card">
-            <h2 className="title-m">No weather yet</h2>
-            <p>Outfits are ranked on colour and style only for now.</p>
+          <>
             {problem}
-            <div className="row wrap gap8">
-              <button className="btn tonal" onClick={() => refresh()} disabled={refreshing}>Refresh</button>
-              <button className="btn text" onClick={() => setSheet('manual')}>Set manually</button>
-              <button className="btn text" onClick={() => setSheet('city')}>Change place</button>
-            </div>
-          </section>
-        )}
+            {stale && !problem && <p className="body-s error-text">Saved weather from {freshness(snapshot.fetchedAt, now)}, may be out of date</p>}
+          </>
+        ) : !session.decided ? <Loading text="Getting the weather…" /> : null}
 
         {data.loaded && data.items.length === 0 ? (
           <>
             <FirstSteps data={data} hasWeather={snapshot != null} onWeather={() => setSheet('city')} />
+            {noWeather}
             <InstallCard hasClothes={false} />
           </>
         ) : (
@@ -294,12 +255,12 @@ export function TodayScreen({ data }: { data: AppData }) {
                 </div>
               </section>
             )}
-            <PlannedToday data={data} weather={snapshot} />
-            <h2>Outfits for today</h2>
-            <div className="chips-row scroll-x" role="group" aria-label="Occasion">
+            <div className="tabs-row scroll-x" role="group" aria-label="Occasion">
               {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}
             </div>
             <OutfitsSection data={data} state={outfits} retry={retry} savedKeys={savedKeys} toggleSave={toggleSave} wear={wear} occasion={occasion} />
+            {noWeather}
+            <PlannedToday data={data} weather={snapshot} />
             {away > 0 && (
               <p className="row center-v gap8 muted">
                 <span className="grow">{away === 1 ? '1 piece is in the wash.' : `${away} pieces are in the wash.`}</span>
@@ -310,6 +271,45 @@ export function TodayScreen({ data }: { data: AppData }) {
         )}
       </main>
 
+      {sheet === 'weather' && snapshot && (
+        <Sheet title={`${temperature(snapshot.temperatureC, unit)}, ${CONDITION_NAME[snapshot.condition].toLowerCase()}`} onClose={() => setSheet('none')}>
+          <div className="weather-more">
+                {(() => {
+                  const facts: string[] = placeLabel ? [placeLabel] : [];
+                  if (!manual) facts.push(`Feels like ${temperature(snapshot.feelsLikeC, unit)}`);
+                  const r = rainLabel(snapshot);
+                  if (r) facts.push(r);
+                  if (snapshot.dailyMinC != null && snapshot.dailyMaxC != null) facts.push(`Low ${temperature(snapshot.dailyMinC, unit)}, high ${temperature(snapshot.dailyMaxC, unit)}`);
+                  if (!manual) facts.push(`Wind ${Math.round(snapshot.windKph)} km/h`);
+                  return facts.length ? <ul className="col gap4" data-testid="weather-facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul> : null;
+                })()}
+                <div className="row center-v gap8">
+                <p className={'body-s grow ' + (stale ? 'error-text' : 'muted')}>
+                  {manual
+                    ? `Set by you ${freshness(snapshot.fetchedAt, now)}${data.weather.fetched || profile.location ? ', for today' : ''}`
+                    : stale
+                      ? `Saved weather from ${freshness(snapshot.fetchedAt, now)}, may be out of date`
+                      : `Updated ${freshness(snapshot.fetchedAt, now)}`}
+                </p>
+                {!manual && <button className="icon-btn" onClick={() => refresh()} disabled={refreshing} aria-label="Refresh weather"><Icon name="refresh" size={20} /></button>}
+                </div>
+                {problem}
+                <div className="row wrap gap8">
+                  {manual ? (
+                    <>
+                      <button className="btn filled" onClick={useLive}><Icon name="refresh" size={20} /> Back to live weather</button>
+                      <button className="btn text" onClick={() => setSheet('manual')}>Adjust</button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="btn tonal" onClick={() => setSheet('city')}>Change place</button>
+                      <button className="btn text" onClick={() => setSheet('manual')}>Set manually</button>
+                    </>
+                  )}
+                </div>
+          </div>
+        </Sheet>
+      )}
       {sheet === 'city' && (
         <CitySheet canUseDevice={profile.location != null || prompt !== 'NONE'} onClose={() => setSheet('none')} onSelect={selectCity} onUseDevice={useDeviceLocation} />
       )}
@@ -356,7 +356,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
         {updating}
         <InfoCard icon="sparkle" title="Your best partial outfit" message="You don't have enough pieces for a complete outfit yet."
           actionLabel="See what to add" onAction={() => go('suggestions')} />
-        <OutfitCard hero outfit={best} title="Best so far" saved={savedKeys.has(outfitKey(best))} onToggleSave={() => toggleSave(best)} />
+        <OutfitStage outfit={best} title="Best so far" saved={savedKeys.has(outfitKey(best))} onToggleSave={() => toggleSave(best)} />
       </>
     );
   }
@@ -365,7 +365,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
       {updating}
       <Carousel key={occasion ?? 'any'} label="Outfits for today" start={outfits.filter(wear.worn).map(outfitKey).join()} tints={outfits.map((o) => roomColour(o.items))}>
         {outfits.map((o, i) => (
-          <OutfitCard hero key={outfitKey(o)} outfit={o} title={wear.worn(o) ? "Today's outfit" : i === 0 ? 'Top pick' : `Option ${i + 1}`} saved={savedKeys.has(outfitKey(o))} onToggleSave={() => toggleSave(o)}
+          <OutfitStage key={outfitKey(o)} outfit={o} title={wear.worn(o) ? "Today's outfit" : i === 0 ? 'Top pick' : `Option ${i + 1}`} saved={savedKeys.has(outfitKey(o))} onToggleSave={() => toggleSave(o)}
             wornToday={isComplete(o) ? wear.worn(o) : undefined} onToggleWorn={() => wear.toggle(o)} rating={isComplete(o) ? thumbs(o, data, occasion) : undefined} />
         ))}
       </Carousel>
@@ -399,7 +399,7 @@ function Carousel({ label, start, tints, children }: { label: string; start: str
     if (el && Math.abs(el.scrollLeft - want) > step() / 2) show(Math.min(pos.current, n - 1), false);
   }, [children, n]);
   return (
-    <section className="col" aria-label={label}>
+    <section className="stages" aria-label={label}>
       <ul className="carousel" ref={list} onScroll={(e) => {
         const el = e.currentTarget;
         // The last card cannot reach the left edge on a wide screen.
@@ -410,11 +410,14 @@ function Carousel({ label, start, tints, children }: { label: string; start: str
         {children.map((c, i) => <li key={i}>{c}</li>)}
       </ul>
       {n > 1 && (
-        <div className="row center center-v gap8">
-          <button className="icon-btn carousel-nav" onClick={() => show(at - 1)} disabled={at === 0} aria-label="Previous outfit"><Icon name="back" /></button>
-          <span className="muted">{at + 1} of {n}</span>
-          <button className="icon-btn flip carousel-nav" onClick={() => show(at + 1)} disabled={at === n - 1} aria-label="Next outfit"><Icon name="back" /></button>
-        </div>
+        <>
+          <div className="page-dots">
+            <span className="hidden-text">{at + 1} of {n}</span>
+            {children.map((_, i) => <i key={i} className={i === at ? 'on' : ''} />)}
+          </div>
+          <button className="icon-btn round carousel-nav" onClick={() => show(at - 1)} disabled={at === 0} aria-label="Previous outfit"><Icon name="back" /></button>
+          <button className="icon-btn round flip carousel-nav" onClick={() => show(at + 1)} disabled={at === n - 1} aria-label="Next outfit"><Icon name="back" /></button>
+        </>
       )}
     </section>
   );

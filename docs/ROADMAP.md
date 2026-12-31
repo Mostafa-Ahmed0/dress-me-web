@@ -20,8 +20,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   limit is made smaller instead of stopping every sync, and removing the wardrobe also removes the last weather place.
 - **Own outfits:** picked by hand with a live score, named and editable.
 - **Redesign** with the mobile-app-ui-design skill (`.claude/skills`): outfits first on Today, swiped sideways; Plan and
-  Ideas tabs; one typeface (Outfit, OFL-1.1) in four sizes, one green accent, spacing in steps of 4. The rules are at the
-  top of `src/styles.css`.
+  Ideas tabs. Its colours and type were replaced by Quiet Gallery (below).
 - **Movement** (`src/ui/motion.ts`): the background takes the colour of the outfit in view, a photo grows into its
   item page, sheets are dragged closed, shapes instead of spinners, and going back returns to the same place. Off with
   reduced motion; browsers without view transitions simply switch.
@@ -34,6 +33,10 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Keeping it safe:** ten pieces that exist only on one device bring up a reminder to save a backup (or sync); the app offers
   to install itself where the browser allows it, and explains it on iPhones (`src/ui/keep.ts`).
 - **Share an outfit** as one picture (`src/ui/collage.ts`), drawn on the device: pieces, colours and names, no score or place.
+- **Quiet Gallery**, the redesign the user chose from three mockups (rules at the top of `src/styles.css`): the clothes are the design.
+  One outfit fills Today, its pieces laid out as on a bed (`src/ui/lay.ts`), with one button; the reasons, score, saving and
+  sharing are behind its name. The wardrobe is a wall of pictures. Black, white and grey, glass only for what floats. Backgrounds
+  are removed by themselves after adding (`src/ui/clear.ts`). The design before it is kept in the branch `backup/before-apple-redesign`.
 
 ## Next
 

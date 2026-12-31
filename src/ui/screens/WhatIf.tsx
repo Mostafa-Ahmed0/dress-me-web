@@ -108,7 +108,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
         {partners.length > 0 && (
           <section className="col gap8" aria-labelledby="with-h">
             <h2 id="with-h" className="title-l">Goes best with</h2>
-            <div className="garments">{partners.map((i) => <ItemThumb key={i.id} item={i} showDetails={false} />)}</div>
+            <div className="garments">{partners.map((i) => <ItemThumb key={i.id} item={i} />)}</div>
           </section>
         )}
 

@@ -77,8 +77,8 @@ export default defineConfig({
         scope: '/dress-me-web/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#F4F6F5',
-        theme_color: '#F4F6F5',
+        background_color: '#FFFFFF',
+        theme_color: '#FFFFFF',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },

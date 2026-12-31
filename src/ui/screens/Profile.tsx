@@ -3,14 +3,15 @@ import { estimateUndertone, nameOf } from '../../engine/analyzer';
 import { UNDERTONES, UNDERTONE_NAME, UNIT_SYMBOL, type NamedColor, type TemperatureUnit, type Undertone, type UserProfile } from '../../engine/model';
 import { importBackup } from '../../data/backup';
 import { markKept, saveBackupFile } from '../keep';
-import { getImage, requestPersistence } from '../../data/db';
-import { canCutOut, cutOut } from '../../image/cutoutClient';
+import { requestPersistence } from '../../data/db';
+import { canCutOut } from '../../image/cutoutClient';
 import { photoPixels } from '../../image/photo';
 import { circleToNormRect, fitImage } from '../../image/skin';
 import { engine } from '../../worker/client';
 import { Confirm, Icon, InstallCard, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
+import { clearBackgrounds, keepPhotos, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
 import { CUT_FAILED } from './ItemDetail';
@@ -385,45 +386,26 @@ function ColorGridSheet({ kind, selected, other, onToggle, onClose }: { kind: 'F
 }
 
 function PicturesCard({ data }: { data: AppData }) {
-  const [done, setDone] = useState<number | null>(null);
-  const [of, setOf] = useState(0);
-  const stop = useRef(false);
-  useUnsavedWork(done != null);
-  useEffect(() => () => { stop.current = true; }, []);
+  const job = useClearing();
   const open = data.items.filter((i) => !hasCutout(i.imageId));
   const run = async () => {
-    stop.current = false;
-    const list = open;
-    setOf(list.length);
-    setDone(0);
-    let made = 0;
-    try {
-      for (let n = 0; n < list.length && !stop.current; n++) {
-        const photo = await getImage(list[n].imageId);
-        const cut = photo ? await cutOut(photo) : null;
-        if (cut && !stop.current) {
-          await changeCutout(list[n].imageId, cut);
-          made++;
-        }
-        setDone(n + 1);
-      }
-      toast(made === list.length ? 'Done. Check them in your wardrobe.' : `${made} of ${list.length} done. The others keep their photo.`);
-    } catch {
-      toast(made ? `Stopped after ${made}. The others keep their photo.` : CUT_FAILED);
-    } finally {
-      setDone(null);
-    }
+    setByItself(true);
+    const { made, of, failed } = await clearBackgrounds(open);
+    if (failed) toast(made ? `Stopped after ${made}. The others keep their photo.` : CUT_FAILED);
+    else toast(made === of ? 'Done. Check them in your wardrobe.' : `${made} of ${of} done. The others keep their photo.`);
   };
   const undo = async () => {
+    setByItself(false);
+    keepPhotos(data.items.map((i) => i.imageId));
     for (const i of data.items) if (hasCutout(i.imageId)) await changeCutout(i.imageId, null);
   };
   return (
     <Section title="Pictures" subtitle="Show your clothes without the background. It happens on this device, for this device only: photos are not sent anywhere, and they are kept.">
-      {done != null ? (
+      {job ? (
         <div className="row center-v gap12">
           <span className="spinner small" aria-hidden="true" />
-          <span className="body-m grow" role="status">{done} of {of}</span>
-          <button className="btn text" onClick={() => { stop.current = true; }}>Stop</button>
+          <span className="body-m grow" role="status">{job.done} of {job.of}</span>
+          <button className="btn text" onClick={stopClearing}>Stop</button>
         </div>
       ) : (
         <div className="row wrap gap8">

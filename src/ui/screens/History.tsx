@@ -85,7 +85,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
             <article key={w.id} className="card col gap8">
               <div className="garments">
                 {w.itemIds.map((id) => byId.get(id)).filter((x): x is ClothingItem => !!x).map((it) => (
-                  <div className="garment" key={it.id}><ItemThumb item={it} showDetails={false} /></div>
+                  <div className="garment" key={it.id}><ItemThumb item={it} /></div>
                 ))}
               </div>
               <div className="row wrap">

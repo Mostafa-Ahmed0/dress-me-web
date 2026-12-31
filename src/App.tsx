@@ -117,7 +117,7 @@ export function App() {
           {TABS.map(([path, label, icon]) => (
             <a key={path} href={`#/${path}`} className={tab === path ? 'active' : ''} aria-current={tab === path ? 'page' : undefined}
               onClick={(e) => { e.preventDefault(); go(path); }}>
-              <span className="nav-pill"><Icon name={icon} /></span>
+              <Icon name={icon} />
               <span className="nav-label">{label}</span>
             </a>
           ))}
