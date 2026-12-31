@@ -229,11 +229,12 @@ test.describe.serial('Accounts and sync', () => {
       w.slides = 0;
       const start = document.startViewTransition?.bind(document);
       if (start) document.startViewTransition = ((f: () => void) => (w.slides++, start(f))) as typeof document.startViewTransition;
-      // As after an email link. The page does it itself: a script run by Playwright counts as a tap.
-      addEventListener('load', () => setTimeout(() => { location.hash = '#/account'; }, 700));
+      // Said outright, because every script that Playwright runs in the page counts as a tap.
+      Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false, isActive: false } });
     });
     await page.goto('./?x=2');
-    await page.waitForTimeout(1500);
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+    await go(page, 'account'); // as the app does after an email link
     await expect(page.getByRole('heading', { name: 'Account and sync' })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { slides: number }).slides)).toBe(0);
     await page.context().close();
