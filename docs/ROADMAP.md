@@ -19,6 +19,9 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Review of the fast work:** an update no longer waits forever for another open tab, a photo over the server's 3 MB
   limit is made smaller instead of stopping every sync, and removing the wardrobe also removes the last weather place.
 - **Own outfits:** picked by hand with a live score, named and editable.
+- **Redesign** with the mobile-app-ui-design skill (`.claude/skills`): outfits first on Today, swiped sideways; Plan and
+  Ideas tabs; one typeface (Outfit, OFL-1.1) in four sizes, one green accent, spacing in steps of 4. The rules are at the
+  top of `src/styles.css`.
 
 ## Next
 

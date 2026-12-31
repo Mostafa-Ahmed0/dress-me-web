@@ -71,6 +71,7 @@ ul { padding: 0; list-style: none; }
 button, input { font: inherit; color: inherit; }
 img { display: block; max-width: 100%; }
 strong { font-weight: 600; }
+a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: var(--r-s); }
 
 /* ---------------------------------------------------------------- type */
@@ -357,7 +358,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 /* The moment an outfit is worn: a burst in its own colours. */
 .wear-row { position: relative; display: flex; justify-content: flex-end; gap: 4px; }
 .burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
-.burst i { position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%; border: 1px solid rgba(127, 138, 133, .5); opacity: 0; animation: burst .9s cubic-bezier(.15, .8, .3, 1) both; animation-delay: calc(var(--i) * 12ms); }
+.burst i { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 1px solid rgba(127, 138, 133, .5); opacity: 0; animation: burst .9s cubic-bezier(.15, .8, .3, 1) both; animation-delay: calc(var(--i) * 12ms); }
 @keyframes burst {
   0% { opacity: 1; transform: rotate(calc(var(--i) * 25.7deg)) translateX(12px) scale(.4); }
   60% { opacity: 1; }

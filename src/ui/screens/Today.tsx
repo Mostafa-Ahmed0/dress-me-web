@@ -254,9 +254,9 @@ export function TodayScreen({ data }: { data: AppData }) {
             <p>Outfits are ranked on colour and style only for now.</p>
             {problem}
             <div className="row wrap gap8">
-              <button className="btn tonal" onClick={() => refresh()} disabled={refreshing}><Icon name="refresh" size={20} /> Refresh</button>
-              <button className="btn text" onClick={() => setSheet('manual')}><Icon name="thermo" size={20} /> Set manually</button>
-              <button className="btn text" onClick={() => setSheet('city')}><Icon name="search" size={20} /> Change place</button>
+              <button className="btn tonal" onClick={() => refresh()} disabled={refreshing}>Refresh</button>
+              <button className="btn text" onClick={() => setSheet('manual')}>Set manually</button>
+              <button className="btn text" onClick={() => setSheet('city')}>Change place</button>
             </div>
           </section>
         )}

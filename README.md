@@ -6,15 +6,15 @@ The mobile web version of Wardrobe Match, an outfit-matching app. It is a port o
 - **Pictures without background.** On an item, or for the whole wardrobe from the Profile tab. It runs on the device ([U²-Net small](public/models/LICENSES.txt), 8 MB downloaded on first use); photos are not sent anywhere and are always kept. Cut-outs stay on the device: they are not synced or part of backups.
 - **Today.** Outfits for today's weather, from Open-Meteo, for your approximate location or a city you search. You can also set the temperature and conditions by hand and then switch back to live weather.
 - **Match this.** Open any item to see outfits built around it, each with a score out of 100 and the reasons behind it. *Better with…* says what would improve the outfit.
-- **Suggestions.** Pieces that would unlock more outfits from what you already own.
+- **Ideas.** Pieces that would unlock more outfits from what you already own.
 - **What if I bought…** Pick a kind of garment and a colour and see how many good new outfits it would make with your own clothes, compared across colours.
 - **Profile.** Your skin tone on the Monk scale (or sampled from a selfie), your undertone, favourite colours and colours to avoid, and a personal palette.
 - **Your own outfits.** Put pieces together by hand with a live score, name the outfit and change it later.
 - **In the wash.** Mark clothes that cannot be worn right now; they are not suggested until they are back.
-- **Wear log.** Tap *Wear today* on an outfit to log it, or pick what you wore on an earlier day in the history. History shows a calendar, what you wear most and what you haven't worn lately. Today and Match then move outfits with recently worn pieces further down.
+- **Wear log.** Tap *Wear today* on an outfit to log it, or pick what you wore on an earlier day in the history (Plan tab). History shows a calendar, what you wear most and what you haven't worn lately. Today and Match then move outfits with recently worn pieces further down.
 - **Your taste.** Thumbs up and down on outfits, or a quick round of swipes, teach the app which pieces and colour pairs you like. Suggestions are re-ordered; the scores stay the same.
-- **My week.** From Today, *Plan my week* gives an outfit for each of the next seven days from the forecast and the occasion you set per weekday. Clothes rest between days, choices stay, and any day can show another. The plan is kept on the device.
-- **Trip planner.** From Today, *Plan a trip* takes a destination and dates (up to 14 days, within the 16-day forecast) and picks an outfit per day, either with as few pieces to pack as it can or with a fresh top every day, for an occasion if you set one. The packing list can be shared.
+- **My week.** On the Plan tab, *Plan my week* gives an outfit for each of the next seven days from the forecast and the occasion you set per weekday. Clothes rest between days, choices stay, and any day can show another. The plan is kept on the device.
+- **Trip planner.** On the Plan tab, *Plan a trip* takes a destination and dates (up to 14 days, within the 16-day forecast) and picks an outfit per day, either with as few pieces to pack as it can or with a fresh top every day, for an occasion if you set one. The packing list can be shared.
 - **Account and sync (optional).** Keeps your wardrobe the same on several devices and in the Android app. See [Data and privacy](#data-and-privacy).
 
 | Score | Label |
