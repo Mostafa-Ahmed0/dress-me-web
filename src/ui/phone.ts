@@ -1,0 +1,47 @@
+// The Android app (android/) shows this same page. A page in it cannot save or share files itself, so it hands them to
+// the app, which offers itself as window.WardrobeApp. In a browser there is no such thing and the browser does it.
+interface AndroidApp {
+  begin(name: string, type: string): void;
+  /** Base64, any number of times. */
+  add(part: string): void;
+  /** To the Downloads folder. */
+  save(): boolean;
+  share(): boolean;
+  shareText(text: string): void;
+}
+const app = () => (globalThis as { WardrobeApp?: AndroidApp }).WardrobeApp;
+export const inApp = () => app() !== undefined;
+
+const PIECE = 3 * 2 ** 18; // divisible by 3, so the pieces of base64 fit together
+async function hand(file: File) {
+  const a = app()!;
+  a.begin(file.name, file.type);
+  for (let at = 0; at < file.size; at += PIECE) {
+    const bytes = new Uint8Array(await file.slice(at, at + PIECE).arrayBuffer());
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    a.add(btoa(s));
+  }
+  return a;
+}
+
+/** Puts a file into the downloads. */
+export async function saveFile(file: File) {
+  if (inApp()) {
+    if (!(await hand(file)).save()) throw new Error('not saved');
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+/** Only in the Android app. */
+export async function shareFile(file: File) {
+  if (!(await hand(file)).share()) throw new Error('not shared');
+}
+export const shareText = (text: string) => app()!.shareText(text);

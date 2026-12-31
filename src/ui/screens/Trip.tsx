@@ -6,6 +6,7 @@ import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, displayName, ge
 import { rewornTops, type PackingStyle, type TripPlan } from '../../engine/trip';
 import { fetchTripForecast, OfflineError, TRIP_HORIZON_DAYS } from '../../data/weather';
 import { engine } from '../../worker/client';
+import { inApp, shareText } from '../phone';
 import { Icon, InfoCard, Loading, OutfitCard, Photo, Segmented, TopBar } from '../components';
 import { temperature } from '../format';
 import { back, go, toast, type AppData } from '../store';
@@ -51,7 +52,8 @@ export function TripScreen({ data }: { data: AppData }) {
   const share = async (p: TripPlan, g: GeoLocation) => {
     const text = [`Packing for ${geoLabel(g)}, ${dayLabel(p.days[0].date)} to ${dayLabel(p.days[p.days.length - 1].date)}`, ...p.packing.map(({ item }) => `${packed.has(item.id) ? '☑' : '☐'} ${displayName(item)}${item.colors.length ? ` (${nameOf(item.colors[0].argb)})` : ''}`)].join('\n');
     try {
-      if (navigator.share) await navigator.share({ text });
+      if (inApp()) shareText(text);
+      else if (navigator.share) await navigator.share({ text });
       else {
         await navigator.clipboard.writeText(text);
         toast('Packing list copied.');

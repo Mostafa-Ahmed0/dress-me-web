@@ -1,0 +1,172 @@
+// Uses the debug app on an emulator the way a person would, through the phone's own camera, gallery and dialogs.
+// Needs a device in adb and the web app on localhost:4199 (npx vite preview --port 4199).
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { _android } from 'playwright';
+
+const PKG = 'io.github.mostafaahmed0.wardrobe';
+const OUT = fileURLToPath(new URL('../build/shots/', import.meta.url));
+const QA = (f) => fileURLToPath(new URL(`../../test/qa-images/${f}`, import.meta.url));
+mkdirSync(OUT, { recursive: true });
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64e6 });
+const sh = (c) => adb('shell', c).toString();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const picture = (n) => writeFileSync(`${OUT}${n}.png`, adb('exec-out', 'screencap', '-p'));
+const front = () => /topResumedActivity=.*?\{\S+ \S+ (\S+)/.exec(sh('dumpsys activity activities'))?.[1] ?? '';
+async function until(what, f, ms = 30_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await f();
+    if (v) return v;
+    if (Date.now() > end) { picture('failed'); throw new Error(`${what}: did not happen; in front: ${front()}\n${screen().map((n) => n.label || n.id).filter(Boolean).join(' | ')}`); }
+    await wait(500);
+  }
+}
+/** What the phone shows, outside the page. */
+function screen() {
+  let xml = '';
+  try { sh('uiautomator dump /sdcard/ui.xml'); xml = sh('cat /sdcard/ui.xml'); } catch { /* moving */ }
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([n]) => {
+    const at = (k) => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? '';
+    const [x1, y1, x2, y2] = (at('bounds').match(/\d+/g) ?? []).map(Number);
+    return { label: at('text') || at('content-desc'), id: at('resource-id'), x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+  });
+}
+const tap = async (what, test) => {
+  const n = await until(what, () => screen().find(test));
+  sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`);
+};
+const back = () => sh('input keyevent 4');
+const ok = (s) => console.log('ok  ', s);
+const inFront = (what, test) => until(what, () => test(front()));
+
+adb('reverse', 'tcp:4199', 'tcp:4199');
+for (const f of ['01_navy_jumper_light.png']) adb('push', QA(f), '/sdcard/Download/');
+sh('content call --uri content://media --method scan_volume --arg external_primary');
+sh(`pm clear ${PKG}`);
+const [device] = await _android.devices();
+const open = async () => {
+  sh(`am start -W -n ${PKG}/.MainActivity`);
+  const page = await (await device.webView({ pkg: PKG }, { timeout: 60_000 })).page();
+  page.setDefaultTimeout(30_000);
+  page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+  return page;
+};
+let page = await open();
+const go = (h) => page.evaluate((x) => { location.hash = `#/${x}`; }, h);
+await page.getByRole('heading', { name: 'Your first outfit in three steps' }).waitFor();
+console.log('WebView', await page.evaluate(() => /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]), 'insets', await page.evaluate(() => innerWidth + 'x' + innerHeight));
+if (await page.getByRole('region', { name: 'Install the app' }).count()) throw new Error('offers to install itself');
+picture('01_first');
+ok('opens');
+
+async function save(slot, kind) {
+  await page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ }).waitFor();
+  await page.getByRole('group', { name: 'Slot' }).getByRole('button', { name: slot, exact: true }).click();
+  await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: kind, exact: true }).click();
+  await page.getByRole('button', { name: 'Save to wardrobe' }).click();
+}
+await go('add');
+await page.getByRole('button', { name: /gallery/i }).tap();
+await inFront('the gallery opens', (a) => /documentsui|photopicker|providers.media/.test(a));
+await wait(2000);
+picture('02_gallery');
+await tap('the photo in the gallery', (n) => /navy_jumper/.test(n.label));
+await inFront('back in the app', (a) => a.startsWith(PKG));
+await save('Mid layer', 'Jumper / sweater');
+ok('adds a photo from the gallery');
+
+await go('add');
+await page.getByRole('button', { name: 'Take photo' }).tap();
+await inFront('the camera opens', (a) => /camera/i.test(a));
+await until('a photo is taken', async () => {
+  const s = screen();
+  const done = s.find((n) => /done_button|confirm|btn_done/.test(n.id) || /^(done|ok)$/i.test(n.label));
+  const other = done ?? s.find((n) => /^(next|got it|while using the app|don.t allow|deny)$/i.test(n.label)) ?? s.find((n) => /shutter_button/.test(n.id) || /^shutter/i.test(n.label));
+  if (other) sh(`input tap ${Math.round(other.x)} ${Math.round(other.y)}`);
+  await wait(2500);
+  return front().startsWith(PKG);
+}, 90_000);
+await page.getByTestId('draft-colours').waitFor();
+picture('03_camera_photo');
+await go('wardrobe');
+await page.getByRole('alertdialog').getByRole('button').last().click({ timeout: 3000 }).catch(() => {});
+ok('takes a photo with the camera');
+
+await go('add');
+await page.getByTestId('gallery-input').setInputFiles(['02_white_shirt_dark.png', '04_jeans_wood.png', '05_black_shoes_light.png'].map(QA));
+for (const [i, [slot, kind]] of [['Top', 'Shirt (button-up)'], ['Bottom', 'Jeans'], ['Shoes', 'Dress shoes']].entries()) {
+  await page.getByRole('heading', { name: `Photo ${i + 1} of 3` }).waitFor();
+  await save(slot, kind);
+}
+await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
+picture('04_wardrobe');
+ok('removes the backgrounds');
+
+adb('emu', 'geo', 'fix', '-0.12', '51.5');
+await go('today');
+await page.getByRole('button', { name: /location/i }).first().tap();
+await tap('the phone asks for the location', (n) => /while using the app|only this time/i.test(n.label));
+const weather = await page.locator('.weather-now').waitFor({ timeout: 40_000 }).then(() => true, () => false);
+picture('05_today');
+if (weather) ok('gets the weather for where one is');
+else console.log('NOTE  no weather:', (await page.locator('main').innerText()).slice(0, 300));
+
+await page.locator('.stage h2 button').first().tap();
+await page.locator('dialog[open]').waitFor();
+back();
+await until('Back closes the sheet', async () => (await page.locator('dialog[open]').count()) === 0);
+if (!(await page.evaluate(() => location.hash)).includes('today')) throw new Error('Back also left the screen');
+ok('Back closes what is on top');
+await page.locator('.stage h2 button').first().tap();
+await page.locator('dialog[open]').getByRole('button', { name: /share/i }).tap();
+await inFront('the share menu opens', (a) => /chooser|resolver|intentresolver/i.test(a));
+await wait(1500);
+picture('06_share');
+back();
+await inFront('back in the app', (a) => a.startsWith(PKG));
+back();
+ok('shares an outfit');
+
+await go('profile');
+await page.getByRole('button', { name: 'Export backup' }).tap();
+const file = await until('the backup is in Downloads', () => /wardrobe-match-backup\S*\.json/.exec(sh('ls /sdcard/Download'))?.[0]);
+const backup = JSON.parse(adb('exec-out', 'cat', `/sdcard/Download/${file}`).toString());
+if (backup.items.length !== 4 || Object.keys(backup.images).length !== 4) throw new Error('the backup is not whole');
+picture('07_backup');
+ok('saves a backup');
+
+await go('wardrobe');
+await page.locator('.grid .thumb').first().tap();
+await until('an item opens', () => page.evaluate(() => location.hash.startsWith('#/item/')));
+await wait(800);
+back();
+await until('Back goes to the wardrobe', () => page.evaluate(() => location.hash === '#/wardrobe'));
+ok('Back goes back');
+
+await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+await wait(3000);
+adb('reverse', '--remove-all');
+sh(`am force-stop ${PKG}`);
+await wait(1000);
+page = await open();
+await page.locator('.stage .look img').first().waitFor();
+await go('wardrobe');
+await page.getByText('4 items', { exact: true }).waitFor();
+picture('08_offline');
+ok('opens without a connection, clothes kept');
+sh('cmd uimode night yes');
+await wait(4000);
+picture('09_dark');
+sh('cmd uimode night no');
+
+sh(`pm clear ${PKG}`);
+sh(`am start -W -n ${PKG}/.MainActivity`);
+await until('says that the first time needs the internet', () => screen().some((n) => n.label === 'No internet connection'));
+picture('10_first_offline');
+adb('reverse', 'tcp:4199', 'tcp:4199');
+await tap('Try again', (n) => n.label === 'Try again');
+await until('the page after all', () => screen().some((n) => /Your first outfit/.test(n.label)));
+ok('explains a first start without internet, and tries again');
+await device.close();

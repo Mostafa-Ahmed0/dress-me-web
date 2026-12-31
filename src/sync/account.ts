@@ -3,6 +3,7 @@
 // no user data) when the account screen opens. The Supabase client is only
 // loaded when this build is configured (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time; the
 // anon key is public by design, row level security protects the data).
+import { inApp } from '../ui/phone';
 import { useSyncExternalStore } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { KEPT_KEY, allItems, clearAll, clearProfile, notify, onChange, profileSyncState, writeJsonValue } from '../data/db';
@@ -249,7 +250,7 @@ let googleCheck: Promise<boolean> | null = null;
 
 /** Whether the project has Google sign-in switched on (public auth settings). False when offline or unknown. */
 export function googleEnabled(): Promise<boolean> {
-  if (!accountsConfigured) return Promise.resolve(false);
+  if (!accountsConfigured || inApp()) return Promise.resolve(false); // Google refuses to sign in inside an app's own page
   googleCheck ??= fetch(`${URL_!.replace(/\/$/, '')}/auth/v1/settings`, { headers: { apikey: KEY! } })
     .then((r) => (r.ok ? r.json() : null))
     .then((d: { external?: { google?: boolean } } | null) => d?.external?.google === true)

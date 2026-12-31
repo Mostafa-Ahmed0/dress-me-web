@@ -1,0 +1,95 @@
+package io.github.mostafaahmed0.wardrobe;
+
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+
+/** What the page may ask of the phone (window.WardrobeApp, used by src/ui/phone.ts): saving and sharing its own files. */
+final class Phone {
+    private final MainActivity app;
+    private File file;
+    private String type;
+    private boolean broken;
+
+    Phone(MainActivity app) {
+        this.app = app;
+    }
+
+    static File shared(android.content.Context c) {
+        File dir = new File(c.getCacheDir(), "shared");
+        dir.mkdirs();
+        return dir;
+    }
+
+    @JavascriptInterface
+    public void begin(String name, String type) {
+        this.type = type;
+        file = new File(shared(app), name.replaceAll("[^A-Za-z0-9._-]", "_"));
+        broken = file.exists() && !file.delete();
+    }
+
+    @JavascriptInterface
+    public void add(String part) {
+        try (OutputStream out = new FileOutputStream(file, true)) {
+            out.write(Base64.decode(part, Base64.DEFAULT));
+        } catch (IOException | IllegalArgumentException e) {
+            broken = true; // e.g. the phone is full
+        }
+    }
+
+    @JavascriptInterface
+    public boolean save() {
+        if (broken) return false;
+        ContentResolver r = app.getContentResolver();
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, file.getName());
+        v.put(MediaStore.MediaColumns.MIME_TYPE, type);
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri to = null;
+        try {
+            to = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (to == null) return false;
+            try (OutputStream out = r.openOutputStream(to)) {
+                Files.copy(file.toPath(), out);
+            }
+            v.clear();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            r.update(to, v, null, null);
+            file.delete();
+            return true;
+        } catch (IOException | RuntimeException e) {
+            if (to != null) r.delete(to, null, null);
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean share() {
+        if (broken) return false;
+        Uri u = FileProvider.getUriForFile(app, app.getPackageName() + ".files", file);
+        Intent send = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri(null, u)); // the share menu shows the picture
+        show(send);
+        return true;
+    }
+
+    @JavascriptInterface
+    public void shareText(String text) {
+        show(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text));
+    }
+
+    private void show(Intent send) {
+        app.runOnUiThread(() -> app.open(Intent.createChooser(send, null)));
+    }
+}

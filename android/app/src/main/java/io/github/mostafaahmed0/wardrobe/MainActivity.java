@@ -1,0 +1,234 @@
+package io.github.mostafaahmed0.wardrobe;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.GeolocationPermissions;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.core.content.FileProvider;
+import java.io.File;
+
+/**
+ * The web app, full screen and without a browser around it. The page comes from its address, so every update reaches
+ * the app by itself, and its service worker keeps it for when there is no internet. What a page cannot do in here
+ * (camera, gallery, location, saving, sharing) is handed to the phone.
+ */
+public final class MainActivity extends Activity {
+    private static final int PICK = 1;
+    private static final int LOCATE = 2;
+    /** Closes what is open on top of the page, as Back does in Chrome; says whether there was something. */
+    private static final String CLOSE_TOP = "(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (!d) return false;"
+        + " d.dispatchEvent(new Event('cancel', { cancelable: true })); return true; })()";
+
+    private final Uri home = Uri.parse(BuildConfig.HOME);
+    private FrameLayout root;
+    private WebView web;
+    private View offline;
+    private ValueCallback<Uri[]> picking;
+    private Uri photo;
+    private Runnable afterLocate;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        File[] old = Phone.shared(this).listFiles(); // photos and pictures handed over last time
+        if (state == null && old != null) for (File f : old) f.delete();
+        root = new FrameLayout(this);
+        setContentView(root);
+        showPage(state);
+    }
+
+    private void showPage(Bundle state) {
+        web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.room));
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.addJavascriptInterface(new Phone(this), "WardrobeApp");
+        web.setWebViewClient(new Pages());
+        web.setWebChromeClient(new Asks());
+        if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.HOME);
+    }
+
+    private boolean isOurs(Uri u) {
+        return home.getScheme().equals(u.getScheme()) && home.getAuthority().equals(u.getAuthority())
+            && u.getPath() != null && u.getPath().startsWith(home.getPath());
+    }
+
+    /** Only the app's own pages are shown in here; they alone may reach the phone. */
+    private final class Pages extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            if (isOurs(r.getUrl())) return false;
+            if (r.hasGesture() && ("https".equals(r.getUrl().getScheme()) || "mailto".equals(r.getUrl().getScheme()))) open(new Intent(Intent.ACTION_VIEW, r.getUrl()));
+            return true;
+        }
+
+        @Override
+        public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+            if (r.isForMainFrame()) showOffline();
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { // out of memory: start the page again
+            root.removeAllViews();
+            offline = null;
+            v.destroy();
+            picking = null;
+            showPage(null);
+            return true;
+        }
+    }
+
+    private void showOffline() {
+        if (offline != null) return;
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setGravity(Gravity.CENTER);
+        l.setBackgroundColor(getColor(R.color.room));
+        int pad = Math.round(32 * getResources().getDisplayMetrics().density);
+        l.setPadding(pad, pad, pad, pad);
+        TextView title = new TextView(this);
+        title.setText(R.string.offline_title);
+        title.setTextSize(22);
+        title.setGravity(Gravity.CENTER);
+        TextView text = new TextView(this);
+        text.setText(R.string.offline_text);
+        text.setTextSize(17);
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(0, pad / 4, 0, pad / 2);
+        Button retry = new Button(this);
+        retry.setText(R.string.retry);
+        retry.setAllCaps(false);
+        retry.setOnClickListener(b -> {
+            root.removeView(offline);
+            offline = null;
+            web.loadUrl(BuildConfig.HOME);
+        });
+        l.addView(title);
+        l.addView(text);
+        l.addView(retry, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(offline = l);
+    }
+
+    private final class Asks extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> answer, FileChooserParams p) {
+            if (picking != null) picking.onReceiveValue(null);
+            picking = answer;
+            photo = null;
+            String[] types = p.getAcceptTypes();
+            boolean pictures = types.length > 0 && types[0].startsWith("image/");
+            Intent ask;
+            if (pictures && p.isCaptureEnabled()) {
+                photo = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", new File(Phone.shared(MainActivity.this), "photo-" + System.currentTimeMillis() + ".jpg"));
+                ask = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photo)
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } else {
+                ask = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(pictures ? "image/*" : "*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+            }
+            try {
+                startActivityForResult(ask, PICK);
+            } catch (ActivityNotFoundException e) {
+                answerPick(null);
+                Toast.makeText(MainActivity.this, R.string.no_app, Toast.LENGTH_LONG).show();
+            }
+            return true;
+        }
+
+        @Override
+        public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback answer) {
+            afterLocate = () -> answer.invoke(origin, mayLocate(), false);
+            if (mayLocate()) onRequestPermissionsResult(LOCATE, new String[0], new int[0]);
+            else requestPermissions(new String[] {Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATE);
+        }
+    }
+
+    private boolean mayLocate() {
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code != LOCATE || afterLocate == null) return;
+        Runnable then = afterLocate;
+        afterLocate = null;
+        then.run();
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code != PICK) return;
+        Uri[] picked = null;
+        if (result == RESULT_OK && photo != null) {
+            picked = new Uri[] {photo};
+        } else if (result == RESULT_OK && data != null && data.getClipData() != null) {
+            picked = new Uri[data.getClipData().getItemCount()];
+            for (int i = 0; i < picked.length; i++) picked[i] = data.getClipData().getItemAt(i).getUri();
+        } else if (result == RESULT_OK && data != null && data.getData() != null) {
+            picked = new Uri[] {data.getData()};
+        }
+        answerPick(picked);
+    }
+
+    private void answerPick(Uri[] picked) {
+        if (picking != null) picking.onReceiveValue(picked);
+        picking = null;
+    }
+
+    void open(Intent i) {
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation") // asks the page first, which only this one can
+    public void onBackPressed() {
+        web.evaluateJavascript(CLOSE_TOP, closed -> {
+            if ("true".equals(closed)) return;
+            if (offline == null && web.canGoBack()) web.goBack();
+            else moveTaskToBack(true);
+        });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        web.saveState(state);
+    }
+
+    @Override
+    protected void onDestroy() {
+        root.removeAllViews();
+        web.destroy();
+        super.onDestroy();
+    }
+}

@@ -1,6 +1,7 @@
 // Keeping the wardrobe safe: when to remind of a backup, saving one, and installing the app.
 import { useSyncExternalStore } from 'react';
 import { backupFileName, exportBackup } from '../data/backup';
+import { inApp, saveFile } from './phone';
 import { KEPT_KEY, readJsonValue, writeJsonValue } from '../data/db';
 
 const LATER_KEY = 'wm.backupLater';
@@ -17,17 +18,10 @@ export const notKeptNow = (items: { createdAt: number }[]) => notKept(items, rea
 export const markKept = (at = Date.now()) => writeJsonValue(KEPT_KEY, at);
 export const remindLater = () => writeJsonValue(LATER_KEY, Date.now());
 
-/** Hands the backup to the browser as a download. */
+/** Puts the backup into the downloads. */
 export async function saveBackupFile() {
   const begun = Date.now();
-  const blob = await exportBackup();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = backupFileName();
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  await saveFile(new File([await exportBackup()], backupFileName(), { type: 'application/json' }));
   markKept(begun);
 }
 
@@ -49,7 +43,7 @@ globalThis.addEventListener?.('beforeinstallprompt', (e) => {
 });
 globalThis.addEventListener?.('appinstalled', () => setOffer(null));
 
-const installed = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+const installed = () => inApp() || matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 /** iPhones and iPads have no install button for pages; there it is done by hand. */
 const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 

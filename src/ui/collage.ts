@@ -1,5 +1,6 @@
 // One picture of an outfit to send to someone: the pieces side by side, their colours and names. It is drawn here,
 // so nothing but what is visible in it leaves the device (no score, no place, no camera data).
+import { inApp, saveFile, shareFile } from './phone';
 import { nameOf } from '../engine/analyzer';
 import { shortName, type ClothingItem, type Outfit } from '../engine/model';
 import { cutoutId, getImage } from '../data/db';
@@ -99,6 +100,10 @@ export async function outfitPicture(outfit: Outfit): Promise<Blob> {
 /** Opens the phone's share menu with the picture; saves it as a download where that is not possible. */
 export async function shareOutfit(outfit: Outfit): Promise<'shared' | 'saved' | 'closed'> {
   const file = new File([await outfitPicture(outfit)], 'outfit.jpg', { type: 'image/jpeg' });
+  if (inApp()) {
+    await shareFile(file);
+    return 'shared';
+  }
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
@@ -108,12 +113,6 @@ export async function shareOutfit(outfit: Outfit): Promise<'shared' | 'saved' | 
       // Refused (e.g. the picture took too long after the tap): a download still works.
     }
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  await saveFile(file);
   return 'saved';
 }

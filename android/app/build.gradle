@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'io.github.mostafaahmed0.wardrobe'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.mostafaahmed0.wardrobe'
+        minSdk 29
+        targetSdk 34 // from 35 on, the page would have to keep clear of the status bar itself
+        versionCode 1
+        versionName '1.0'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        // Shows the page served on the computer it is connected to (see test/run.mjs).
+        debug { buildConfigField 'String', 'HOME', '"http://localhost:4199/dress-me-web/"' }
+        release {
+            buildConfigField 'String', 'HOME', '"https://mostafa-ahmed0.github.io/dress-me-web/"'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true; checkReleaseBuilds true }
+}
+
+dependencies { implementation 'androidx.core:core:1.13.1' }

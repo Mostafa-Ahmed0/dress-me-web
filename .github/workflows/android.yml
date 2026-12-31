@@ -1,0 +1,58 @@
+name: Android app
+
+# Builds the app in android/ and uses it on an emulator. It shows the published web app, so it only changes when
+# android/ does. The release is left unsigned: the key is not in this public repository.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['android/**', 'src/ui/phone.ts', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Build the app
+        working-directory: android
+        run: |
+          export JAVA_HOME=$JAVA_HOME_17_X64
+          ./gradlew --no-daemon lintRelease assembleDebug assembleRelease
+          ls -l app/build/outputs/apk/*/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: android/app/build/outputs/apk
+      - run: npm ci && npm run build
+      - name: Allow a fast emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start the emulator
+        run: |
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $S/sdkmanager --install 'system-images;android-34;google_apis;x86_64' emulator platform-tools > /dev/null
+          echo no | $S/avdmanager create avd -n phone -k 'system-images;android-34;google_apis;x86_64' -d pixel_5
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back virtualscene > emulator.log 2>&1 &
+          timeout 300 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Use the app
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          adb shell settings put global window_animation_scale 0
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          npx vite preview --port 4199 > /dev/null 2>&1 &
+          sleep 3
+          timeout 900 node android/test/run.mjs || { adb logcat -d | grep -iE 'wardrobe|chromium|AndroidRuntime' | tail -60; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: android/build/shots
