@@ -221,4 +221,21 @@ test.describe.serial('Accounts and sync', () => {
     await expect(page.getByRole('heading', { name: 'Account and sync' })).toBeVisible({ timeout: 5000 });
     await page.context().close();
   });
+
+  test('a screen nobody tapped for simply appears', async ({ browser }) => {
+    const page = await device(browser);
+    await page.addInitScript(() => {
+      const w = window as unknown as { slides: number };
+      w.slides = 0;
+      const start = document.startViewTransition?.bind(document);
+      if (start) document.startViewTransition = ((f: () => void) => (w.slides++, start(f))) as typeof document.startViewTransition;
+      // As after an email link. The page does it itself: a script run by Playwright counts as a tap.
+      addEventListener('load', () => setTimeout(() => { location.hash = '#/account'; }, 700));
+    });
+    await page.goto('./?x=2');
+    await page.waitForTimeout(1500);
+    await expect(page.getByRole('heading', { name: 'Account and sync' })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { slides: number }).slides)).toBe(0);
+    await page.context().close();
+  });
 });

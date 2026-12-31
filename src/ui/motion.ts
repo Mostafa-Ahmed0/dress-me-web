@@ -34,7 +34,8 @@ const garment = (route: string, other: string) => {
 export function showScreen(from: string, to: string, back: boolean, update: () => void) {
   const native = shownByBrowser;
   shownByBrowser = false;
-  if (from === to || native || !document.startViewTransition || document.visibilityState !== 'visible' || calm()) return update();
+  const tapped = navigator.userActivation?.hasBeenActive ?? true; // not e.g. while opening from an email link
+  if (from === to || native || !tapped || !document.startViewTransition || document.visibilityState !== 'visible' || calm()) return update();
   const mark = (el: HTMLElement | null) => {
     if (el) el.style.viewTransitionName = NAME;
     return el;

@@ -18,7 +18,7 @@
   --on-error: #ffffff;
   --toast: #1c2321;
   --on-toast: #f3f6f4;
-  --shadow: 0 1px 2px rgba(18, 57, 43, .05), 0 6px 20px rgba(18, 57, 43, .06);
+  --shadow: 0 6px 20px rgba(18, 57, 43, .08); /* one layer: Safari redraws each of them while a screen slides */
   --shadow-high: 0 4px 12px rgba(18, 57, 43, .12), 0 12px 32px rgba(18, 57, 43, .14);
   --r-s: 8px;
   --r-m: 12px;
