@@ -2,7 +2,7 @@
 // Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
-import { CUTOUT_EDGE, MODEL_EDGE, clearGaps, garmentBox, toAlpha, toModelInput } from '../image/cutout';
+import { CUTOUT_EDGE, MODEL_EDGE, clearGaps, garmentBox, tidy, toAlpha, toModelInput } from '../image/cutout';
 
 const CACHE = 'wm-cutout-1';
 const FILES = { model: 'models/u2netp.onnx.gz', runtime: 'models/ort-wasm.gz' };
@@ -63,7 +63,7 @@ async function cutOut(photo: Blob): Promise<Blob | null> {
     const { data: rgba } = small.getImageData(0, 0, MODEL_EDGE, MODEL_EDGE);
     const input = new ort.Tensor('float32', toModelInput(rgba), [1, 3, MODEL_EDGE, MODEL_EDGE]);
     const answer = await s.run({ [s.inputNames[0]]: input });
-    const alpha = clearGaps(toAlpha(answer[s.outputNames[0]].data as Float32Array), rgba);
+    const alpha = tidy(clearGaps(toAlpha(answer[s.outputNames[0]].data as Float32Array), rgba));
     const box = garmentBox(alpha);
     if (!box) return null;
 

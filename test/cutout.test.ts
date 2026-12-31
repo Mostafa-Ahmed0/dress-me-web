@@ -1,7 +1,7 @@
 // The steps around the cut-out model, and where cut-outs are kept. The model itself runs in the browser tests.
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { clearGaps, garmentBox, toAlpha, toModelInput } from '../src/image/cutout';
+import { clearGaps, garmentBox, tidy, toAlpha, toModelInput } from '../src/image/cutout';
 import { addItem, allCutouts, cutoutId, deleteItem, getImage, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 
@@ -78,5 +78,30 @@ describe('keeping cut-outs', () => {
     await setCutout('p1', new Blob(['cut']));
     await deleteItem(id);
     expect(await getImage(cutoutId('p1'))).toBeUndefined();
+  });
+  describe('what does not belong to the garment', () => {
+    const E = 100;
+    /** Several solid rectangles [x0, y0, x1, y1]. */
+    const draw = (...parts: number[][]) => {
+      const a = new Uint8ClampedArray(E * E);
+      for (const [x0, y0, x1, y1] of parts) for (let y = y0; y < y1; y++) a.fill(255, y * E + x0, y * E + x1);
+      return a;
+    };
+    const SHIRT = [20, 30, 80, 90];
+    const same = (got: Uint8ClampedArray, want: Uint8ClampedArray) => expect(got.reduce((n, v, i) => n + (v !== want[i] ? 1 : 0), 0)).toBeLessThanOrEqual(12);
+    it('loose specks go, a second shoe stays', () => {
+      same(tidy(draw(SHIRT, [5, 5, 12, 12], [90, 40, 93, 43]), E), draw(SHIRT));
+      const shoes = draw([10, 20, 40, 80], [55, 25, 80, 80]);
+      same(tidy(shoes, E), shoes);
+    });
+    it('a line that hangs on by one end goes, such as the hook of a hanger', () => {
+      same(tidy(draw(SHIRT, [49, 5, 52, 30]), E), draw(SHIRT));
+    });
+    it('straps, held at both ends, and sleeves stay', () => {
+      const top = draw(SHIRT, [30, 10, 33, 30], [66, 10, 69, 30], [30, 10, 69, 13]);
+      same(tidy(top, E), top);
+      const sleeve = draw(SHIRT, [5, 30, 20, 38]);
+      same(tidy(sleeve, E), sleeve);
+    });
   });
 });

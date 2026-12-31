@@ -126,3 +126,66 @@ export function clearGaps(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edg
   const solid = alpha.reduce((sum, a) => sum + (a > SURE ? 1 : 0), 0);
   return removed > solid * MOST_REMOVED ? alpha : out; // too much to be a gap: the model knows better
 }
+
+/** Lines up to this many pixels on each side of their middle are thin. */
+const THIN = 2;
+/** Shorter ones may be the corner of a collar. */
+const LONG = MODEL_EDGE / 26;
+/** The second shoe is about as big as the first; a speck is not. */
+const SPECK = 0.08;
+
+/** The connected areas of [has], as lists of pixels. */
+function areas(has: (i: number) => boolean, edge: number): number[][] {
+  const n = edge * edge;
+  const seen = new Uint8Array(n);
+  const found: number[][] = [];
+  for (let start = 0; start < n; start++) {
+    if (seen[start] || !has(start)) continue;
+    seen[start] = 1;
+    const area = [start];
+    for (let k = 0; k < area.length; k++) for (const j of around(area[k], edge)) if (!seen[j] && has(j)) { seen[j] = 1; area.push(j); }
+    found.push(area);
+  }
+  return found;
+}
+function around(i: number, edge: number): number[] {
+  const [x, y] = [i % edge, Math.floor(i / edge)];
+  const all: number[] = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if ((dx || dy) && x + dx >= 0 && x + dx < edge && y + dy >= 0 && y + dy < edge) all.push((y + dy) * edge + x + dx);
+  }
+  return all;
+}
+
+/**
+ * Takes away what the model kept beside the garment: thin lines that hang on by one end (the hook of a hanger, a crack
+ * in the floor) and loose specks. Straps and handles hang on by both ends and stay.
+ */
+export function tidy(alpha: Uint8ClampedArray, edge = MODEL_EDGE): Uint8ClampedArray {
+  const n = edge * edge;
+  const out = alpha.slice();
+  // The garment without anything thin: what is left after wearing its edge down, grown again.
+  let body = Uint8Array.from(alpha, (a) => (a >= 128 ? 1 : 0));
+  const step = (from: Uint8Array, grow: boolean) => from.map((v, i) => {
+    if (v === (grow ? 1 : 0)) return v;
+    return around(i, edge).some((j) => from[j] === (grow ? 1 : 0)) ? (grow ? 1 : 0) : v;
+  });
+  for (let k = 0; k < THIN; k++) body = step(body, false);
+  for (let k = 0; k <= THIN; k++) body = step(body, true);
+
+  for (const line of areas((i) => alpha[i] >= NONE && !body[i], edge)) {
+    const xs = line.map((i) => i % edge);
+    const ys = line.map((i) => Math.floor(i / edge));
+    const span = (v: number[]) => v.reduce((a, b) => Math.max(a, b)) - v.reduce((a, b) => Math.min(a, b));
+    const length = Math.max(span(xs), span(ys));
+    if (length < LONG * (edge / MODEL_EDGE)) continue;
+    const touches = new Set(line.flatMap((i) => around(i, edge).filter((j) => body[j])));
+    if (touches.size > length / 2) continue; // lies along the garment: its soft edge
+    if (areas((i) => touches.has(i), edge).length < 2) for (const i of line) out[i] = 0;
+  }
+  const parts = areas((i) => out[i] >= NONE, edge);
+  const biggest = Math.max(0, ...parts.map((p) => p.length));
+  for (const p of parts) if (p.length < biggest * SPECK) for (const i of p) out[i] = 0;
+  for (let i = 0; i < n; i++) if (out[i] < NONE) out[i] = 0;
+  return out;
+}
