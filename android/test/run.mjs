@@ -101,10 +101,12 @@ await step('chooses several photos at once in the gallery', async () => {
   await page.getByRole('button', { name: /gallery/i }).click();
   await inFront('the gallery opens', (a) => /documentsui|photopicker|providers.media/.test(a));
   await wait(2000);
-  const first = await until('the first photo', () => screen().find((n) => /navy_jumper/i.test(n.label)));
-  sh(`input swipe ${Math.round(first.x)} ${Math.round(first.y)} ${Math.round(first.x)} ${Math.round(first.y)} 1200`); // a long press starts choosing several
+  const isPhoto = (n) => /navy_jumper|tan_chinos|^photo taken/i.test(n.label);
+  const [one, two] = await until('two photos', () => { const l = screen().filter(isPhoto); return l.length > 1 && l; });
+  const files = front().includes('documentsui'); // there, a long press starts choosing several
+  sh(`input swipe ${Math.round(one.x)} ${Math.round(one.y)} ${Math.round(one.x)} ${Math.round(one.y)} ${files ? 1200 : 60}`);
   await wait(1000);
-  await tap('the second photo', (n) => /tan_chinos/i.test(n.label));
+  sh(`input tap ${Math.round(two.x)} ${Math.round(two.y)}`);
   await wait(1000);
   picture('02_gallery_several');
   await tap('the button to take them', (n) => /^(add|select|open|done)\b/i.test(n.label));
