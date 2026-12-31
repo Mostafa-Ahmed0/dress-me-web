@@ -19,7 +19,7 @@ async function until(what, f, ms = 30_000) {
   for (;;) {
     const v = await f();
     if (v) return v;
-    if (Date.now() > end) { picture('failed'); throw new Error(`${what}: did not happen; in front: ${front()}\n${screen().map((n) => n.label || n.id).filter(Boolean).join(' | ')}`); }
+    if (Date.now() > end) { throw new Error(`${what}: did not happen; in front: ${front()}\n${screen().map((n) => n.label || n.id).filter(Boolean).join(' | ')}`); }
     await wait(500);
   }
 }
@@ -38,7 +38,20 @@ const tap = async (what, test) => {
   sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`);
 };
 const back = () => sh('input keyevent 4');
-const ok = (s) => console.log('ok  ', s);
+let failed = 0;
+/** One thing a person does. The next ones are tried even if it fails. */
+async function step(name, f) {
+  try {
+    await f();
+    console.log('ok  ', name);
+  } catch (e) {
+    failed++;
+    console.log('FAILED', name, '\n      ', String(e.message).slice(0, 700).replaceAll('\n', '\n       '));
+    picture(`failed_${failed}`);
+    for (let i = 0; i < 4 && !front().startsWith(PKG); i++) { back(); await wait(800); }
+    if (!front().startsWith(PKG)) sh(`am start -W -n ${PKG}/.MainActivity`);
+  }
+}
 const inFront = (what, test) => until(what, () => test(front()));
 
 adb('reverse', 'tcp:4199', 'tcp:4199');
@@ -59,7 +72,7 @@ await page.getByRole('heading', { name: 'Your first outfit in three steps' }).wa
 console.log('WebView', await page.evaluate(() => /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]), 'insets', await page.evaluate(() => innerWidth + 'x' + innerHeight));
 if (await page.getByRole('region', { name: 'Install the app' }).count()) throw new Error('offers to install itself');
 picture('01_first');
-ok('opens');
+console.log('ok   opens');
 
 async function save(slot, kind) {
   await page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ }).waitFor();
@@ -67,106 +80,123 @@ async function save(slot, kind) {
   await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: kind, exact: true }).click();
   await page.getByRole('button', { name: 'Save to wardrobe' }).click();
 }
-await go('add');
-await page.getByRole('button', { name: /gallery/i }).tap();
-await inFront('the gallery opens', (a) => /documentsui|photopicker|providers.media/.test(a));
-await wait(2000);
-picture('02_gallery');
-await tap('the photo in the gallery', (n) => /navy_jumper/.test(n.label));
-await inFront('back in the app', (a) => a.startsWith(PKG));
-await save('Mid layer', 'Jumper / sweater');
-ok('adds a photo from the gallery');
 
-await go('add');
-await page.getByRole('button', { name: 'Take photo' }).tap();
-await inFront('the camera opens', (a) => /camera/i.test(a));
-await until('a photo is taken', async () => {
-  const s = screen();
-  const done = s.find((n) => /done_button|confirm|btn_done/.test(n.id) || /^(done|ok)$/i.test(n.label));
-  const other = done ?? s.find((n) => /^(next|got it|while using the app|don.t allow|deny)$/i.test(n.label)) ?? s.find((n) => /shutter_button/.test(n.id) || /^shutter/i.test(n.label));
-  if (other) sh(`input tap ${Math.round(other.x)} ${Math.round(other.y)}`);
-  await wait(2500);
-  return front().startsWith(PKG);
-}, 90_000);
-await page.getByTestId('draft-colours').waitFor();
-picture('03_camera_photo');
-await go('wardrobe');
-await page.getByRole('alertdialog').getByRole('button').last().click({ timeout: 3000 }).catch(() => {});
-ok('takes a photo with the camera');
+await step('adds a photo from the gallery', async () => {
+  await go('add');
+  await page.getByRole('button', { name: /gallery/i }).click();
+  await inFront('the gallery opens', (a) => /documentsui|photopicker|providers.media/.test(a));
+  await wait(2000);
+  picture('02_gallery');
+  await tap('the photo in the gallery', (n) => /navy_jumper/.test(n.label));
+  await inFront('back in the app', (a) => a.startsWith(PKG));
+  await save('Mid layer', 'Jumper / sweater');
+});
 
-await go('add');
-await page.getByTestId('gallery-input').setInputFiles(['02_white_shirt_dark.png', '04_jeans_wood.png', '05_black_shoes_light.png'].map(QA));
-for (const [i, [slot, kind]] of [['Top', 'Shirt (button-up)'], ['Bottom', 'Jeans'], ['Shoes', 'Dress shoes']].entries()) {
-  await page.getByRole('heading', { name: `Photo ${i + 1} of 3` }).waitFor();
-  await save(slot, kind);
-}
-await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
-picture('04_wardrobe');
-ok('removes the backgrounds');
+await step('takes a photo with the camera', async () => {
+  await go('add');
+  await page.getByRole('button', { name: 'Take photo' }).click();
+  await inFront('the camera opens', (a) => /camera/i.test(a));
+  await until('a photo is taken', async () => {
+    const s = screen();
+    const done = s.find((n) => /done_button|confirm|btn_done/.test(n.id) || /^(done|ok)$/i.test(n.label));
+    const other = done ?? s.find((n) => /^(next|got it|while using the app|don.t allow|deny)$/i.test(n.label)) ?? s.find((n) => /shutter_button/.test(n.id) || /^shutter/i.test(n.label));
+    if (other) sh(`input tap ${Math.round(other.x)} ${Math.round(other.y)}`);
+    await wait(2500);
+    return front().startsWith(PKG);
+  }, 90_000);
+  await page.getByTestId('draft-colours').waitFor();
+  picture('03_camera_photo');
+  await go('wardrobe');
+  await page.getByRole('alertdialog').getByRole('button').last().click({ timeout: 3000 }).catch(() => {});
+});
 
-adb('emu', 'geo', 'fix', '-0.12', '51.5');
-await go('today');
-await page.getByRole('button', { name: /location/i }).first().tap();
-await tap('the phone asks for the location', (n) => /while using the app|only this time/i.test(n.label));
-const weather = await page.locator('.weather-now').waitFor({ timeout: 40_000 }).then(() => true, () => false);
-picture('05_today');
-if (weather) ok('gets the weather for where one is');
-else console.log('NOTE  no weather:', (await page.locator('main').innerText()).slice(0, 300));
+await step('removes the backgrounds', async () => {
+  await go('add');
+  await page.getByTestId('gallery-input').setInputFiles(['02_white_shirt_dark.png', '04_jeans_wood.png', '05_black_shoes_light.png'].map(QA));
+  for (const [i, [slot, kind]] of [['Top', 'Shirt (button-up)'], ['Bottom', 'Jeans'], ['Shoes', 'Dress shoes']].entries()) {
+    await page.getByRole('heading', { name: `Photo ${i + 1} of 3` }).waitFor();
+    await save(slot, kind);
+  }
+  await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
+  picture('04_wardrobe');
+});
 
-await page.locator('.stage h2 button').first().tap();
-await page.locator('dialog[open]').waitFor();
-back();
-await until('Back closes the sheet', async () => (await page.locator('dialog[open]').count()) === 0);
-if (!(await page.evaluate(() => location.hash)).includes('today')) throw new Error('Back also left the screen');
-ok('Back closes what is on top');
-await page.locator('.stage h2 button').first().tap();
-await page.locator('dialog[open]').getByRole('button', { name: /share/i }).tap();
-await inFront('the share menu opens', (a) => /chooser|resolver|intentresolver/i.test(a));
-await wait(1500);
-picture('06_share');
-back();
-await inFront('back in the app', (a) => a.startsWith(PKG));
-back();
-ok('shares an outfit');
+await step('gets the weather for where one is', async () => {
+  adb('emu', 'geo', 'fix', '-0.12', '51.5');
+  await go('today');
+  await page.getByRole('button', { name: /location/i }).first().click();
+  await tap('the phone asks for the location', (n) => /while using the app|only this time/i.test(n.label));
+  const weather = await page.locator('.weather-now').waitFor({ timeout: 40_000 }).then(() => true, () => false);
+  picture('05_today');
+  if (!weather) throw new Error((await page.locator('main').innerText()).slice(0, 300));
+});
 
-await go('profile');
-await page.getByRole('button', { name: 'Export backup' }).tap();
-const file = await until('the backup is in Downloads', () => /wardrobe-match-backup\S*\.json/.exec(sh('ls /sdcard/Download'))?.[0]);
-const backup = JSON.parse(adb('exec-out', 'cat', `/sdcard/Download/${file}`).toString());
-if (backup.items.length !== 4 || Object.keys(backup.images).length !== 4) throw new Error('the backup is not whole');
-picture('07_backup');
-ok('saves a backup');
+await step('Back closes what is on top', async () => {
+  await go('today');
+  await page.locator('.stage h2 button').first().click();
+  await page.locator('dialog[open]').waitFor();
+  back();
+  await until('Back closes the sheet', async () => (await page.locator('dialog[open]').count()) === 0);
+  if (!(await page.evaluate(() => location.hash)).includes('today')) throw new Error('Back also left the screen');
+});
 
-await go('wardrobe');
-await page.locator('.grid .thumb').first().tap();
-await until('an item opens', () => page.evaluate(() => location.hash.startsWith('#/item/')));
-await wait(800);
-back();
-await until('Back goes to the wardrobe', () => page.evaluate(() => location.hash === '#/wardrobe'));
-ok('Back goes back');
+await step('shares an outfit', async () => {
+  await go('today');
+  await page.locator('.stage h2 button').first().click();
+  await page.locator('dialog[open]').getByRole('button', { name: /share/i }).click();
+  await inFront('the share menu opens', (a) => /chooser|resolver|intentresolver/i.test(a));
+  await wait(1500);
+  picture('06_share');
+  back();
+  await inFront('back in the app', (a) => a.startsWith(PKG));
+  back();
+});
 
-await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-await wait(3000);
-adb('reverse', '--remove-all');
-sh(`am force-stop ${PKG}`);
-await wait(1000);
-page = await open();
-await page.locator('.stage .look img').first().waitFor();
-await go('wardrobe');
-await page.getByText('4 items', { exact: true }).waitFor();
-picture('08_offline');
-ok('opens without a connection, clothes kept');
-sh('cmd uimode night yes');
-await wait(4000);
-picture('09_dark');
-sh('cmd uimode night no');
+await step('saves a backup', async () => {
+  await go('profile');
+  await page.getByRole('button', { name: 'Export backup' }).click();
+  const file = await until('the backup is in Downloads', () => /wardrobe-match-backup\S*\.json/.exec(sh('ls /sdcard/Download'))?.[0]);
+  const backup = JSON.parse(adb('exec-out', 'cat', `/sdcard/Download/${file}`).toString());
+  if (backup.items.length !== 4 || Object.keys(backup.images).length !== 4) throw new Error('the backup is not whole');
+  picture('07_backup');
+});
 
-sh(`pm clear ${PKG}`);
-sh(`am start -W -n ${PKG}/.MainActivity`);
-await until('says that the first time needs the internet', () => screen().some((n) => n.label === 'No internet connection'));
-picture('10_first_offline');
-adb('reverse', 'tcp:4199', 'tcp:4199');
-await tap('Try again', (n) => n.label === 'Try again');
-await until('the page after all', () => screen().some((n) => /Your first outfit/.test(n.label)));
-ok('explains a first start without internet, and tries again');
+await step('Back goes back', async () => {
+  await go('wardrobe');
+  await page.locator('.grid .thumb').first().click();
+  await until('an item opens', () => page.evaluate(() => location.hash.startsWith('#/item/')));
+  await wait(800);
+  back();
+  await until('Back goes to the wardrobe', () => page.evaluate(() => location.hash === '#/wardrobe'));
+});
+
+await step('opens without a connection, clothes kept', async () => {
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await wait(3000);
+  adb('reverse', '--remove-all');
+  sh(`am force-stop ${PKG}`);
+  await wait(1000);
+  page = await open();
+  await page.locator('.stage .look img').first().waitFor();
+  await go('wardrobe');
+  await page.getByText('4 items', { exact: true }).waitFor();
+  picture('08_offline');
+});
+
+await step('explains a first start without internet, and tries again', async () => {
+  sh('cmd uimode night yes');
+  await wait(4000);
+  picture('09_dark');
+  sh('cmd uimode night no');
+
+  sh(`pm clear ${PKG}`);
+  sh(`am start -W -n ${PKG}/.MainActivity`);
+  await until('says that the first time needs the internet', () => screen().some((n) => n.label === 'No internet connection'));
+  picture('10_first_offline');
+  adb('reverse', 'tcp:4199', 'tcp:4199');
+  await tap('Try again', (n) => n.label === 'Try again');
+  await until('the page after all', () => screen().some((n) => /Your first outfit/.test(n.label)));
+});
+
 await device.close();
+if (failed) throw new Error(`${failed} did not work`);

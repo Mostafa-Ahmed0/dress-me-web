@@ -52,7 +52,7 @@ jobs:
           adb install android/app/build/outputs/apk/debug/app-debug.apk
           npx vite preview --port 4199 > /dev/null 2>&1 &
           sleep 3
-          timeout 900 node android/test/run.mjs || { adb logcat -d | grep -iE 'wardrobe|chromium|AndroidRuntime' | tail -60; exit 1; }
+          timeout 900 node android/test/run.mjs || { adb logcat -d | grep -E ' [EF] (AndroidRuntime|chromium|cr_|WebView)|CONSOLE' | tail -30; exit 1; }
       - if: always()
         uses: actions/upload-artifact@v7
         with:
