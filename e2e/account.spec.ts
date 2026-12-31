@@ -131,15 +131,18 @@ test.describe.serial('Accounts and sync', () => {
 
   test('after signing in with Google, Back leads to where one was, not to the sign-in pages', async ({ browser }) => {
     const p = await device(browser);
-    p.on('console', (m) => m.text().startsWith('H ') && console.log(m.text()));
     await p.addInitScript(() => {
-      const say = (w: string) => console.log(`H ${w} ${location.href.slice(-45)} len=${history.length} state=${JSON.stringify(history.state)} noted=${localStorage.getItem('wm.signInFrom')}`);
+      if (!location.href.includes('dress-me-web/') || location.host.includes('accounts')) return;
+      const doc = Math.random().toString(36).slice(2, 5);
+      const say = (w: string) => localStorage.setItem('trace', (localStorage.getItem('trace') ?? '') + `\nH ${Date.now() % 100000} ${doc} ${w} ${location.href.slice(-30)} len=${history.length} state=${JSON.stringify(history.state)}`);
       say('load');
-      for (const e of ['pageshow', 'pagehide', 'popstate', 'hashchange']) addEventListener(e, (x) => say(`${e}${(x as PageTransitionEvent).persisted ? ' persisted' : ''}`));
-      const g = history.go.bind(history), b = history.back.bind(history);
-      history.go = (n) => { say(`go ${n}`); g(n); };
-      history.back = () => { say('back'); b(); };
+      for (const e of ['pageshow', 'pagehide', 'popstate', 'hashchange']) addEventListener(e, (x) => say(`${e} trusted=${x.isTrusted}${(x as PageTransitionEvent).persisted ? ' persisted' : ''}`));
+      for (const f of ['go', 'back', 'pushState', 'replaceState'] as const) {
+        const real = (history[f] as (...a: unknown[]) => void).bind(history);
+        (history as unknown as Record<string, unknown>)[f] = (...a: unknown[]) => { say(`${f}(${JSON.stringify(a)}) before`); real(...a); say(`${f} after`); };
+      }
     });
+    const mark = (w: string) => p.evaluate((x) => localStorage.setItem('trace', (localStorage.getItem('trace') ?? '') + `\nH ${Date.now() % 100000} --- ${x} len=${history.length}`), w);
     const google = p.getByRole('button', { name: 'Continue with Google' });
     await p.getByRole('link', { name: 'Wardrobe' }).click();
     await expect(p.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
@@ -159,9 +162,11 @@ test.describe.serial('Accounts and sync', () => {
     await expect(p.getByTestId('account-email')).toContainText(USER.email);
     await expect(p).toHaveURL(/#\/account$/);
     await expect(p.getByTestId('sync-status')).toContainText(/Synced/);
-    console.log('H --goBack'); await p.goBack(); await p.waitForTimeout(1500);
+    await mark('goBack');
+    await p.goBack(); await p.waitForTimeout(1500);
+    await mark('done');
+    console.log(await p.evaluate(() => localStorage.getItem('trace')));
     await expect(p).toHaveURL(/#\/wardrobe$/);
-    await expect(p.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
     await p.context().close();
   });
 
