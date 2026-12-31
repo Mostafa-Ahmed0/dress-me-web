@@ -25,6 +25,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Movement** (`src/ui/motion.ts`): the background takes the colour of the outfit in view, a photo grows into its
   item page, sheets are dragged closed, shapes instead of spinners, and going back returns to the same place. Off with
   reduced motion; browsers without view transitions simply switch.
+- **Big wardrobes:** checked with 150 pieces on a slowed-down browser (every main screen in under half a second). Picking pieces
+  by hand (own outfit, earlier days) has a search and parts to choose from, from 13 pieces on.
 
 ## Next
 

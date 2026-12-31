@@ -96,7 +96,8 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
           <p className="title-m">{name(colour)} {shortName(kind)}</p>
           {failed ? <p className="body-l">Couldn't count the outfits. Please try again.</p> : !now ? <p className="body-l">Counting outfits…</p> : (
             <>
-              <p className="whatif-num">{now.atLeast && now.added > 0 ? 'At least ' : ''}+{now.added}</p>
+              {now.atLeast && now.added > 0 && <p className="body-l">At least</p>}
+              <p className="whatif-num">+{now.added}</p>
               <p className="body-l">{now.added === 1 ? 'good new outfit' : 'good new outfits'} with your clothes{now.added > 0 ? `, scoring ${Math.round(now.average)} on average` : ''}</p>
             </>
           )}

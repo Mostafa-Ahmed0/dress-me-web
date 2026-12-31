@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { nameOf } from '../engine/analyzer';
 import {
-  slotOrdinal,  SLOT_NAME, displayName, gapTitle, itemSlot, outfitKey,
-  type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason,
+  SLOTS, SLOT_NAME, slotOrdinal, displayName, gapTitle, itemSlot, outfitKey,
+  type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason, type Slot,
 } from '../engine/model';
-import { components, cssColor, isUnscored, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
+import { components, cssColor, isUnscored, matchesSearch, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
 import { go, usePictureUrl } from './store';
 import { calm } from './motion';
 import { isJustWorn } from './wear';
@@ -175,7 +175,7 @@ export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: str
   const fresh = useRef(url == null); // appears softly, unless it was there from the start
   return (
     <div className={'photo ' + (cutout ? 'cutout ' : '') + (className ?? '')}>
-      {url ? <img src={url} alt={alt} className={fresh.current ? 'fresh' : undefined} style={{ objectFit: cutout ? 'contain' : fit }} draggable={false} /> : <span className="photo-ph" aria-label={alt} role="img" />}
+      {url ? <img src={url} alt={alt} className={fresh.current ? 'fresh' : undefined} style={{ objectFit: cutout ? 'contain' : fit }} draggable={false} /> : <span className="photo-ph" {...(alt ? { role: 'img', 'aria-label': alt } : {})} />}
     </div>
   );
 }
@@ -224,24 +224,52 @@ export function useDismiss<T extends HTMLElement>(open: boolean, onClose: () => 
   return ref;
 }
 
-/** All clothes as a grid to pick from, tops first. */
+/** From this many clothes on, the picker can be narrowed down. */
+const NARROW_FROM = 13;
+
+/** All clothes as a grid to pick from, tops first. Picked pieces stay picked while they are filtered out. */
 export function PickGrid({ items, picked, onPick }: { items: ClothingItem[]; picked: number[]; onPick: (i: ClothingItem) => void }) {
-  const sorted = [...items].sort((a, b) => slotOrdinal(itemSlot(a)) - slotOrdinal(itemSlot(b)) || b.createdAt - a.createdAt);
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const [query, setQuery] = useState('');
+  const list = useRef<HTMLUListElement>(null);
+  const parts = useRef<HTMLDivElement>(null);
+  // Another part starts at its first piece, however far down the list one was.
+  useLayoutEffect(() => {
+    if (parts.current && list.current && list.current.getBoundingClientRect().top < parts.current.getBoundingClientRect().bottom) list.current.scrollIntoView();
+  }, [slot]);
+  const present = SLOTS.filter((s) => items.some((i) => itemSlot(i) === s));
+  const sorted = items.filter((i) => (slot == null || itemSlot(i) === slot) && matchesSearch(i, query.trim()))
+    .sort((a, b) => slotOrdinal(itemSlot(a)) - slotOrdinal(itemSlot(b)) || b.createdAt - a.createdAt);
   return (
-    <ul className="pick-grid">
-      {sorted.map((i) => {
-        const on = picked.includes(i.id);
-        return (
-          <li key={i.id}>
-            <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onPick(i)}>
-              <Photo imageId={i.imageId} alt="" />
-              <span className="label-s">{displayName(i)}</span>
-              {on && <span className="pick-check"><Icon name="check" size={16} /></span>}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="col gap12">
+      {items.length >= NARROW_FROM && (
+        <>
+          <label className="input-wrap search">
+            <Icon name="search" size={20} />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your clothes" aria-label="Search your clothes" enterKeyHint="search" autoComplete="off" />
+          </label>
+          <div ref={parts} className="chips-row scroll-x pick-parts" role="group" aria-label="Show">
+            <Chip selected={slot == null} onClick={() => setSlot(null)}>All</Chip>
+            {present.map((s) => <Chip key={s} selected={slot === s} onClick={() => setSlot(slot === s ? null : s)}>{SLOT_NAME[s]}</Chip>)}
+          </div>
+        </>
+      )}
+      {sorted.length === 0 && <EmptyState icon="search" title="Nothing matches" actionLabel="Show everything" onAction={() => (setSlot(null), setQuery(''))} />}
+      <ul ref={list} className="pick-grid">
+        {sorted.map((i) => {
+          const on = picked.includes(i.id);
+          return (
+            <li key={i.id}>
+              <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} aria-label={[displayName(i), i.colors.length && nameOf(i.colors[0].argb)].filter(Boolean).join(', ')} onClick={() => onPick(i)}>
+                <Photo imageId={i.imageId} alt="" />
+                <span className="label-s">{displayName(i)}</span>
+                {on && <span className="pick-check"><Icon name="check" size={16} /></span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

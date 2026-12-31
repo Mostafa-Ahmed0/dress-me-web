@@ -586,6 +586,38 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.context().setOffline(false);
   });
 
+  test('a big wardrobe: pieces are found by part and by word when putting an outfit together', async () => {
+    const kinds = ['T_SHIRT', 'SHIRT', 'JEANS', 'CHINOS', 'SNEAKERS', 'COAT'];
+    const items = Array.from({ length: 48 }, (_, k) => ({ id: k + 1, imageId: 'none', category: kinds[k % 6], colors: [{ argb: k < 6 ? 0xffb00020 : 0xff1f3a93, proportion: 1 }], createdAt: k }));
+    await nav(page, 'Profile');
+    await page.getByTestId('import-input').setInputFiles({ name: 'big.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'wardrobe-match-backup', version: 2, exportedAt: '', profile: { onboardingComplete: true }, items, images: {}, outfits: [], wears: [], ratings: [] })) });
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click();
+    await expect(page.getByText(/Backup restored: 48 items/)).toBeVisible();
+    await nav(page, 'Plan');
+    await page.getByRole('button', { name: 'Put your own outfit together' }).click();
+    const pieces = page.locator('.pick-item');
+    await expect(pieces).toHaveCount(48);
+    await pieces.nth(30).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('group', { name: 'Show' })).toBeInViewport({ ratio: 0.9 }); // stays while scrolling
+    const part = page.getByRole('group', { name: 'Show' });
+    await part.getByRole('button', { name: 'Shoes' }).click();
+    await expect(pieces).toHaveCount(8);
+    await expect(pieces.first()).toBeInViewport({ ratio: 0.9 }); // from the start of the list
+    await page.getByRole('button', { name: /^Sneakers .*, (?!cobalt)/ }).click();
+    await part.getByRole('button', { name: 'All' }).click();
+    await page.getByRole('searchbox', { name: 'Search your clothes' }).fill('red jeans');
+    await expect(pieces).toHaveCount(1);
+    await pieces.click();
+    await expect(page.locator('.outfit-card')).toContainText('Missing top');
+    await page.getByRole('searchbox', { name: 'Search your clothes' }).fill('zebra');
+    await expect(page.getByText('Nothing matches')).toBeVisible();
+    await page.getByRole('button', { name: 'Show everything' }).click();
+    await expect(pieces).toHaveCount(48);
+    await expect(page.locator('.pick-item[aria-pressed=true]')).toHaveCount(2); // hiding a piece does not unpick it
+    await shot(page, '28_pick_from_many');
+    await page.getByRole('button', { name: 'Save outfit' }).click();
+  });
+
   test('the content security policy is on and blocked nothing', async () => {
     expect(blocked).toEqual([]);
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
