@@ -204,6 +204,7 @@ test.describe.serial('Accounts and sync', () => {
   });
 
   test('in the Android app it speaks of the app, and a new password is chosen where the link in the email opens', async ({ browser }) => {
+    server.deleted = false; // the test before this one deleted the account
     const phone = await device(browser);
     await phone.addInitScript(() => { (window as unknown as { WardrobeApp: object }).WardrobeApp = {}; });
     for (const screen of ['account', 'profile', 'wardrobe']) {
