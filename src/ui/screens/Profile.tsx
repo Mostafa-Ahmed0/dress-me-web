@@ -11,6 +11,7 @@ import { engine } from '../../worker/client';
 import { Confirm, Icon, InstallCard, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
+import { here, inApp } from '../phone';
 import { clearBackgrounds, keepPhotos, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
@@ -453,12 +454,12 @@ function DataCard({ count }: { count: number }) {
     }
   };
   return (
-    <Section title="Your data" subtitle={acct.user ? 'Stored in this browser and synced to your account.' : 'Everything is stored only in this browser on this device. Clearing site data or uninstalling the browser deletes it.'}>
+    <Section title="Your data" subtitle={acct.user ? `Stored in ${here()} and synced to your account.` : inApp() ? 'Everything is stored only in this app on this phone. Uninstalling the app deletes it.' : 'Everything is stored only in this browser on this device. Clearing site data or uninstalling the browser deletes it.'}>
       <button className="btn tonal start" onClick={() => go('account')} data-testid="open-account">
         <Icon name={acct.user ? 'cloud' : 'account'} size={18} /> {acct.user ? `Account and sync: ${acct.user.email ?? 'signed in'}` : accountsConfigured ? 'Sign in to sync across devices' : 'Account and sync'}
       </button>
       <p className="body-s muted" data-testid="persist-state">
-        {persist === 'persisted' ? 'The browser has agreed to keep this data.' : persist === 'best-effort' ? 'The browser may clear this data if space runs low. Export a backup now and then.' : 'Export a backup now and then; browser storage can be cleared.'}
+        {inApp() ? 'Export a backup now and then. It goes to your downloads.' : persist === 'persisted' ? 'The browser has agreed to keep this data.' : persist === 'best-effort' ? 'The browser may clear this data if space runs low. Export a backup now and then.' : 'Export a backup now and then; browser storage can be cleared.'}
       </p>
       <div className="row wrap gap8">
         <button className="btn outlined" onClick={doExport} disabled={busy != null}><Icon name="download" size={18} /> {busy === 'export' ? 'Exporting…' : 'Export backup'}</button>
@@ -467,7 +468,7 @@ function DataCard({ count }: { count: number }) {
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) (count > 0 ? setPending(f) : doImport(f)); }} />
       </div>
       {pending && (
-        <Confirm title="Replace your wardrobe?" message={`Importing replaces the ${count} item${count === 1 ? '' : 's'}, saved outfits, wear log and profile in this browser${acct.user ? ' and in your account' : ''} with the backup.`}
+        <Confirm title="Replace your wardrobe?" message={`Importing replaces the ${count} item${count === 1 ? '' : 's'}, saved outfits, wear log and profile in ${here()}${acct.user ? ' and in your account' : ''} with the backup.`}
           confirmLabel="Replace" onConfirm={() => doImport(pending)} onCancel={() => setPending(null)} />
       )}
     </Section>

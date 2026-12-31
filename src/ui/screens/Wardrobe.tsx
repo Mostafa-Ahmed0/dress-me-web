@@ -7,6 +7,7 @@ import { colorSortKey, matchesSearch } from '../format';
 import { go, toast, type AppData } from '../store';
 import { clearBackgrounds, keepPhotos, openPhotos, setByItself, useClearing } from '../clear';
 import { canCutOut } from '../../image/cutoutClient';
+import { inApp } from '../phone';
 import { notKeptNow, remindLater, saveBackupFile } from '../keep';
 import { accountsConfigured, useAccount } from '../../sync/account';
 
@@ -196,7 +197,7 @@ function BackupReminder({ items }: { items: ClothingItem[] }) {
   };
   return (
     <section className="card tonal" aria-label="Backup">
-      <p>{n === items.length ? `Your ${n} pieces are only on this device.` : `${n} new pieces are only on this device.`} Clearing the browser would delete them.</p>
+      <p>{n === items.length ? `Your ${n} pieces are only on this device.` : `${n} new pieces are only on this device.`} {inApp() ? 'Uninstalling the app' : 'Clearing the browser'} would delete them.</p>
       <div className="row wrap gap8">
         <button className="btn filled" onClick={() => void save()} disabled={busy}><Icon name="download" size={18} /> {busy ? 'Saving…' : 'Save a backup'}</button>
         {accountsConfigured && <button className="btn text" onClick={() => go('account')}>Sync instead</button>}

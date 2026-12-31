@@ -11,6 +11,8 @@ interface AndroidApp {
 }
 const app = () => (globalThis as { WardrobeApp?: AndroidApp }).WardrobeApp;
 export const inApp = () => app() !== undefined;
+/** Where the wardrobe is kept, in words. */
+export const here = () => (inApp() ? 'this app' : 'this browser');
 
 const PIECE = 3 * 2 ** 18; // divisible by 3, so the pieces of base64 fit together
 async function hand(file: File) {

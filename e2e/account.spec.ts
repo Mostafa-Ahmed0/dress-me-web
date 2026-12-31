@@ -203,6 +203,26 @@ test.describe.serial('Accounts and sync', () => {
     await expect(one).toHaveURL(/dress-me-web\/#\/account$/);
   });
 
+  test('in the Android app it speaks of the app, and a new password is chosen where the link in the email opens', async ({ browser }) => {
+    const phone = await device(browser);
+    await phone.addInitScript(() => { (window as unknown as { WardrobeApp: object }).WardrobeApp = {}; });
+    for (const screen of ['account', 'profile', 'wardrobe']) {
+      await phone.goto(`./?app#/${screen}`);
+      await expect(phone.getByRole('heading').first()).toBeVisible();
+      await expect(phone.locator('main')).not.toContainText(/browser/i);
+    }
+    await phone.goto('./#/account');
+    await phone.getByRole('button', { name: 'Forgot password?' }).click();
+    await expect(phone.getByRole('status').filter({ hasText: 'in your browser' })).toContainText(/#\/account there/);
+    await expect(phone.getByRole('button', { name: 'Send reset link' })).toHaveCount(0);
+    await phone.getByRole('button', { name: 'I have an account' }).click();
+    await phone.getByLabel('Email').fill(USER.email);
+    await phone.getByLabel('Password').fill(PASSWORD);
+    await phone.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(phone.getByTestId('account-email')).toContainText(USER.email);
+    await phone.context().close();
+  });
+
   test('the account screen opens even when the address changes before the app listens', async ({ browser }) => {
     const page = await device(browser);
     // The app starts listening late, as on a slow phone.

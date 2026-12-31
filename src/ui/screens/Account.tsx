@@ -16,6 +16,7 @@ import {
   type LinkProblem,
 } from '../../sync/account';
 import { Confirm, Icon, Sheet, TopBar } from '../components';
+import { here, inApp } from '../phone';
 import { back, toast } from '../store';
 
 const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`;
@@ -35,7 +36,7 @@ export function AccountScreen() {
         {!accountsConfigured ? (
           <section className="card col gap8">
             <h2 className="title-m">Not available in this version</h2>
-            <p className="body-m">This copy of the app was built without accounts. Your wardrobe stays in this browser; use Export backup on the Profile tab to move it.</p>
+            <p className="body-m">This copy of the app was built without accounts. Your wardrobe stays in {here()}; use Export backup on the Profile tab to move it.</p>
           </section>
         ) : !acct.ready ? (
           <p className="body-m muted">Loading…</p>
@@ -60,7 +61,7 @@ export function AccountScreen() {
           </>
         )}
         <p className="body-s muted">
-          An account is optional. Without one, everything stays in this browser only. <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
+          An account is optional. Without one, everything stays in {here()} only. <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
         </p>
       </main>
     </div>
@@ -157,7 +158,7 @@ function SignedInCard({ acct }: { acct: AccountState }) {
 function KeepChoice({ keep, setKeep }: { keep: boolean; setKeep: (v: boolean) => void }) {
   return (
     <fieldset className="col gap8 plain">
-      <legend className="body-m">Your wardrobe in this browser:</legend>
+      <legend className="body-m">Your wardrobe in {here()}:</legend>
       <label className="row center-v gap8"><input type="radio" name="keep" checked={keep} onChange={() => setKeep(true)} /> Keep it on this device</label>
       <label className="row center-v gap8"><input type="radio" name="keep" checked={!keep} onChange={() => setKeep(false)} /> Remove it from this device</label>
     </fieldset>
@@ -192,7 +193,7 @@ function SignInCard() {
       if (mode === 'signin') await signInWithEmail(email.trim(), password);
       else if (mode === 'signup') {
         const confirm = await signUpWithEmail(email.trim(), password);
-        if (confirm) setNote(`We sent a confirmation link to ${email.trim()}. Open it on this device to finish signing up.`);
+        if (confirm) setNote(`We sent a confirmation link to ${email.trim()}. ${inApp() ? 'Open it, then come back here and sign in.' : 'Open it on this device to finish signing up.'}`);
       } else {
         await sendPasswordReset(email.trim());
         setNote(`If ${email.trim()} has an account, a link to choose a new password is on its way.`);
@@ -208,7 +209,7 @@ function SignInCard() {
     <section className="card col gap16" aria-label="Sign in">
       <div>
         <h2 className="title-m">Sync across your devices</h2>
-        <p className="body-s muted">Sign in to back up your wardrobe and use it on your phone, tablet and computer. What's already in this browser is added to your account.</p>
+        <p className="body-s muted">Sign in to back up your wardrobe and use it on your phone, tablet and computer. What's already in {here()} is added to your account.</p>
       </div>
       {google && (
         <>
@@ -218,7 +219,10 @@ function SignInCard() {
           <div className="divider-text body-s muted">or with email</div>
         </>
       )}
-      <form className="col gap12" onSubmit={submit} noValidate>
+      {mode === 'reset' && inApp() ? (
+        // The link in the email opens in the browser, and only where it was asked for can it be used.
+        <p className="body-m" role="status">A new password is chosen in your browser. Open <strong className="address">{location.host + location.pathname}#/account</strong> there and tap “Forgot password?”. Then sign in here with the new password.</p>
+      ) : <form className="col gap12" onSubmit={submit} noValidate>
         <label className="field">
           <span className="body-s">Email</span>
           <input className="input-wrap" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -235,7 +239,7 @@ function SignInCard() {
         <button className="btn filled" type="submit" disabled={busy || !email.trim()}>
           {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}
         </button>
-      </form>
+      </form>}
       <div className="row wrap gap8">
         {mode !== 'signin' && <button className="btn text" onClick={() => setMode('signin')}>I have an account</button>}
         {mode !== 'signup' && <button className="btn text" onClick={() => setMode('signup')}>Create an account</button>}
