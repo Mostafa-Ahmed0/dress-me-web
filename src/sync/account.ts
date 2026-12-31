@@ -5,7 +5,7 @@
 // anon key is public by design, row level security protects the data).
 import { useSyncExternalStore } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { allItems, clearAll, clearProfile, notify, onChange, profileSyncState } from '../data/db';
+import { KEPT_KEY, allItems, clearAll, clearProfile, notify, onChange, profileSyncState, writeJsonValue } from '../data/db';
 import { fetchWithTimeout } from '../data/fetch';
 import { runSync } from './engine';
 import { browserLocalSync } from './local';
@@ -138,6 +138,7 @@ export function syncNow(): Promise<void> {
           return;
         }
         set({ status: 'syncing', error: null });
+        const begun = Date.now();
         try {
           const sb = await client();
           const synced = await exclusive(async () => {
@@ -146,6 +147,7 @@ export function syncNow(): Promise<void> {
             await runSync(browserLocalSync, supabaseRemote(sb, user.id), user.id);
             return true;
           });
+          if (synced) writeJsonValue(KEPT_KEY, begun);
           set(synced ? { status: 'idle', lastSync: Date.now() } : { status: 'idle' });
         } catch (e) {
           set({ status: navigator.onLine ? 'error' : 'offline', error: friendlyError(e) });
@@ -167,6 +169,7 @@ async function accountGone(sb: SupabaseClient) {
 /** The account was deleted on another device: sign out here, and keep the wardrobe (it may be the last copy). */
 async function leaveDeletedAccount(sb: SupabaseClient) {
   await forgetLocal(true);
+  writeJsonValue(KEPT_KEY, null);
   await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
   set({ user: null, status: 'idle', lastSync: null, error: null, accountDeleted: true });
 }
@@ -340,6 +343,7 @@ export async function deleteAccount(keepOnDevice: boolean) {
   }
   await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
   await forgetLocal(keepOnDevice); // first: closing the app now must not leave the wardrobe behind
+  writeJsonValue(KEPT_KEY, null); // the copy here is the only one again
   set({ user: null, status: 'idle', lastSync: null, error: null });
   location.reload();
 }

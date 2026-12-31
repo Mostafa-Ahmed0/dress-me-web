@@ -104,6 +104,19 @@ describe('account', () => {
   });
 
   // A sync that ends before its first await (offline, signed out) must not count as still running afterwards.
+  it('notes what is safe in the account as of the start of a sync, and forgets it with the account', async () => {
+    let begun = 0;
+    run = async () => {
+      begun = Date.now();
+      await new Promise((r) => setTimeout(r, 30)); // a piece added now is not in this sync
+      await uploaded();
+    };
+    await A.syncNow();
+    expect(D.readJsonValue<number>(D.KEPT_KEY)).toBeGreaterThan(0);
+    expect(D.readJsonValue<number>(D.KEPT_KEY)).toBeLessThanOrEqual(begun);
+    await A.deleteAccount(true);
+    expect(D.readJsonValue(D.KEPT_KEY)).toBeNull(); // the copy here is the only one again
+  });
   it('syncs again after an attempt made offline', async () => {
     vi.stubGlobal('navigator', { onLine: false });
     await A.syncNow();
@@ -201,6 +214,7 @@ describe('account', () => {
       await A.syncNow();
       expect(log).toEqual(['sign out']); // no sync is attempted
       expect(A.accountState()).toMatchObject({ user: null, accountDeleted: true, status: 'idle', error: null });
+      expect(D.readJsonValue(D.KEPT_KEY)).toBeNull();
       expect(await D.allItems()).toHaveLength(1);
       expect(D.readJsonValue('wm.sync')).toEqual({ userId: null, cursors: {} });
     });

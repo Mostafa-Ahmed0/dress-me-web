@@ -389,6 +389,8 @@ const PROFILE_MODIFIED_KEY = 'wm.profileModifiedAt';
 const PROFILE_DIRTY_KEY = 'wm.profileDirty';
 const WEATHER_KEY = 'wm.weather';
 export const WEEK_KEY = 'wm.week';
+/** Pieces added up to this time also exist elsewhere: in a backup file or in the account. */
+export const KEPT_KEY = 'wm.keptAt';
 export const PROMPT_KEY = 'wm.profilePromptDismissed';
 
 function readJson<T>(key: string): T | null {

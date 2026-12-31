@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
 import { PROMPT_KEY, getFlag, setAway, setFlag } from '../../data/db';
 import { Chip, EmptyState, Icon, ItemThumb, Loading, TopBar, useDismiss } from '../components';
 import { colorSortKey, matchesSearch } from '../format';
 import { go, toast, type AppData } from '../store';
-import { markKept, notKeptNow, remindLater, saveBackupFile } from '../keep';
+import { notKeptNow, remindLater, saveBackupFile } from '../keep';
 import { accountsConfigured, useAccount } from '../../sync/account';
 
 type Sort = 'NEWEST' | 'CATEGORY' | 'COLOUR';
@@ -150,10 +150,6 @@ function BackupReminder({ items }: { items: ClothingItem[] }) {
   const acct = useAccount();
   const [, look] = useState(0);
   const [busy, setBusy] = useState(false);
-  const safe = acct.user != null && acct.status === 'idle' && acct.lastSync != null;
-  useEffect(() => {
-    if (safe) markKept();
-  }, [safe, acct.lastSync]);
   const n = acct.ready && !acct.user ? notKeptNow(items) : 0;
   if (!n) return null;
   const save = async () => {

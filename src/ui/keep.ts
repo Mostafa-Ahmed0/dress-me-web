@@ -1,9 +1,8 @@
 // Keeping the wardrobe safe: when to remind of a backup, saving one, and installing the app.
 import { useSyncExternalStore } from 'react';
 import { backupFileName, exportBackup } from '../data/backup';
-import { readJsonValue, writeJsonValue } from '../data/db';
+import { KEPT_KEY, readJsonValue, writeJsonValue } from '../data/db';
 
-const KEPT_KEY = 'wm.keptAt';
 const LATER_KEY = 'wm.backupLater';
 const WORTH_KEEPING = 10;
 const QUIET_MS = 30 * 86_400_000;
@@ -14,12 +13,13 @@ export function notKept(items: { createdAt: number }[], keptAt: number | null, l
   return n < WORTH_KEEPING || (laterAt != null && now - laterAt < QUIET_MS) ? 0 : n;
 }
 export const notKeptNow = (items: { createdAt: number }[]) => notKept(items, readJsonValue<number>(KEPT_KEY), readJsonValue<number>(LATER_KEY), Date.now());
-/** Everything there is now also exists elsewhere: in a backup file or in the account. */
-export const markKept = () => writeJsonValue(KEPT_KEY, Date.now());
+/** Everything there is now is in a backup file. (The sync notes by itself what is in the account.) */
+export const markKept = (at = Date.now()) => writeJsonValue(KEPT_KEY, at);
 export const remindLater = () => writeJsonValue(LATER_KEY, Date.now());
 
 /** Hands the backup to the browser as a download. */
 export async function saveBackupFile() {
+  const begun = Date.now();
   const blob = await exportBackup();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -28,7 +28,7 @@ export async function saveBackupFile() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  markKept();
+  markKept(begun);
 }
 
 // ---------------------------------------------------------------- installing
