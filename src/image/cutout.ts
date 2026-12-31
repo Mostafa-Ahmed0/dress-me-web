@@ -5,7 +5,7 @@ import { fromArgb } from './labColor';
 export const MODEL_EDGE = 320;
 /** Longest edge of a stored cut-out. */
 export const CUTOUT_EDGE = 900;
-const MARGIN = 0.05;
+const MARGIN = 0.02; // the worker adds room for the shadow
 
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];

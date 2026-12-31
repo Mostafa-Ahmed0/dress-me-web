@@ -36,8 +36,6 @@
   --room: var(--bg);
   --shadow: none;
   --shadow-high: 0 8px 30px rgba(0, 0, 0, .14);
-  --lift: drop-shadow(0 8px 12px rgba(0, 0, 0, .2));
-  --lift-s: drop-shadow(0 3px 5px rgba(0, 0, 0, .2));
   --r-s: 8px;
   --r-m: 14px;
   --r-l: 24px;
@@ -74,8 +72,6 @@
     --glass: rgba(40, 40, 43, .8);
     --glass-edge: inset 0 0 0 .5px rgba(255, 255, 255, .16);
     --shadow-high: 0 8px 28px rgba(0, 0, 0, .6);
-    --lift: drop-shadow(0 0 1px rgba(255, 255, 255, .55)); /* a rim of light, or black clothes would be lost */
-    --lift-s: var(--lift);
   }
 }
 
@@ -327,14 +323,14 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 :is(.leaving, .taste-ghost) .photo img.fresh { animation: none; }
 @keyframes appear { from { opacity: 0; } }
 .photo-ph { display: block; width: 100%; height: 100%; }
-.photo.cutout img { padding: 7%; filter: var(--lift-s); }
+.photo.cutout img { padding: 3%; } /* the shadow is part of the picture (cutout.worker.ts) */
 .photo.cutout:not(.thumb-photo), .card .photo.cutout, .look.free .photo, .shelf .photo.cutout { background: none; }
 /* The garment starts right under the round buttons. */
 .detail-photo { height: min(54vh, 460px); min-height: 240px; border-radius: var(--r-l); }
 .detail-photo:not(.cutout) { display: grid; place-items: center; background: none; }
 .detail-photo:not(.cutout) img { width: auto; height: auto; max-height: min(54vh, 460px); border-radius: var(--r-l); }
 .detail-photo.cutout { margin-top: -44px; height: min(52vh, 460px); overflow: visible; }
-.detail-photo.cutout img { padding: 8px; filter: var(--lift); }
+.detail-photo.cutout img { padding: 0; }
 .item-name { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.026em; }
 .item-worn { margin-top: 4px; font-size: 17px; line-height: 24px; }
 .shelf { display: flex; gap: 10px; margin: 10px -20px 0; padding: 0 20px; }
@@ -348,7 +344,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .thumb-photo { aspect-ratio: 1 / 1; width: 100%; }
 .grid .thumb { aspect-ratio: 5 / 6; content-visibility: auto; } /* what is out of view is not drawn */
 .grid .thumb-photo { aspect-ratio: auto; height: 100%; }
-.grid .thumb-photo.cutout img { padding: 9%; }
+.grid .thumb-photo.cutout img { padding: 5%; }
 .thumb-fav { position: absolute; top: 12px; right: 12px; color: #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
 .thumb.away .photo img { opacity: .45; }
 .thumb-away { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: var(--pill); background: var(--toast); color: var(--on-toast); }
@@ -372,7 +368,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .look { --look-h: 360px; position: relative; height: var(--look-h); }
 .look.free > * { position: absolute; overflow: visible; }
 .look.free .photo { height: 100%; aspect-ratio: auto; overflow: visible; }
-.look.free .photo img { padding: 0; filter: var(--lift); }
+.look.free .photo img { padding: 0; }
 .look.tiled { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 1fr; gap: 2px; border-radius: var(--r-l); overflow: hidden; }
 .look.tiled > * { grid-column: span 3; min-height: 0; }
 .look.tiled .photo { aspect-ratio: auto; height: 100%; background: var(--tile); }

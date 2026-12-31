@@ -25,7 +25,7 @@ describe('cutting a garment out', () => {
     expect([...toAlpha([2, 2])]).toEqual([0, 0]);
   });
   it('finds the garment with a small margin', () => {
-    expect(garmentBox(mask(100, 20, 10, 80, 90), 100)).toEqual({ left: 0.15, top: 0.05, right: 0.85, bottom: 0.95 });
+    expect(garmentBox(mask(100, 20, 10, 80, 90), 100)).toEqual({ left: 0.18, top: 0.08, right: 0.82, bottom: 0.92 });
     expect(garmentBox(mask(100, 0, 0, 100, 60), 100)).toMatchObject({ left: 0, top: 0, right: 1 });
   });
   describe('background left inside the mask', () => {

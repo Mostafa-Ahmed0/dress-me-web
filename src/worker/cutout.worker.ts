@@ -35,6 +35,24 @@ function getSession() {
   return session;
 }
 
+/**
+ * Puts the garment's soft shadow into its picture, once. Drawn live on every screen (a CSS filter), it froze Safari's
+ * engine. The faint light rim keeps black clothes visible in dark mode, and cannot be seen on white.
+ */
+function lift(garment: OffscreenCanvas): OffscreenCanvas {
+  const edge = Math.max(garment.width, garment.height);
+  const pad = Math.ceil(edge * 0.05);
+  const out = new OffscreenCanvas(garment.width + 2 * pad, garment.height + 2 * pad);
+  const c = out.getContext('2d')!;
+  for (const [color, blur, down] of [['rgba(0, 0, 0, .28)', 0.045, 0.018], ['rgba(255, 255, 255, .6)', 0.004, 0]] as const) {
+    c.shadowColor = color;
+    c.shadowBlur = edge * blur;
+    c.shadowOffsetY = edge * down;
+    c.drawImage(garment, pad, pad);
+  }
+  return out;
+}
+
 async function cutOut(photo: Blob): Promise<Blob | null> {
   const s = await getSession();
   const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
@@ -64,7 +82,7 @@ async function cutOut(photo: Blob): Promise<Blob | null> {
     c.drawImage(mask, box.left * MODEL_EDGE, box.top * MODEL_EDGE, (box.right - box.left) * MODEL_EDGE, (box.bottom - box.top) * MODEL_EDGE, 0, 0, w, h);
     c.globalCompositeOperation = 'source-in';
     c.drawImage(image, box.left * image.width, box.top * image.height, bw, bh, 0, 0, w, h);
-    return await out.convertToBlob({ type: 'image/webp', quality: 0.9 }); // PNG where WebP cannot be written
+    return await lift(out).convertToBlob({ type: 'image/webp', quality: 0.9 }); // PNG where WebP cannot be written
   } finally {
     image.close();
   }
