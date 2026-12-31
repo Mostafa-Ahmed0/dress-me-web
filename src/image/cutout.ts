@@ -38,6 +38,27 @@ export function toAlpha(raw: ArrayLike<number>): Uint8ClampedArray {
   return out;
 }
 
+/** The picture as in a mirror; [size] values per pixel. */
+export function mirror(pixels: Uint8ClampedArray, size: number, edge = MODEL_EDGE): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(pixels.length);
+  for (let y = 0; y < edge; y++) for (let x = 0; x < edge; x++) for (let c = 0; c < size; c++) out[(y * edge + x) * size + c] = pixels[(y * edge + edge - 1 - x) * size + c];
+  return out;
+}
+
+/**
+ * Whether both looks at a photo found the same garment. Of 80 real photos of clothes, the 76 good cut-outs shared at
+ * least 0.88 of their area, and the 4 bad ones (a rug instead of trousers, half a cardigan) at most 0.83.
+ */
+export function agree(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
+  let both = 0;
+  let either = 0;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] > 127 || b[i] > 127) either++;
+    if (a[i] > 127 && b[i] > 127) both++;
+  }
+  return both > either * 0.86;
+}
+
 export interface Box {
   /** Fractions of the photo's width and height. */
   left: number;

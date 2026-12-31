@@ -2,7 +2,7 @@
 // Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
-import { CUTOUT_EDGE, MODEL_EDGE, clearGaps, garmentBox, tidy, toAlpha, toModelInput } from '../image/cutout';
+import { CUTOUT_EDGE, MODEL_EDGE, agree, clearGaps, garmentBox, mirror, tidy, toAlpha, toModelInput } from '../image/cutout';
 
 const CACHE = 'wm-cutout-1';
 const FILES = { model: 'models/u2netp.onnx.gz', runtime: 'models/ort-wasm.gz' };
@@ -53,7 +53,8 @@ function lift(garment: OffscreenCanvas): OffscreenCanvas {
   return out;
 }
 
-async function cutOut(photo: Blob): Promise<Blob | null> {
+/** Null where no garment is found or, unless [anyway], where it is not sure. */
+async function cutOut(photo: Blob, anyway: boolean): Promise<Blob | null> {
   const s = await getSession();
   const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   try {
@@ -61,9 +62,15 @@ async function cutOut(photo: Blob): Promise<Blob | null> {
     small.imageSmoothingQuality = 'high';
     small.drawImage(image, 0, 0, MODEL_EDGE, MODEL_EDGE);
     const { data: rgba } = small.getImageData(0, 0, MODEL_EDGE, MODEL_EDGE);
-    const input = new ort.Tensor('float32', toModelInput(rgba), [1, 3, MODEL_EDGE, MODEL_EDGE]);
-    const answer = await s.run({ [s.inputNames[0]]: input });
-    const alpha = tidy(clearGaps(toAlpha(answer[s.outputNames[0]].data as Float32Array), rgba));
+    const look = async (pixels: Uint8ClampedArray) => {
+      const answer = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', toModelInput(pixels), [1, 3, MODEL_EDGE, MODEL_EDGE]) });
+      return toAlpha(answer[s.outputNames[0]].data as Float32Array);
+    };
+    const seen = await look(rgba);
+    // Sleeves that it misses are often found in the mirrored picture.
+    const again = mirror(await look(mirror(rgba, 4)), 1);
+    if (!anyway && !agree(seen, again)) return null;
+    const alpha = tidy(clearGaps(seen.map((a, i) => Math.max(a, again[i])), rgba));
     const box = garmentBox(alpha);
     if (!box) return null;
 
@@ -90,9 +97,9 @@ async function cutOut(photo: Blob): Promise<Blob | null> {
 
 // One photo at a time: several at once would only compete for memory.
 let last: Promise<unknown> = Promise.resolve();
-self.onmessage = (e: MessageEvent<{ id: number; photo: Blob }>) => {
-  const { id, photo } = e.data;
-  last = last.then(() => cutOut(photo)).then(
+self.onmessage = (e: MessageEvent<{ id: number; photo: Blob; anyway: boolean }>) => {
+  const { id, photo, anyway } = e.data;
+  last = last.then(() => cutOut(photo, anyway)).then(
     (cut) => self.postMessage({ id, cut }),
     (err) => self.postMessage({ id, error: String((err as Error)?.message ?? err) }),
   );

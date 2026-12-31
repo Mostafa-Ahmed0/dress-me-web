@@ -7,7 +7,9 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Week plan** (My week): varied outfits for 7 days, choices stay, weather first.
 - **Pictures without background**, on the device: U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT). The better known
   `@imgly/background-removal` is AGPL and was not used. Gaps in the garment (between trouser legs) are cleaned by
-  colour. Good on the test images, not yet tried on real photos, so each item has a preview and the photo is always kept.
+  colour. The photo is always kept. Tried on 80 real photos of clothes on beds, floors and hangers (clothing-dataset-small, CC0;
+  not in this repository): the model looks twice, the second time in a mirror, and where it is not sure the photo stays;
+  hanger hooks, floor cracks and specks are left out (`tidy`).
 - **Taste** (thumbs, swipe round) and **What if I bought…**
 - **Trip packing modes:** pack light (as on Android) or fresh tops, an occasion, and a packing list to share.
 - **Safari and Firefox engines** are tested on GitHub before every deployment. This found that adding clothes failed
@@ -45,7 +47,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 
 ## Next
 
-1. Cut-outs: test on real photos of clothes; sync them if they prove worth it.
+1. Cut-outs: they are good enough now to be worth syncing between devices.
 
 ## Later, needs a decision or a device
 

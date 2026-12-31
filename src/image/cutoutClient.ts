@@ -25,10 +25,10 @@ function getWorker() {
 export const canCutOut = () => typeof OffscreenCanvas !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof WebAssembly !== 'undefined';
 
 /** The garment without its background; null if none could be made out. Fails offline on first use. */
-export function cutOut(photo: Blob): Promise<Blob | null> {
+export function cutOut(photo: Blob, anyway = false): Promise<Blob | null> {
   const id = ++seq;
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
-    getWorker().postMessage({ id, photo });
+    getWorker().postMessage({ id, photo, anyway });
   });
 }

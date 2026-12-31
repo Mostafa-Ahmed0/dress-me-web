@@ -1,7 +1,7 @@
 // The steps around the cut-out model, and where cut-outs are kept. The model itself runs in the browser tests.
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { clearGaps, garmentBox, tidy, toAlpha, toModelInput } from '../src/image/cutout';
+import { agree, clearGaps, garmentBox, mirror, tidy, toAlpha, toModelInput } from '../src/image/cutout';
 import { addItem, allCutouts, cutoutId, deleteItem, getImage, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 
@@ -78,6 +78,18 @@ describe('keeping cut-outs', () => {
     await setCutout('p1', new Blob(['cut']));
     await deleteItem(id);
     expect(await getImage(cutoutId('p1'))).toBeUndefined();
+  });
+  it('is looked at a second time as in a mirror', () => {
+    const rgba = new Uint8ClampedArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    expect([...mirror(rgba, 4, 2)]).toEqual([5, 6, 7, 8, 1, 2, 3, 4, 13, 14, 15, 16, 9, 10, 11, 12]);
+    expect([...mirror(mirror(rgba, 1, 4), 1, 4)]).toEqual([...rgba]);
+  });
+  it('is trusted where both looks see the same', () => {
+    const shirt = mask(100, 20, 20, 80, 80);
+    expect(agree(shirt, mask(100, 21, 20, 80, 80))).toBe(true);
+    expect(agree(shirt, mask(100, 20, 20, 80, 65)), 'a sleeve more or less').toBe(false);
+    expect(agree(shirt, mask(100, 0, 0, 10, 10))).toBe(false);
+    expect(agree(new Uint8ClampedArray(4), new Uint8ClampedArray(4))).toBe(false);
   });
   describe('what does not belong to the garment', () => {
     const E = 100;
