@@ -266,13 +266,20 @@ await step('takes the end of a sign-in from the browser, and nothing else', asyn
   if ((await address()).includes('alert')) throw new Error('took something that is no code');
   link('12345678-abcd-4321-abcd-1234567890ab');
   await until('the page gets the code', async () => (await address().catch(() => '')).endsWith('?code=12345678-abcd-4321-abcd-1234567890ab'));
+  sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'com.wardrobematch.app://auth-callback/?error=server_error' ${PKG}`);
+  await until('the page hears that it failed', async () => (await address().catch(() => '')).endsWith('?error=failed'));
 });
 
 await step('signs in with Google in a window of its own, which closes by itself', async () => {
   const task = (what) => new RegExp(`ActivityRecord\\{\\S+ \\S+ ${what}\\S* t(\\d+)`).exec(sh('dumpsys activity activities'))?.[1];
-  await page.evaluate(() => window.WardrobeApp.signIn('https://example.com/'));
+  // As a page from before version 1.2 asks for it, which the phone may still keep: back to the web app.
+  await page.evaluate(() => window.WardrobeApp.openOutside('https://example.com/authorize?provider=google&redirect_to=https%3A%2F%2Fweb.example%2F&code_challenge=a%2Bb%26c'));
   await inFront('a window of the browser', (f) => /chrome.*CustomTab/i.test(f));
   picture('07_sign_in');
+  adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
+  const tab = await until('its address', async () => (await (await fetch('http://127.0.0.1:9333/json/list')).json().catch(() => [])).find((t) => t.url.includes('/authorize')));
+  const asks = Object.fromEntries(new URL(tab.url).searchParams);
+  if (asks.redirect_to !== 'com.wardrobematch.app://auth-callback' || asks.provider !== 'google' || asks.code_challenge !== 'a+b&c') throw new Error(`opened ${tab.url}`);
   if (task('com.android.chrome/') !== task(`${PKG}/`)) throw new Error('the window is not part of the app');
   sh("am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'com.wardrobematch.app://auth-callback/?code=87654321-abcd-4321-abcd-1234567890ab'");
   await inFront('the app again', (f) => f.startsWith(PKG));

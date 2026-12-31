@@ -11,7 +11,7 @@ import { engine } from '../../worker/client';
 import { Confirm, Icon, InstallCard, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
-import { here, inApp } from '../phone';
+import { appVersion, here, inApp } from '../phone';
 import { clearBackgrounds, keepPhotos, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
@@ -471,6 +471,7 @@ function DataCard({ count }: { count: number }) {
         <Confirm title="Replace your wardrobe?" message={`Importing replaces the ${count} item${count === 1 ? '' : 's'}, saved outfits, wear log and profile in ${here()}${acct.user ? ' and in your account' : ''} with the backup.`}
           confirmLabel="Replace" onConfirm={() => doImport(pending)} onCancel={() => setPending(null)} />
       )}
+      {inApp() && <p className="body-s muted">App version {appVersion()}</p>}
     </Section>
   );
 }

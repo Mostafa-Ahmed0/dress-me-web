@@ -85,11 +85,12 @@ public final class MainActivity extends Activity {
     private void finishSignIn(Intent i) {
         Uri link = i.getData();
         if (link == null || !link.isHierarchical()) return;
-        String code = link.getQueryParameter("code");
-        if (code == null || !code.matches("[A-Za-z0-9_-]{8,128}")) return;
+        String code = link.getQueryParameter("code"), error = link.getQueryParameter("error");
+        boolean failed = error != null && !error.equals("access_denied"); // that is somebody who thought better of it
+        if (!failed && (code == null || !code.matches("[A-Za-z0-9_-]{8,128}"))) return;
         if (offline != null) root.removeView(offline);
         offline = null;
-        web.loadUrl(BuildConfig.HOME + "?code=" + code);
+        web.loadUrl(BuildConfig.HOME + (failed ? "?error=failed" : "?code=" + code));
     }
 
     private void showPage(Bundle state) {

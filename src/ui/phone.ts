@@ -12,9 +12,13 @@ interface AndroidApp {
   openOutside?(url: string): void;
   /** In a browser window inside the app, which closes by itself at SIGNED_IN. Missing before version 1.2. */
   signIn?(url: string): void;
+  /** Missing before version 1.3. */
+  version?(): string;
 }
 const app = () => (globalThis as { WardrobeApp?: AndroidApp }).WardrobeApp;
 export const inApp = () => app() !== undefined;
+/** Null in a browser. */
+export const appVersion = () => (inApp() ? (app()!.version?.() ?? '1.2 or older') : null);
 /** Where the wardrobe is kept, in words. */
 export const here = () => (inApp() ? 'this app' : 'this browser');
 

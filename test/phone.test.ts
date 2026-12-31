@@ -1,6 +1,6 @@
 // Inside the Android app (android/): files and texts go to the phone in pieces, because a page there cannot save or share.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inApp, saveFile, shareFile, shareText } from '../src/ui/phone';
+import { appVersion, inApp, saveFile, shareFile, shareText } from '../src/ui/phone';
 
 function phone(ok = true) {
   const got = { name: '', type: '', data: '', end: '', text: '' };
@@ -17,6 +17,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('the Android app', () => {
   it('is not there in a browser', () => expect(inApp()).toBe(false));
+  it('says which version it is, which the first ones could not', () => {
+    expect(appVersion()).toBeNull();
+    phone();
+    expect(appVersion()).toBe('1.2 or older');
+    vi.stubGlobal('WardrobeApp', { version: () => '1.3' });
+    expect(appVersion()).toBe('1.3');
+  });
   it('gets a big file whole, in pieces', async () => {
     const got = phone();
     const bytes = new Uint8Array(2_000_003).map((_, i) => (i * 31) % 256);

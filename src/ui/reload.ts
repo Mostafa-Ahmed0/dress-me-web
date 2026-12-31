@@ -24,3 +24,14 @@ export function reloadWhenSafe(reload: () => void = () => location.reload()) {
   if (holds === 0) reload();
   else waiting = reload;
 }
+
+const LOOK_EVERY_MS = 5 * 60_000;
+/** Looks for a new version on coming back to the app. The browser itself only does so when the page loads. */
+export function updateOnReturn(app: { update(): Promise<unknown> }, page: Document = document, now = Date.now) {
+  let last = now();
+  page.addEventListener('visibilitychange', () => {
+    if (page.visibilityState !== 'visible' || now() - last < LOOK_EVERY_MS) return;
+    last = now();
+    app.update().catch(() => undefined); // offline: the next time
+  });
+}

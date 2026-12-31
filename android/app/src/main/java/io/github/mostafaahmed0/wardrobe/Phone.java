@@ -90,21 +90,31 @@ final class Phone {
         show(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text));
     }
 
-    /** Google signs nobody in inside an app's own page. */
     @JavascriptInterface
-    public void openOutside(String url) {
-        Uri u = Uri.parse(url);
-        if ("https".equals(u.getScheme())) app.runOnUiThread(() -> app.open(new Intent(Intent.ACTION_VIEW, u)));
+    public String version() {
+        return BuildConfig.VERSION_NAME;
     }
 
-    /** The same in a browser window that belongs to this app (a custom tab). The link at the end of the sign-in closes it. */
+    /** What a page kept from before version 1.2 calls to sign in. */
+    @JavascriptInterface
+    public void openOutside(String url) {
+        signIn(url);
+    }
+
+    /**
+     * Google signs nobody in inside an app's own page. This opens a browser window that belongs to the app (a custom tab).
+     * The sign-in ends with a link that closes it, whatever address the page asked for.
+     */
     @JavascriptInterface
     public void signIn(String url) {
-        Uri u = Uri.parse(url);
-        if (!"https".equals(u.getScheme())) return;
+        Uri asked = Uri.parse(url);
+        if (!"https".equals(asked.getScheme())) return;
+        Uri.Builder u = asked.buildUpon().clearQuery();
+        for (String k : asked.getQueryParameterNames()) if (!k.equals("redirect_to")) u.appendQueryParameter(k, asked.getQueryParameter(k));
+        u.appendQueryParameter("redirect_to", "com.wardrobematch.app://auth-callback");
         Bundle tab = new Bundle();
         tab.putBinder("android.support.customtabs.extra.SESSION", null); // what makes it a custom tab
-        app.runOnUiThread(() -> app.open(new Intent(Intent.ACTION_VIEW, u).putExtras(tab)));
+        app.runOnUiThread(() -> app.open(new Intent(Intent.ACTION_VIEW, u.build()).putExtras(tab)));
     }
 
     private void show(Intent send) {
