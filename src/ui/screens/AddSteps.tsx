@@ -21,7 +21,6 @@ export function useSteps(draft: ItemDraft) {
     next: () => setStep((s) => Math.min(STEPS, s + 1)),
     previous: () => setStep((s) => Math.max(1, s - 1)),
     choose: (s: Slot) => (setSlot(s), setStep(2)),
-    restart: () => (setStep(1), setSlot(null)),
     /** The question on the screen has its answer. */
     canGoOn: step < STEPS && (step === 1 ? slot != null : known),
     /** From here on everything has an answer already, and one may stop. */
