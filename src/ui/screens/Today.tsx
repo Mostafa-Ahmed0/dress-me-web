@@ -322,9 +322,11 @@ export function TodayScreen({ data }: { data: AppData }) {
               : saved.state === 'error' ? <p className="body-m error-text">{saved.message}</p>
                 : saved.value.length === 0 ? <p className="body-m muted">Tap the bookmark on an outfit to keep it here.</p>
                   : saved.value.map(({ id, outfit: o }) => (
-                    <OutfitCard key={`s-${id}`} outfit={o} title="Saved outfit" saved onToggleSave={() => toggleSave(o)}
-                      wornToday={isComplete(o) ? worn(o) : undefined} onToggleWorn={() => wear.toggle(o)} />
+                    <OutfitCard key={`s-${id}`} outfit={o} title={data.saved.find((s) => s.id === id)?.name ?? 'Saved outfit'} saved onToggleSave={() => toggleSave(o)}
+                      wornToday={isComplete(o) ? worn(o) : undefined} onToggleWorn={() => wear.toggle(o)}
+                      footer={<button className="btn text small" onClick={() => go(`build/${id}`)}><Icon name="edit" size={18} /> Edit or name it</button>} />
                   ))}
+            {data.items.length > 0 && <button className="btn outlined" onClick={() => go('build')}><Icon name="plus" size={18} /> Put your own outfit together</button>}
           </>
         )}
       </main>

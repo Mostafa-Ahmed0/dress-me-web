@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { nameOf } from '../engine/analyzer';
 import {
-  SLOT_NAME, displayName, gapTitle, itemSlot, outfitKey,
+  slotOrdinal,  SLOT_NAME, displayName, gapTitle, itemSlot, outfitKey,
   type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason,
 } from '../engine/model';
 import { components, cssColor, isUnscored, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
@@ -194,6 +194,27 @@ export function useDismiss<T extends HTMLElement>(open: boolean, onClose: () => 
     };
   }, [open]);
   return ref;
+}
+
+/** All clothes as a grid to pick from, tops first. */
+export function PickGrid({ items, picked, onPick }: { items: ClothingItem[]; picked: number[]; onPick: (i: ClothingItem) => void }) {
+  const sorted = [...items].sort((a, b) => slotOrdinal(itemSlot(a)) - slotOrdinal(itemSlot(b)) || b.createdAt - a.createdAt);
+  return (
+    <ul className="pick-grid">
+      {sorted.map((i) => {
+        const on = picked.includes(i.id);
+        return (
+          <li key={i.id}>
+            <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onPick(i)}>
+              <Photo imageId={i.imageId} alt="" />
+              <span className="label-s">{displayName(i)}</span>
+              {on && <span className="pick-check"><Icon name="check" size={16} /></span>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 // ---------------------------------------------------------------- dialogs / sheets

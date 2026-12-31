@@ -18,6 +18,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   A run of 1,600 random taps in the same round found no crash.
 - **Review of the fast work:** an update no longer waits forever for another open tab, a photo over the server's 3 MB
   limit is made smaller instead of stopping every sync, and removing the wardrobe also removes the last weather place.
+- **Own outfits:** picked by hand with a live score, named and editable.
 
 ## Next
 

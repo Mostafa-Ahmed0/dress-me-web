@@ -4,6 +4,7 @@ import { EmptyState, Icon } from './ui/components';
 import { currentRoute, go, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
+import { BuildScreen } from './ui/screens/Build';
 import { HistoryScreen } from './ui/screens/History';
 import { ItemDetailScreen } from './ui/screens/ItemDetail';
 import { MatchScreen } from './ui/screens/Match';
@@ -91,6 +92,7 @@ export function App() {
     case 'profile': screen = <ProfileScreen data={data} />; break;
     case 'add': screen = <AddItemScreen />; tab = null; break;
     case 'item': screen = <ItemDetailScreen key={id} id={id} data={data} />; tab = null; break;
+    case 'build': screen = <BuildScreen key={arg ?? 'new'} data={data} id={arg ? id : null} />; tab = null; break;
     case 'taste': screen = <TasteScreen data={data} />; tab = null; break;
     case 'week': screen = <WeekScreen data={data} />; tab = null; break;
     case 'whatif': screen = <WhatIfScreen data={data} category={arg} hex={arg2} />; tab = null; break;

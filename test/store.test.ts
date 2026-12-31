@@ -10,7 +10,8 @@ const mem = new Map<string, string>();
 };
 
 import { newItem, wearable } from '../src/engine/model';
-import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, setAway, setCutout, toggleSavedOutfit } from '../src/data/db';
+import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, saveOutfit, setAway, setCutout, toggleSavedOutfit } from '../src/data/db';
+import { pickPiece } from '../src/ui/pick';
 import { holdReload, reloadWhenSafe } from '../src/ui/reload';
 import { photoUrl, prunePhotoUrls, updateProfile } from '../src/ui/store';
 
@@ -127,6 +128,43 @@ describe('clothes in the wash', () => {
   });
 });
 
+describe('own outfits', () => {
+  const saved = async () => (await allSavedOutfits()).map((o) => [o.itemIds, o.name]);
+  it('are saved with a name, once per set of pieces, and can be changed', async () => {
+    for (const o of await allSavedOutfits()) await toggleSavedOutfit(o.itemIds);
+    const id = await saveOutfit([11, 12], ' Friday ');
+    expect(await saved()).toEqual([[[11, 12], 'Friday']]);
+    expect(await saveOutfit([12, 11], 'Office')).toBe(id); // the same pieces: renamed, not doubled
+    expect(await saved()).toEqual([[[12, 11], 'Office']]);
+    await saveOutfit([11, 13], '', id);
+    expect(await saved()).toEqual([[[11, 13], null]]);
+    const o = (await allSavedOutfits())[0];
+    expect(await (await db()).get('pending', `outfits:${o.uid}`)).toMatchObject({ deleted: false, modifiedAt: o.modifiedAt });
+  });
+  it('merge when one is changed into another', async () => {
+    const other = await saveOutfit([21, 22], 'Other');
+    const first = (await allSavedOutfits()).find((o) => o.id !== other)!;
+    await saveOutfit([22, 21], 'Merged', first.id);
+    expect(await saved()).toEqual([[[22, 21], 'Merged']]);
+  });
+});
+
+describe('picking pieces', () => {
+  it('swaps the piece of the same kind, but takes several accessories', () => {
+    const [tee, shirt, hat, bag] = (['T_SHIRT', 'SHIRT', 'HAT', 'BAG'] as const).map((category, i) => newItem({ category, id: i + 1 }));
+    const all = [tee, shirt, hat, bag];
+    expect(pickPiece([1], shirt, all)).toEqual([2]);
+    expect(pickPiece([2], shirt, all)).toEqual([]);
+    expect(pickPiece([1, 3], bag, all)).toEqual([1, 3, 4]);
+  });
+  it('lets a dress stand in for top and bottom, and the other way round', () => {
+    const [tee, jeans, dress] = (['T_SHIRT', 'JEANS', 'DRESS'] as const).map((category, i) => newItem({ category, id: i + 1 }));
+    expect(pickPiece([1, 2], dress, [tee, jeans, dress])).toEqual([3]);
+    expect(pickPiece([3], jeans, [tee, jeans, dress])).toEqual([2]);
+  });
+});
+
+// Last: it leaves the database closed.
 describe('a newer version of the app in another tab', () => {
   it('is not kept waiting by this one, which reloads when nothing unsaved is open', async () => {
     const reload = vi.fn();

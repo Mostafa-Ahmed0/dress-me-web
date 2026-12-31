@@ -292,6 +292,29 @@ export async function toggleSavedOutfit(itemIds: number[]): Promise<void> {
   notify();
 }
 
+/** Saves an outfit put together by hand, or changes the saved outfit [id]. The same pieces are saved once. */
+export async function saveOutfit(itemIds: number[], name: string, id?: number): Promise<number> {
+  const tx = (await db()).transaction(['outfits', 'pending'], 'readwrite');
+  const store = tx.objectStore('outfits');
+  const all = await store.getAll();
+  const same = all.filter((o) => wearKey(o.itemIds) === wearKey(itemIds));
+  const keep = all.find((o) => o.id === id) ?? same[0];
+  const now = editClock();
+  for (const o of same) {
+    if (o.id === keep?.id) continue;
+    await store.delete(o.id);
+    await markPending(tx, 'outfits', o.uid, true, nextEditTime(o.modifiedAt, now));
+  }
+  const record = {
+    ...(keep ?? { createdAt: now }), itemIds, name: name.trim() || null, uid: keep?.uid ?? crypto.randomUUID(), modifiedAt: nextEditTime(keep?.modifiedAt, now),
+  };
+  const key = (await store.put(record as SavedOutfit)) as number;
+  await markPending(tx, 'outfits', record.uid, false, record.modifiedAt);
+  await tx.done;
+  notify();
+  return key;
+}
+
 // ---------------------------------------------------------------- wear log
 
 export async function allWears(): Promise<WearEntry[]> {

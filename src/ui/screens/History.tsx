@@ -1,9 +1,9 @@
 // Wear history: a month calendar of logged outfits, the selected day's outfits, most-worn pieces and
 // pieces not worn for a month or more (or never).
 import { useMemo, useState } from 'react';
-import { displayName, itemSlot, slotOrdinal, type ClothingItem } from '../../engine/model';
+import { displayName, type ClothingItem } from '../../engine/model';
 import { deleteWear, logWear, setAway } from '../../data/db';
-import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, TopBar } from '../components';
+import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, PickGrid, Sheet, TopBar } from '../components';
 import { back, go, toast, type AppData } from '../store';
 import { idleItems, localDay, parseDay, relativeDay, wearStats } from '../wear';
 
@@ -157,8 +157,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
 /** Picks the pieces worn on a day: one by one, or a saved outfit at once. */
 function LogSheet({ data, title, onClose, onLog }: { data: AppData; title: string; onClose: () => void; onLog: (ids: number[]) => void }) {
   const [picked, setPicked] = useState<number[]>([]);
-  const items = [...data.items].sort((a, b) => slotOrdinal(itemSlot(a)) - slotOrdinal(itemSlot(b)) || b.createdAt - a.createdAt);
-  const known = new Map(items.map((i) => [i.id, i]));
+  const known = new Map(data.items.map((i) => [i.id, i]));
   const saved = data.saved.map((s) => s.itemIds.filter((id) => known.has(id))).filter((ids) => ids.length > 0);
   return (
     <Sheet title={title} onClose={onClose}>
@@ -175,20 +174,7 @@ function LogSheet({ data, title, onClose, onLog }: { data: AppData; title: strin
         </div>
       )}
       <h3 className="title-s">Your clothes</h3>
-      <ul className="pick-grid">
-        {items.map((i) => {
-          const on = picked.includes(i.id);
-          return (
-            <li key={i.id}>
-              <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== i.id) : [...picked, i.id])}>
-                <Photo imageId={i.imageId} alt="" />
-                <span className="label-s">{displayName(i)}</span>
-                {on && <span className="pick-check"><Icon name="check" size={16} /></span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <PickGrid items={data.items} picked={picked} onPick={(i) => setPicked(picked.includes(i.id) ? picked.filter((x) => x !== i.id) : [...picked, i.id])} />
       <div className="sheet-actions">
         <button className="btn filled wide" disabled={picked.length === 0} onClick={() => onLog(picked)}>{picked.length === 0 ? 'Pick what you wore' : `Log ${picked.length} ${picked.length === 1 ? 'piece' : 'pieces'}`}</button>
       </div>

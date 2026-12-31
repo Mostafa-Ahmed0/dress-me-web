@@ -69,7 +69,9 @@ async function nav(page: Page, label: string) {
   for (let i = 0; i < 3 && !(await page.getByRole('navigation', { name: 'Main' }).isVisible()); i++) {
     await page.getByRole('button', { name: 'Back', exact: true }).first().click();
   }
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label }).click();
+  const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-current', 'page');
 }
 
 test.describe.serial('Wardrobe Match on a phone', () => {
@@ -225,6 +227,34 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Everything is back from the wash' }).click();
     await expect(page.getByText('6 items', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /In the wash/ })).toHaveCount(0);
+  });
+
+  test('puts an own outfit together, names it and changes it', async () => {
+    await nav(page, 'Today');
+    await page.getByRole('button', { name: 'Put your own outfit together' }).click();
+    const card = page.locator('.outfit-card');
+    const piece = (name: string) => page.locator('.pick-grid').getByRole('button', { name });
+    await expect(page.getByRole('button', { name: 'Pick at least 2 pieces' })).toBeDisabled();
+    await piece('Shirt (button-up)').click();
+    await piece('Jeans').click();
+    await expect(card).toContainText('Missing shoes');
+    await piece('Chinos').click(); // swaps the jeans
+    await expect(piece('Jeans')).toHaveAttribute('aria-pressed', 'false');
+    await piece('Dress shoes').click();
+    await expect(card).not.toContainText('Missing');
+    await page.getByLabel('Name (optional)').fill('Friday office');
+    await shot(page, '24_own_outfit');
+    await page.getByRole('button', { name: 'Save outfit' }).click();
+    const mine = page.getByRole('article', { name: 'Friday office' });
+    await expect(mine).toBeVisible();
+    await mine.getByRole('button', { name: 'Edit or name it' }).click();
+    await expect(page.getByLabel('Name (optional)')).toHaveValue('Friday office');
+    await page.getByLabel('Name (optional)').fill('Monday');
+    await page.goBack();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).click();
+    await page.getByRole('button', { name: 'Save outfit' }).click();
+    await page.getByRole('article', { name: 'Monday' }).getByRole('button', { name: 'Remove from saved outfits' }).click();
+    await expect(page.getByRole('article', { name: 'Monday' })).toHaveCount(0);
   });
 
   test('the Back button does not throw away unsaved work', async () => {
