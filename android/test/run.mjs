@@ -87,7 +87,10 @@ await step('adds a photo from the gallery', async () => {
   await inFront('the gallery opens', (a) => /documentsui|photopicker|providers.media/.test(a));
   await wait(2000);
   picture('02_gallery');
-  await tap('the photo in the gallery', (n) => /navy_jumper/.test(n.label));
+  await tap('the photo in the gallery', (n) => /navy_jumper|^photo taken/i.test(n.label));
+  await wait(1500);
+  const add = screen().find((n) => /^(add|select|open|done)\b/i.test(n.label)); // several can be chosen
+  if (add) sh(`input tap ${Math.round(add.x)} ${Math.round(add.y)}`);
   await inFront('back in the app', (a) => a.startsWith(PKG));
   await save('Mid layer', 'Jumper / sweater');
 });
@@ -122,11 +125,15 @@ await step('removes the backgrounds', async () => {
 });
 
 await step('gets the weather for where one is', async () => {
-  adb('emu', 'geo', 'fix', '-0.12', '51.5');
+  sh('appops set com.android.shell android:mock_location allow');
+  const providers = ['network', 'gps', 'fused'];
+  for (const p of providers) sh(`cmd location providers add-test-provider ${p}; cmd location providers set-test-provider-enabled ${p} true`);
+  const here = setInterval(() => providers.forEach((p) => sh(`cmd location providers set-test-provider-location ${p} --location 51.5,-0.12 --accuracy 500`)), 2000);
   await go('today');
   await page.getByRole('button', { name: /location/i }).first().click();
   await tap('the phone asks for the location', (n) => /while using the app|only this time/i.test(n.label));
   const weather = await page.locator('.weather-now').waitFor({ timeout: 40_000 }).then(() => true, () => false);
+  clearInterval(here);
   picture('05_today');
   if (!weather) throw new Error((await page.locator('main').innerText()).slice(0, 300));
 });
