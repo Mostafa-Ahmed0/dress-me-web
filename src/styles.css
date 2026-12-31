@@ -54,11 +54,9 @@
 }
 
 /* The room takes the colour of the clothes: a screen sets --hue and --tint (0 to 1), see motion.ts. */
-@property --hue { syntax: '<number>'; inherits: true; initial-value: 165; }
-@property --tint { syntax: '<number>'; inherits: true; initial-value: 0; }
 @supports (color: oklch(calc(.5 + .1) .1 100)) {
-  :root { --bg: oklch(calc(.971 - .024 * var(--tint)) calc(.003 + .024 * var(--tint)) var(--hue)); }
-  @media (prefers-color-scheme: dark) { :root { --bg: oklch(calc(.18 + .02 * var(--tint)) calc(.005 + .017 * var(--tint)) var(--hue)); } }
+  :root[data-tint] { --bg: oklch(calc(.971 - .024 * var(--tint)) calc(.003 + .024 * var(--tint)) var(--hue)); }
+  @media (prefers-color-scheme: dark) { :root[data-tint] { --bg: oklch(calc(.18 + .02 * var(--tint)) calc(.005 + .017 * var(--tint)) var(--hue)); } }
 }
 
 *, *::before, *::after { box-sizing: border-box; }

@@ -212,9 +212,9 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(preview.locator('img')).toBeVisible({ timeout: 60_000 });
     await shot(page, '20_cutout_preview');
     await preview.getByRole('button', { name: 'Use this' }).click();
-    await expect(page.locator('.detail-photo.cutout img')).toBeVisible();
+    await expect(page.locator('main .detail-photo.cutout img')).toBeVisible();
     // The corner is see-through, the garment is not.
-    const [corner, middle] = await page.locator('.detail-photo.cutout img').evaluate(async (img: HTMLImageElement) => {
+    const [corner, middle] = await page.locator('main .detail-photo.cutout img').evaluate(async (img: HTMLImageElement) => {
       await img.decode();
       const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d')!;
       c.drawImage(img, 0, 0);
@@ -224,17 +224,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     expect(corner).toBe(0);
     expect(middle).toBe(255);
     await page.getByRole('button', { name: 'Show the photo again' }).click();
-    await expect(page.locator('.detail-photo.cutout')).toHaveCount(0);
-    await expect(page.locator('.detail-photo img')).toBeVisible();
+    await expect(page.locator('main .detail-photo.cutout')).toHaveCount(0);
+    await expect(page.locator('main .detail-photo img')).toBeVisible();
   });
 
   test('changes the photo of an item, and its colours if asked to', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Chinos,/ }).click();
     await expect(page.getByTestId('item-colours')).toContainText('tan');
-    const src = await page.locator('.detail-photo img').getAttribute('src');
+    const src = await page.locator('main .detail-photo img').getAttribute('src');
     await page.getByTestId('change-photo').setInputFiles(QA('07_burgundy_jumper_wood.png'));
-    await expect(page.locator('.detail-photo img')).not.toHaveAttribute('src', src!);
+    await expect(page.locator('main .detail-photo img')).not.toHaveAttribute('src', src!);
     await expect(page.getByTestId('item-colours')).toContainText('tan');
     await page.getByRole('button', { name: 'Use new colours' }).click();
     await expect(page.getByTestId('item-colours')).toContainText('burgundy');
