@@ -1,0 +1,69 @@
+import { CATEGORY, itemColor, newItem, type Category, type ClothingItem, type Formality, type ItemColor, type Pattern, type Season } from '../engine/model';
+
+// Port of ui/wardrobe/ItemDraft.kt
+export interface DraftColor {
+  argb: number;
+  proportion: number;
+}
+export type Field = 'WARMTH' | 'FORMALITY' | 'WATER' | 'COLORS';
+export interface ItemDraft {
+  category: Category | null;
+  colors: DraftColor[];
+  warmth: number;
+  formality: Formality;
+  pattern: Pattern;
+  waterResistant: boolean;
+  name: string;
+  seasons: Season[];
+  touched: Field[];
+}
+export const MAX_COLORS = 5;
+export const MAX_NAME = 60;
+export const emptyDraft = (): ItemDraft => ({
+  category: null, colors: [], warmth: 2, formality: 'CASUAL', pattern: 'SOLID', waterResistant: false, name: '', seasons: [], touched: [],
+});
+export const touch = (d: ItemDraft, f: Field) => (d.touched.includes(f) ? d.touched : [...d.touched, f]);
+export const Draft = {
+  withCategory: (d: ItemDraft, c: Category): ItemDraft => ({
+    ...d,
+    category: c,
+    warmth: d.touched.includes('WARMTH') ? d.warmth : CATEGORY[c].defaultWarmth,
+    formality: d.touched.includes('FORMALITY') ? d.formality : CATEGORY[c].defaultFormality,
+    waterResistant: d.touched.includes('WATER') ? d.waterResistant : CATEGORY[c].defaultWaterResistant,
+  }),
+  withExtracted: (d: ItemDraft, cs: ItemColor[]): ItemDraft => (d.touched.includes('COLORS') ? d : { ...d, colors: cs.map((c) => ({ argb: c.argb, proportion: c.proportion })) }),
+  removeColor: (d: ItemDraft, i: number): ItemDraft => ({ ...d, colors: d.colors.filter((_, k) => k !== i), touched: touch(d, 'COLORS') }),
+  makeDominant: (d: ItemDraft, i: number): ItemDraft =>
+    i <= 0 || i >= d.colors.length ? d : { ...d, colors: [d.colors[i], ...d.colors.filter((_, k) => k !== i)], touched: touch(d, 'COLORS') },
+  addColor: (d: ItemDraft, argb: number): ItemDraft => {
+    if (d.colors.some((c) => c.argb === argb)) return d;
+    const min = d.colors.length ? Math.min(...d.colors.map((c) => c.proportion)) / 2 : 1;
+    const p = Math.min(1, Math.max(0.05, min));
+    return { ...d, colors: [...d.colors, { argb, proportion: Math.fround(p) }].slice(0, MAX_COLORS), touched: touch(d, 'COLORS') };
+  },
+  normalizedColors: (d: ItemDraft): ItemColor[] => {
+    const props = d.colors.map((c) => c.proportion).sort((a, b) => b - a);
+    return d.colors.map((c, i) => itemColor(c.argb, props[i]));
+  },
+  /** A new item. Only for a draft that has a category. */
+  toItem: (d: ItemDraft): ClothingItem =>
+    newItem({
+      category: d.category!, name: d.name.trim() || null, colors: Draft.normalizedColors(d), warmth: d.warmth, formality: d.formality, pattern: d.pattern,
+      waterResistant: d.waterResistant, seasons: d.seasons, createdAt: Date.now(),
+    }),
+  from: (i: ClothingItem): ItemDraft => ({
+    category: i.category, colors: i.colors.map((c) => ({ ...c })), warmth: i.warmth, formality: i.formality, pattern: i.pattern,
+    waterResistant: i.waterResistant, name: i.name ?? '', seasons: [...i.seasons], touched: ['WARMTH', 'FORMALITY', 'WATER', 'COLORS'],
+  }),
+  applyTo: (d: ItemDraft, i: ClothingItem): ClothingItem => ({
+    ...i,
+    name: d.name.trim() || null,
+    category: d.category ?? i.category,
+    colors: Draft.normalizedColors(d),
+    warmth: d.warmth,
+    formality: d.formality,
+    pattern: d.pattern,
+    waterResistant: d.waterResistant,
+    seasons: d.seasons,
+  }),
+};

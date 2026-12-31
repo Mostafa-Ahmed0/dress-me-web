@@ -114,5 +114,5 @@ async function work(): Promise<Job> {
 }
 
 /** For pieces just photographed, unless the user went back to photos everywhere. */
-export const clearByItself = (item: ClothingItem) => { if (canCutOut() && !getFlag(OFF_KEY)) void clearBackgrounds([item]); };
+export const clearByItself = (items: ClothingItem[]) => { if (canCutOut() && !getFlag(OFF_KEY)) void clearBackgrounds(items); };
 export const setByItself = (on: boolean) => setFlag(OFF_KEY, !on);

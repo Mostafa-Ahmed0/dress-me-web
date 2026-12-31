@@ -2,6 +2,7 @@ import { Component, useEffect, useRef, useState, type CSSProperties, type ReactN
 import { isWaitingForOtherTab } from './data/db';
 import { EmptyState, Icon } from './ui/components';
 import { currentRoute, go, scrollFor, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
+import { tidy } from './ui/batch';
 import { resumeClearing } from './ui/clear';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
@@ -71,7 +72,9 @@ export function App() {
 
   const started = data.loaded && !data.error;
   useEffect(() => {
-    if (started) resumeClearing(data.items);
+    if (!started) return;
+    resumeClearing(data.items);
+    void tidy();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with what there is when the app opens
   }, [started]);
 
@@ -100,7 +103,7 @@ export function App() {
     case 'plan': screen = <PlanScreen data={data} />; break;
     case 'suggestions': screen = <SuggestionsScreen data={data} />; break;
     case 'profile': screen = <ProfileScreen data={data} />; break;
-    case 'add': screen = <AddItemScreen />; tab = null; break;
+    case 'add': screen = <AddItemScreen photo={arg} />; tab = null; break;
     case 'item': screen = <ItemDetailScreen key={id} id={id} data={data} />; tab = null; break;
     case 'build': screen = <BuildScreen key={arg ?? 'new'} data={data} id={arg ? id : null} />; tab = null; break;
     case 'taste': screen = <TasteScreen data={data} />; tab = null; break;

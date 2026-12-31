@@ -155,6 +155,44 @@ export async function addItem(item: ClothingItem, photo: Blob): Promise<number> 
   return id;
 }
 
+/** Stores a photo that is not an item yet, and returns its id. */
+export async function keepPhoto(photo: Blob): Promise<string> {
+  const image = await imageRecord(crypto.randomUUID(), photo);
+  await (await db()).put('images', image);
+  return image.id;
+}
+export async function dropPhotos(ids: string[]): Promise<void> {
+  const tx = (await db()).transaction('images', 'readwrite');
+  await Promise.all(ids.map((id) => tx.store.delete(id)));
+  await tx.done;
+}
+/** Of the photos [ids]: which are stored, and which already belong to an item. */
+export async function storedAlready(ids: string[]): Promise<{ photos: Set<string>; items: Set<string> }> {
+  const tx = (await db()).transaction(['images', 'items']);
+  const keys = new Set(await tx.objectStore('images').getAllKeys());
+  const used = new Set((await tx.objectStore('items').getAll()).map((i) => i.imageId));
+  return { photos: new Set(ids.filter((id) => keys.has(id))), items: new Set(ids.filter((id) => used.has(id))) };
+}
+
+/** Adds items whose photos are stored already, all of them or none, and returns them. One that is there already is not added again. */
+export async function addItems(items: ClothingItem[]): Promise<ClothingItem[]> {
+  const tx = (await db()).transaction(['items', 'images', 'pending'], 'readwrite');
+  const used = new Set((await tx.objectStore('items').getAll()).map((i) => i.imageId));
+  const added: ClothingItem[] = [];
+  for (const { id: _omit, ...rest } of items) {
+    void _omit;
+    if (used.has(rest.imageId) || !(await tx.objectStore('images').getKey(rest.imageId))) continue;
+    const uid = crypto.randomUUID();
+    const item = { ...rest, uid, modifiedAt: editClock() };
+    const id = (await tx.objectStore('items').add(item as ClothingItem)) as number;
+    await markPending(tx, 'items', uid, false, item.modifiedAt, true);
+    added.push({ ...item, id });
+  }
+  await tx.done;
+  notify();
+  return added;
+}
+
 /** Updates an existing item. Does nothing if it is gone (e.g. a sync just applied its deletion), as on Android. */
 export async function updateItem(item: ClothingItem): Promise<void> {
   const tx = (await db()).transaction(['items', 'pending'], 'readwrite');
@@ -389,6 +427,9 @@ const PROFILE_MODIFIED_KEY = 'wm.profileModifiedAt';
 const PROFILE_DIRTY_KEY = 'wm.profileDirty';
 const WEATHER_KEY = 'wm.weather';
 export const WEEK_KEY = 'wm.week';
+/** Photos added together that are not items yet (src/ui/batch.ts). */
+export const WAITING_KEY = 'wm.waiting';
+export const waitingPhotos = () => (readJson<{ id: string }[]>(WAITING_KEY) ?? []).map((p) => p.id);
 /** Pieces added up to this time also exist elsewhere: in a backup file or in the account. */
 export const KEPT_KEY = 'wm.keptAt';
 export const PROMPT_KEY = 'wm.profilePromptDismissed';
@@ -505,4 +546,5 @@ export async function clearAll(): Promise<void> {
   await Promise.all(names.map((s) => tx.objectStore(s).clear()));
   await tx.done;
   writeJson(WEEK_KEY, null); // the plan names items that are gone
+  writeJson(WAITING_KEY, null);
 }

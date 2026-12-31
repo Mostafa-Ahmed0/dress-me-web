@@ -2,7 +2,7 @@
 import { showScreen } from './motion';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClothingItem, Rating, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
-import { allCutouts, allItems, allRatings, allSavedOutfits, allWears, cutoutId, getImage, loadProfile, loadWeather, onChange, saveProfile, setCutout, type StoredWeather } from '../data/db';
+import { allCutouts, allItems, allRatings, allSavedOutfits, allWears, cutoutId, getImage, loadProfile, loadWeather, onChange, saveProfile, setCutout, waitingPhotos, type StoredWeather } from '../data/db';
 import { holdReload } from './reload';
 
 let version = 0;
@@ -118,8 +118,9 @@ export function photoUrl(imageId: string): Promise<string | null> {
 
 /** Frees the photos of items that are gone. */
 export function prunePhotoUrls(inUse: Set<string>) {
+  const waiting = waitingPhotos();
   for (const [id, p] of urlCache) {
-    if (inUse.has(id)) continue;
+    if (inUse.has(id) || waiting.includes(id)) continue;
     urlCache.delete(id);
     loadedUrls.delete(id);
     void p.then((u) => u && URL.revokeObjectURL(u));

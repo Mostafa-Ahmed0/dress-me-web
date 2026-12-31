@@ -3,7 +3,7 @@ import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, dominantColor, itemSlot, wearable, type ClothingItem } from '../../engine/model';
 import { deleteItem, getImage, getItem, replacePhoto, setAway, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
-import { importPhoto, photoPixels } from '../../image/photo';
+import { importPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { relativeDay, wearStats } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
@@ -11,7 +11,8 @@ import { warmthLabel } from '../format';
 import { clearByItself, keepPhotos } from '../clear';
 import { useTint } from '../motion';
 import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
-import { Draft, ReviewForm, type ItemDraft } from './ReviewForm';
+import { Draft, type ItemDraft } from '../draft';
+import { ReviewForm, colourAt } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const item = data.items.find((i) => i.id === id);
@@ -56,16 +57,8 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
     }
   };
   const pickAt = async (x: number, y: number) => {
-    try {
-      const blob = await getImage(item.imageId);
-      if (!blob) throw new Error();
-      const px = await photoPixels(blob, 512);
-      const c = await engine.samplePatch(px.pixels, px.width, px.height, x, y);
-      if (c == null) toast("Couldn't read a colour there. Try another spot.");
-      else setEdit((d) => (d ? Draft.addColor(d, c) : d));
-    } catch {
-      toast("Couldn't read a colour there. Try another spot.");
-    }
+    const c = await colourAt(await getImage(item.imageId), x, y);
+    if (c != null) setEdit((d) => (d ? Draft.addColor(d, c) : d));
   };
 
   const worn = wearStats(data.wears).get(item.id);
@@ -210,7 +203,7 @@ function ChangePhotoButton({ id }: { id: number }) {
       const p = await importPhoto(file);
       await replacePhoto(id, p.jpeg);
       const changed = await getItem(id);
-      if (changed) clearByItself(changed);
+      if (changed) clearByItself([changed]);
       const recolour = async () => {
         const colors = await engine.extractColors(p.analysis.pixels, p.analysis.width, p.analysis.height);
         const now = await getItem(id);

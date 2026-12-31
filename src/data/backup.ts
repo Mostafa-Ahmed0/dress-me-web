@@ -4,7 +4,7 @@ import {
   type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type Rating, type UserProfile, type WearEntry,
 } from '../engine/model';
 import { nextEditTime } from './clock';
-import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, writeJsonValue, type StoredImage, type SyncTable } from './db';
+import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
 
@@ -161,8 +161,9 @@ export async function importBackup(file: Blob): Promise<number> {
       .filter((r) => typeof r.liked === 'boolean' && r.itemIds.length && r.itemIds.every((id) => known.has(id)))
       .map((r) => withSync({ ...r, occasion: oneOf(FORMALITIES, r.occasion) ?? null }));
     const kept = new Set([...items, ...outfits, ...wears, ...ratings].map((r) => r.uid));
+    const waiting = await Promise.all(waitingPhotos().map((id) => tx.objectStore('images').get(id))); // not in the wardrobe yet: they stay
     for (const s of ['items', 'images', 'outfits', 'wears', 'ratings', 'pending'] as const) await tx.objectStore(s).clear();
-    for (const p of photos) await tx.objectStore('images').put(p);
+    for (const p of [...waiting, ...photos]) if (p) await tx.objectStore('images').put(p);
     for (const it of items) {
       await tx.objectStore('items').put(it);
       await pendingTx(tx, 'items', it.uid, false, now, true);

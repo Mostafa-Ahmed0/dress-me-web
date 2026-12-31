@@ -6,7 +6,7 @@ import { engine } from '../../worker/client';
 import { Confirm, EmptyState, Loading, OutfitCard, PickGrid, TopBar } from '../components';
 import { back, go, toast, useAsync, useUnsavedWork, type AppData } from '../store';
 import { pickPiece } from '../pick';
-import { MAX_NAME } from './ReviewForm';
+import { MAX_NAME } from '../draft';
 
 export function BuildScreen({ data, id }: { data: AppData; id: number | null }) {
   const saved = id == null ? undefined : data.saved.find((s) => s.id === id);

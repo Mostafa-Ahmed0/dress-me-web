@@ -6,6 +6,7 @@ import { CUT_FAILED } from './ItemDetail';
 import { colorSortKey, matchesSearch } from '../format';
 import { go, toast, type AppData } from '../store';
 import { clearBackgrounds, keepPhotos, openPhotos, setByItself, useClearing } from '../clear';
+import { useArriving, usePieces } from '../batch';
 import { canCutOut } from '../../image/cutoutClient';
 import { inApp } from '../phone';
 import { notKeptNow, remindLater, saveBackupFile } from '../keep';
@@ -110,6 +111,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         ) : total === 0 ? (
           <>
             {prompt}
+            <WaitingCard />
             <EmptyState
               icon="wardrobe"
               title="Your wardrobe is empty"
@@ -121,6 +123,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         ) : (
           <>
             {prompt || <BackupReminder items={data.items} />}
+            <WaitingCard />
             <ClearCard items={data.items} />
             {searchable && searching && (
               <label className="input-wrap">
@@ -149,6 +152,19 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         )}
       </main>
     </div>
+  );
+}
+
+/** Photos added together that still have to be saved. */
+function WaitingCard() {
+  const n = usePieces().length;
+  const arriving = useArriving();
+  if (!n && !arriving) return null;
+  return (
+    <section className="card tonal" aria-label="New photos">
+      <p><strong>{n === 1 ? '1 new photo is' : `${n} new photos are`} waiting.</strong> Say what they are to add them to your wardrobe.</p>
+      <button className="btn filled self-start" onClick={() => go('add')}>Continue</button>
+    </section>
   );
 }
 

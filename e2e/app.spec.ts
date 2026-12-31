@@ -144,19 +144,35 @@ test.describe.serial('Wardrobe Match on a phone', () => {
       ['06_camel_coat_dark.png', 'camel', 'Outerwear', 'Coat (wool, trench…)'],
     ];
     await page.getByTestId('gallery-input').setInputFiles(batch.map((b) => QA(b[0])));
-    for (let i = 0; i < batch.length; i++) {
-      const [file, colour, slot, category] = batch[i];
-      await expect(page.getByRole('heading', { name: `Photo ${i + 1} of 6` })).toBeVisible();
-      const main = page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ });
-      await expect(main, `${file} main colour`).toHaveAccessibleName(`${colour}, main colour`);
-      await page.getByRole('group', { name: 'Slot' }).getByRole('button', { name: slot, exact: true }).click();
-      await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: category, exact: true }).click();
-      if (i === 4) await shot(page, '06_review_black_shoes');
-      await page.getByRole('button', { name: 'Save to wardrobe' }).click();
+    const toSort = page.getByRole('list', { name: 'Photos to sort' });
+    const ready = page.getByRole('list', { name: 'Ready to save' });
+    for (const [i, [file, colour]] of batch.entries()) await expect(toSort.getByRole('button', { name: `Photo ${i + 1}, ${colour}`, exact: true }), file).toBeVisible();
+    await expect(page.getByText('Adding photos')).toHaveCount(0);
+    // Two at once, then one of them corrected.
+    await toSort.getByRole('button', { name: /^Photo 3,/ }).click();
+    await toSort.getByRole('button', { name: /^Photo 4,/ }).click();
+    await shot(page, '32_sort_photos');
+    await page.getByRole('button', { name: 'Choose kind (2)' }).click();
+    await expect(page.getByRole('heading', { name: 'What are these 2?' })).toBeVisible();
+    await shot(page, '33_choose_kind');
+    await page.getByRole('dialog').getByRole('button', { name: 'Jeans', exact: true }).click();
+    await expect(ready.getByRole('button')).toHaveCount(2);
+    for (const i of [2, 0, 1, 4, 5]) {
+      await page.getByRole('button', { name: new RegExp(`^Photo ${i + 1},`) }).click();
+      await page.getByRole('button', { name: 'Choose kind (1)' }).click();
+      await page.getByRole('dialog').getByRole('group', { name: batch[i][2], exact: true }).getByRole('button', { name: batch[i][3], exact: true }).click();
     }
+    await expect(toSort).toHaveCount(0);
+    // The details of one of them; the phone's Back leads to the others.
+    await ready.getByRole('button', { name: 'Photo 5, Dress shoes, black' }).click();
+    await page.getByRole('button', { name: 'Details' }).click();
+    await expect(page.getByTestId('draft-colours').getByRole('button', { name: 'black, main colour' })).toBeVisible();
+    await shot(page, '06_review_black_shoes');
+    await page.goBack();
+    await page.getByRole('button', { name: 'Save 6 items' }).click();
     await expect(page).toHaveURL(/#\/wardrobe$/);
     await expect(page.getByText('6 items', { exact: true })).toBeVisible();
-    // The batch toast survives the navigation back to the wardrobe that raised it.
+    // The message survives the navigation back to the wardrobe.
     await expect(page.locator('.snackbar')).toHaveText('Saved 6 items.');
     // The backgrounds go by themselves, while one does something else.
     await expect(page.locator('.grid .cutout img')).toHaveCount(6, { timeout: 90_000 });
@@ -349,11 +365,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
     await page.goBack(); // nothing unsaved any more: leaves at once
     await expect(page).toHaveURL(/#\/wardrobe$/);
-    // More photos than one batch takes: says so, and Back asks before dropping them.
+    // A photo not saved yet: Back asks before dropping it.
     await page.getByRole('button', { name: 'Add item' }).click();
-    await page.getByTestId('gallery-input').setInputFiles(Array.from({ length: 21 }, () => QA('08_grey_tee_light.png')));
-    await expect(page.locator('.snackbar')).toContainText('Only the first 20 of 21 photos');
-    await expect(page.getByRole('heading', { name: 'Photo 1 of 20' })).toBeVisible();
+    await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+    await expect(page.getByRole('heading', { name: 'Review item' })).toBeVisible();
     await page.goBack();
     await ask.getByRole('button', { name: 'Discard' }).click();
     await expect(page).toHaveURL(/#\/wardrobe$/);
@@ -675,27 +690,58 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Save outfit' }).click();
   });
 
-  test('adding on a small phone: the kind is asked first, and a photo that would not open is mentioned at the end', async () => {
-    const photo = (name: string) => ({ name, mimeType: 'image/png', buffer: readFileSync(QA(name)) });
+  test('adding on a small phone: the kind is asked first', async () => {
     await page.setViewportSize({ width: 360, height: 640 });
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: 'Add item' }).click();
-    await page.getByTestId('gallery-input').setInputFiles([photo('08_grey_tee_light.png'), { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') }, photo('04_jeans_wood.png')]);
-    for (const [n, part, kind] of [[1, 'Top', 'T-shirt'], [3, 'Bottom', 'Jeans']] as const) {
-      await expect(page.getByRole('heading', { name: `Photo ${n} of 3` })).toBeVisible();
-      await expect(page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
-      const parts = page.getByRole('group', { name: 'Slot' });
-      const footer = (await page.locator('footer').boundingBox())!;
-      const box = (await parts.boundingBox())!;
-      expect(box.y + box.height, 'no scrolling before the first choice').toBeLessThanOrEqual(footer.y);
-      await parts.getByRole('button', { name: part, exact: true }).click();
-      await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: kind, exact: true }).click();
-      await page.getByRole('button', { name: 'Pick from photo' }).click();
-      await expect(page.getByTestId('review-photo')).toBeInViewport({ ratio: 0.9 });
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await page.getByRole('button', { name: 'Save to wardrobe' }).click();
-    }
-    await expect(page.locator('.snackbar')).toHaveText("Saved 2 items. 1 photo couldn't be opened.");
+    await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+    await expect(page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
+    const parts = page.getByRole('group', { name: 'Slot' });
+    const footer = (await page.locator('footer').boundingBox())!;
+    const box = (await parts.boundingBox())!;
+    expect(box.y + box.height, 'no scrolling before the first choice').toBeLessThanOrEqual(footer.y);
+    await parts.getByRole('button', { name: 'Top', exact: true }).click();
+    await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'T-shirt', exact: true }).click();
+    await page.getByRole('button', { name: 'Pick from photo' }).click();
+    await expect(page.getByTestId('review-photo')).toBeInViewport({ ratio: 0.9 });
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Save to wardrobe' }).click();
+    await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
+  });
+
+  test('many photos: sorted later, removed, and saved a part at a time', async () => {
+    const photo = (name: string) => ({ name, mimeType: 'image/png', buffer: readFileSync(QA(name)) });
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByTestId('gallery-input').setInputFiles([photo('08_grey_tee_light.png'), { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') }, photo('04_jeans_wood.png'), photo('01_navy_jumper_light.png')]);
+    const toSort = page.getByRole('list', { name: 'Photos to sort' }).getByRole('button');
+    await expect(page.locator('.snackbar')).toHaveText("1 photo couldn't be opened.");
+    await expect(toSort).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Leaving asks nothing: they wait, also after the app was closed.
+    await page.goBack();
+    await expect(page.getByRole('region', { name: 'New photos' })).toContainText('3 new photos are waiting.');
+    await page.reload();
+    await page.getByRole('region', { name: 'New photos' }).getByRole('button', { name: 'Continue' }).click();
+    await expect(toSort).toHaveCount(3);
+    await toSort.nth(2).click();
+    await page.getByRole('button', { name: 'Remove 1 photo' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(toSort).toHaveCount(2);
+    await toSort.first().click();
+    await page.getByRole('button', { name: 'Choose kind (1)' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'T-shirt', exact: true }).click();
+    await page.getByRole('button', { name: 'Save 1 item' }).click();
+    await expect(page.locator('.snackbar')).toHaveText('Saved 1 item. 1 photo left to sort.');
+    // More can join those that wait.
+    await page.getByTestId('gallery-input').setInputFiles(photo('05_black_shoes_light.png'));
+    await expect(toSort).toHaveCount(2);
+    await page.getByRole('button', { name: 'Select all' }).click();
+    await page.getByRole('button', { name: 'Choose kind (2)' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Jeans', exact: true }).click();
+    await page.getByRole('button', { name: 'Save 2 items' }).click();
+    await expect(page.locator('.snackbar')).toHaveText('Saved 2 items.');
+    await expect(page.getByRole('region', { name: 'New photos' })).toHaveCount(0);
     await page.setViewportSize({ width: 360, height: 780 });
   });
 

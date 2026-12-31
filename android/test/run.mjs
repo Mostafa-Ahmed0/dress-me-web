@@ -56,7 +56,7 @@ async function step(name, f) {
 const inFront = (what, test) => until(what, () => test(front()));
 
 adb('reverse', 'tcp:4199', 'tcp:4199');
-for (const f of ['01_navy_jumper_light.png']) adb('push', QA(f), '/sdcard/Download/');
+for (const f of ['01_navy_jumper_light.png', '03_tan_chinos_light.png']) adb('push', QA(f), '/sdcard/Download/');
 sh('content call --uri content://media --method scan_volume --arg external_primary');
 sh(`pm clear ${PKG}`);
 const [device] = await _android.devices();
@@ -96,6 +96,27 @@ await step('adds a photo from the gallery', async () => {
   await save('Mid layer', 'Jumper / sweater');
 });
 
+await step('chooses several photos at once in the gallery', async () => {
+  await go('add');
+  await page.getByRole('button', { name: /gallery/i }).click();
+  await inFront('the gallery opens', (a) => /documentsui|photopicker|providers.media/.test(a));
+  await wait(2000);
+  const first = await until('the first photo', () => screen().find((n) => /navy_jumper/i.test(n.label)));
+  sh(`input swipe ${Math.round(first.x)} ${Math.round(first.y)} ${Math.round(first.x)} ${Math.round(first.y)} 1200`); // a long press starts choosing several
+  await wait(1000);
+  await tap('the second photo', (n) => /tan_chinos/i.test(n.label));
+  await wait(1000);
+  picture('02_gallery_several');
+  await tap('the button to take them', (n) => /^(add|select|open|done)\b/i.test(n.label));
+  await inFront('back in the app', (a) => a.startsWith(PKG));
+  await page.getByRole('list', { name: 'Photos to sort' }).getByRole('button').nth(1).waitFor();
+  picture('02_sorting');
+  await page.getByRole('button', { name: 'Select all' }).click();
+  await page.getByRole('button', { name: 'Remove 2 photos' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('heading', { name: 'Add clothes' }).waitFor();
+});
+
 await step('takes a photo with the camera', async () => {
   await go('add');
   await page.getByRole('button', { name: 'Take photo' }).click();
@@ -117,10 +138,12 @@ await step('takes a photo with the camera', async () => {
 await step('removes the backgrounds', async () => {
   await go('add');
   await page.getByTestId('gallery-input').setInputFiles(['02_white_shirt_dark.png', '04_jeans_wood.png', '05_black_shoes_light.png'].map(QA));
-  for (const [i, [slot, kind]] of [['Top', 'Shirt (button-up)'], ['Bottom', 'Jeans'], ['Shoes', 'Dress shoes']].entries()) {
-    await page.getByRole('heading', { name: `Photo ${i + 1} of 3` }).waitFor();
-    await save(slot, kind);
+  for (const [i, kind] of ['Shirt (button-up)', 'Jeans', 'Dress shoes'].entries()) {
+    await page.getByRole('button', { name: new RegExp(`^Photo ${i + 1},`) }).click();
+    await page.getByRole('button', { name: 'Choose kind (1)' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: kind, exact: true }).click();
   }
+  await page.getByRole('button', { name: 'Save 3 items' }).click();
   await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
   picture('04_wardrobe');
 });
