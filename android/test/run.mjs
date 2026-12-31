@@ -56,7 +56,7 @@ async function step(name, f) {
 const inFront = (what, test) => until(what, () => test(front()));
 
 adb('reverse', 'tcp:4199', 'tcp:4199');
-for (const f of ['01_navy_jumper_light.png', '03_tan_chinos_light.png']) adb('push', QA(f), '/sdcard/Download/');
+for (const f of ['01_navy_jumper_light.png', '03_tan_chinos_light.png', '07_burgundy_jumper_wood.png']) adb('push', QA(f), '/sdcard/Download/');
 sh('content call --uri content://media --method scan_volume --arg external_primary');
 sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural');
 sh(`pm clear ${PKG}`);
@@ -117,17 +117,20 @@ await step('chooses several photos at once in the gallery', async () => {
   await page.getByRole('button', { name: /gallery/i }).click();
   await inFront('the gallery opens', (a) => /documentsui|photopicker|providers.media/.test(a));
   await wait(2000);
-  const isPhoto = (n) => /navy_jumper|tan_chinos|^photo taken/i.test(n.label);
-  const [one, two] = await until('two photos', () => { const l = screen().filter(isPhoto); return l.length > 1 && l; });
+  const isPhoto = (n) => /navy_jumper|tan_chinos|burgundy_jumper|^photo taken/i.test(n.label);
+  const [one, ...others] = await until('three photos', () => { const l = screen().filter(isPhoto); return l.length > 2 && l.slice(0, 3); });
   const files = front().includes('documentsui'); // there, a long press starts choosing several
   sh(`input swipe ${Math.round(one.x)} ${Math.round(one.y)} ${Math.round(one.x)} ${Math.round(one.y)} ${files ? 1200 : 60}`);
   await wait(1000);
-  sh(`input tap ${Math.round(two.x)} ${Math.round(two.y)}`);
-  await wait(1000);
+  for (const n of others) {
+    sh(`input tap ${Math.round(n.x)} ${Math.round(n.y)}`);
+    await wait(1000);
+  }
   picture('02_gallery_several');
   await tap('the button to take them', (n) => /^(add|select|open|done)\b/i.test(n.label));
   await inFront('back in the app', (a) => a.startsWith(PKG));
   await page.getByRole('list', { name: 'Photos to sort' }).getByRole('button').nth(1).waitFor();
+  await page.getByText('1 photo was left out: you added it before.').waitFor(); // in the step before this one
   picture('02_sorting');
   await page.getByRole('button', { name: 'Select all' }).click();
   await page.getByRole('button', { name: 'Remove 2 photos' }).click();
@@ -163,7 +166,17 @@ await step('removes the backgrounds', async () => {
   }
   await page.getByRole('button', { name: 'Save 3 items' }).click();
   await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
+  await page.evaluate(() => scrollTo(0, 60));
+  await wait(500);
   picture('04_wardrobe');
+  // Small and in the log, where it can be seen without fetching anything.
+  const small = await page.evaluate(async (b64) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]));
+    const c = Object.assign(document.createElement('canvas'), { width: 360, height: Math.round(360 * image.height / image.width) });
+    c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.7).split(',')[1];
+  }, adb('exec-out', 'screencap', '-p').toString('base64'));
+  console.log('PICTURE ' + small);
 });
 
 await step('makes room for the keyboard', async () => {
