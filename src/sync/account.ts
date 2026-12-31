@@ -10,6 +10,7 @@ import { KEPT_KEY, allItems, clearAll, clearProfile, notify, onChange, profileSy
 import { fetchWithTimeout } from '../data/fetch';
 import { runSync } from './engine';
 import { browserLocalSync } from './local';
+import { noteDeparture, takeDeparture, undoDeparture } from './wayBack';
 import { removeAllPhotos, supabaseRemote } from './remote';
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -20,6 +21,8 @@ const AUTO_SYNC_DELAY_MS = 3000;
 const PERIODIC_SYNC_MS = 5 * 60 * 1000;
 /** Long enough for a photo on a slow connection. */
 const REQUEST_TIMEOUT_MS = 2 * 60 * 1000;
+/** If the page is still here after this, going back did not work. */
+const LEAVE_MS = 3000;
 
 export type SyncStatus = 'idle' | 'syncing' | 'error' | 'offline';
 
@@ -211,6 +214,10 @@ export async function startAccount() {
   // Read before the client does: it removes them from the address. Errors may come in the hash instead.
   const hash = location.hash ?? '';
   const back = new URLSearchParams(hash.startsWith('#/') || !hash ? location.search : hash.slice(1));
+  const steps = takeDeparture();
+  const returned = back.has('code') || back.has('error');
+  if (!returned) undoDeparture();
+  stopped = back.has('code') && !!steps; // the sync starts where this leads
   const sb = await client();
   sb.auth.onAuthStateChange((event, session) => {
     const before = state.user?.id;
@@ -219,9 +226,17 @@ export async function startAccount() {
   });
   const { data } = await sb.auth.getSession();
   set({ user: userOf(data.session), ready: true, linkProblem: data.session ? null : linkProblem(back) });
+  if (stopped && data.session) {
+    history.go(-steps!); // loads the app anew, signed in
+    await new Promise((r) => setTimeout(r, LEAVE_MS));
+  }
+  stopped = false;
   // Back from Google or an email link: drop ?code=… from the address and show the account screen.
-  if (back.has('code') || back.has('error')) {
-    history.replaceState(null, '', `${location.pathname}#/account`);
+  if (returned) {
+    if (steps != null) { // the way back is not known: at least Back leads home
+      history.replaceState(null, '', `${location.pathname}#/today`);
+      history.pushState(null, '', '#/account');
+    } else history.replaceState(null, '', `${location.pathname}#/account`);
     dispatchEvent(new HashChangeEvent('hashchange'));
   }
   onChange(scheduleSync);
@@ -264,8 +279,10 @@ export function googleEnabled(): Promise<boolean> {
 
 export async function signInWithGoogle() {
   const sb = await client();
-  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
+  const { data, error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl(), skipBrowserRedirect: true } });
   fail(error);
+  noteDeparture();
+  location.assign(data.url!);
 }
 
 /** Creates an account. Returns true if the user must confirm their email address first. */

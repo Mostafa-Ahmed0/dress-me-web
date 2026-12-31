@@ -31,8 +31,14 @@ class FakeSupabase {
     const path = url.pathname;
     const send = (json: unknown, status = 200) => route.fulfill({ status, headers: { ...CORS, 'x-supabase-api-version': '2024-01-01' }, json });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: CORS });
-    if (path === '/auth/v1/settings') return send({ external: { google: false, email: true } });
+    if (path === '/auth/v1/settings') return send({ external: { google: true, email: true } });
     if (this.down) return send({ message: 'The server is down' }, 500);
+    // Google's own pages: which account, then whether it may. Each leaves a step in the history.
+    if (path === '/auth/v1/authorize') {
+      const page = (link: string, text: string) => route.fulfill({ contentType: 'text/html', body: `<a href="${link.replaceAll('&', '&amp;')}">${text}</a>` });
+      return url.searchParams.has('chosen') ? page(`${url.searchParams.get('redirect_to')}?code=from-google`, 'Allow') : page(`${url}&chosen=1`, 'Choose account');
+    }
+    if (path === '/auth/v1/token' && req.postDataJSON().auth_code === 'from-google') return send(this.session());
     if (path === '/auth/v1/token') {
       const ok = !this.deleted && req.postDataJSON().password === PASSWORD;
       return ok ? send(this.session()) : send({ code: 'invalid_credentials', message: 'Invalid login credentials' }, 400);
@@ -121,6 +127,33 @@ test.describe.serial('Accounts and sync', () => {
   test.beforeAll(async ({ browser }) => {
     one = await device(browser);
     two = await device(browser);
+  });
+
+  test('after signing in with Google, Back leads to where one was, not to the sign-in pages', async ({ browser }) => {
+    const p = await device(browser);
+    const google = p.getByRole('button', { name: 'Continue with Google' });
+    await p.getByRole('link', { name: 'Wardrobe' }).click();
+    await expect(p.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    await go(p, 'account');
+    // Changing one's mind at Google: Back leads to the account screen, and once more to the wardrobe.
+    await google.click();
+    await expect(p.getByRole('link', { name: 'Choose account' })).toBeVisible();
+    await p.goBack();
+    await expect(google).toBeVisible();
+    await p.waitForTimeout(500);
+    await p.goBack();
+    await expect(p).toHaveURL(/#\/wardrobe$/);
+    await go(p, 'account');
+    await google.click();
+    await p.getByRole('link', { name: 'Choose account' }).click();
+    await p.getByRole('link', { name: 'Allow' }).click();
+    await expect(p.getByTestId('account-email')).toContainText(USER.email);
+    await expect(p).toHaveURL(/#\/account$/);
+    await expect(p.getByTestId('sync-status')).toContainText(/Synced/);
+    await p.goBack();
+    await expect(p).toHaveURL(/#\/wardrobe$/);
+    await expect(p.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    await p.context().close();
   });
 
   test('a wrong password says so', async () => {
