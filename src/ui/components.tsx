@@ -5,7 +5,8 @@ import {
   type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason, type Slot,
 } from '../engine/model';
 import { components, cssColor, isUnscored, matchesSearch, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
-import { go, usePictureUrl } from './store';
+import { go, toast, usePictureUrl } from './store';
+import { shareOutfit } from './collage';
 import { calm } from './motion';
 import { isJustWorn } from './wear';
 import { install, useInstall } from './keep';
@@ -26,6 +27,7 @@ const P: Record<string, string> = {
   edit: 'M3 17.2V21h3.8L17.8 10l-3.8-3.8ZM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8Z',
   trash: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14Z',
   sparkle: 'M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z',
+  share: 'M12 2 7 7l1.4 1.4L11 5.8V15h2V5.8l2.6 2.6L17 7Zm-7 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9h-2v9H7v-9Z',
   bookmark: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z',
   bookmarkOutline: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Zm1 2v12.6l5-2.9 5 2.9V5Z',
   next: 'M9 5.400 7.600 6.800 12.800 12l-5.200 5.200L9 18.600 15.600 12Z',
@@ -451,6 +453,20 @@ export function ReasonList({ reasons }: { reasons: ScoreReason[] }) {
   );
 }
 
+function ShareButton({ outfit }: { outfit: Outfit }) {
+  const [busy, setBusy] = useState(false);
+  const share = async () => {
+    setBusy(true);
+    try {
+      if ((await shareOutfit(outfit)) === 'saved') toast('Picture saved to your downloads.');
+    } catch {
+      toast("Couldn't make the picture. Please try again.");
+    }
+    setBusy(false);
+  };
+  return <button className="btn text small" disabled={busy} aria-label="Share this outfit as a picture" onClick={() => void share()}><Icon name="share" size={18} /> Share</button>;
+}
+
 export function OutfitCard({ outfit, title, hero, saved, onToggleSave, wornToday, onToggleWorn, rating, footer, maxCollapsed = 3 }: {
   outfit: Outfit; title?: string;
   /** Shows the pieces as one large picture. */
@@ -525,11 +541,17 @@ export function OutfitCard({ outfit, title, hero, saved, onToggleSave, wornToday
       )}
       {pal.length > 0 && <ColorBar colors={pal} height={8} label="Colour palette of the outfit" />}
       {score.reasons.length > 0 && <ReasonList reasons={expanded ? score.reasons : score.reasons.slice(0, maxCollapsed)} />}
-      {scored && (
-        <>
+      <div className="row center-v">
+        {scored && (
           <button className="btn text small" aria-expanded={expanded} aria-controls={regionId} onClick={() => setExpanded(!expanded)}>
             {expanded ? 'Hide score details' : 'Why this score'} <Icon name={expanded ? 'up' : 'down'} size={16} />
           </button>
+        )}
+        <span className="grow" />
+        <ShareButton outfit={outfit} />
+      </div>
+      {scored && (
+        <>
           {expanded && (
             <div id={regionId} className="breakdown">
               {components(score).length === 0 && <p className="body-s muted">No detailed breakdown for this outfit.</p>}

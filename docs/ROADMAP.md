@@ -33,6 +33,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   day (unless no place is known).
 - **Keeping it safe:** ten pieces that exist only on one device bring up a reminder to save a backup (or sync); the app offers
   to install itself where the browser allows it, and explains it on iPhones (`src/ui/keep.ts`).
+- **Share an outfit** as one picture (`src/ui/collage.ts`), drawn on the device: pieces, colours and names, no score or place.
 
 ## Next
 

@@ -497,6 +497,32 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(mine).toHaveCount(0);
   });
 
+  test('shares an outfit as one picture', async () => {
+    await nav(page, 'Today');
+    const card = page.locator('.outfit-card').first();
+    await page.evaluate(() => {
+      const w = window as unknown as { shared: File[] };
+      w.shared = [];
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+      Object.defineProperty(navigator, 'share', { configurable: true, writable: true, value: async (d: { files: File[] }) => void w.shared.push(...d.files) });
+    });
+    const share = card.getByRole('button', { name: 'Share this outfit as a picture' });
+    await share.click();
+    const size = () => page.evaluate(async () => {
+      const f = (window as unknown as { shared: File[] }).shared[0];
+      if (!f) return null;
+      const b = await createImageBitmap(f);
+      return [f.type, b.width, b.height > 1200];
+    });
+    await expect.poll(size).toEqual(['image/jpeg', 1080, true]);
+    // A browser that cannot share pictures saves it.
+    await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }));
+    const file = page.waitForEvent('download');
+    await share.click();
+    await (await file).saveAs(SHOTS('30_shared_outfit.jpg'));
+    await expect(page.locator('.snackbar')).toHaveText('Picture saved to your downloads.');
+  });
+
   test('packs for a trip: light or with fresh tops, for an occasion', async () => {
     await nav(page, 'Plan');
     await page.getByRole('button', { name: 'Plan a trip' }).click();
