@@ -51,6 +51,9 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   the lot. They wait in the browser's storage until sorted, also after the app was closed.
   A photo that is there already is left out.
 
+- **Adding asks one question a screen** (`src/ui/screens/AddSteps.tsx`; asked for by the user): what, which kind, colours, pattern, warmth, seasons, dressiness and name.
+  A tap answers and goes on, Back leads to the question before, and from the colours on one may save at once. Changing a piece later still shows everything on one page.
+
 - **Signing in with Google** goes back to where it began (`src/sync/wayBack.ts`), so Back no longer leads into Google's pages (reported by the user).
 
 - **Clothes that come from the account** lose their backgrounds by themselves too, on each device.

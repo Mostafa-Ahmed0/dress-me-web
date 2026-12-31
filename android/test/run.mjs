@@ -84,9 +84,9 @@ picture('01_first');
 console.log('ok   opens');
 
 async function save(slot, kind) {
+  await page.getByRole('button', { name: slot, exact: true }).click();
+  await page.getByRole('button', { name: kind, exact: true }).click();
   await page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ }).waitFor();
-  await page.getByRole('group', { name: 'Slot' }).getByRole('button', { name: slot, exact: true }).click();
-  await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: kind, exact: true }).click();
   await page.getByRole('button', { name: 'Save to wardrobe' }).click();
 }
 
@@ -157,7 +157,7 @@ await step('takes a photo with the camera', async () => {
     await wait(2500);
     return front().startsWith(PKG);
   }, 90_000);
-  await page.getByTestId('draft-colours').waitFor();
+  await page.getByRole('heading', { name: 'What is it?' }).waitFor();
   picture('03_camera_photo');
   await go('wardrobe');
   await page.getByRole('alertdialog').getByRole('button').last().click({ timeout: 3000 }).catch(() => {});
@@ -189,6 +189,7 @@ await step('removes the backgrounds', async () => {
 await step('makes room for the keyboard', async () => {
   await go('add');
   await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+  for (const answer of ['Top', 'T-shirt', 'Next', 'Next', 'Next', 'Next']) await page.getByRole('button', { name: answer, exact: true }).click();
   const field = page.getByLabel('Name (optional)');
   await field.scrollIntoViewIfNeeded();
   const tall = await page.evaluate(() => innerHeight);

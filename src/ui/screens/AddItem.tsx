@@ -8,7 +8,8 @@ import { Confirm, Icon, Loading, TopBar } from '../components';
 import { Draft, emptyDraft, type ItemDraft } from '../draft';
 import { back, go, toast, useUnsavedWork } from '../store';
 import { AddManyScreen, PieceScreen } from './AddMany';
-import { ReviewForm, colourAt } from './ReviewForm';
+import { AddSteps, StepsFooter, useSteps } from './AddSteps';
+import { colourAt } from './ReviewForm';
 
 const IMPORT_FAILED = "Couldn't open that photo. It may be unavailable or not an image.";
 
@@ -37,6 +38,7 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
   const [colorsLoading, setColorsLoading] = useState(false);
   const [colorsFailed, setColorsFailed] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const at = useSteps(draft);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const gone = useRef(false);
@@ -50,8 +52,14 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
     return () => void (gone.current = true);
   }, []);
 
-  // Until the photo is saved, Back asks first.
-  useUnsavedWork(stage !== 'choose', () => stage !== 'saving' && setConfirmDiscard(true));
+  // Until the photo is saved, Back leads to the question before, and asks before it drops the photo.
+  const goBack = () => {
+    if (stage === 'saving') return; // finishes in a moment and moves on by itself
+    if (stage === 'choose') back('wardrobe');
+    else if (at.step > 1) at.previous();
+    else setConfirmDiscard(true);
+  };
+  useUnsavedWork(stage !== 'choose', goBack);
 
   const start = async (files: File[]) => {
     if (files.length > 1) onMany(files);
@@ -98,16 +106,11 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
     }
   };
 
-  const onBack = () => {
-    if (stage === 'saving') return; // finishes in a moment and moves on by itself
-    if (stage === 'choose') back('wardrobe');
-    else setConfirmDiscard(true);
-  };
   const reviewing = stage === 'review' || stage === 'saving';
 
   return (
     <div className="screen">
-      <TopBar title={reviewing ? 'Review item' : 'Add item'} onBack={onBack} />
+      <TopBar title={reviewing ? 'New item' : 'Add item'} onBack={goBack} />
       <PhotoInputs camera={cameraRef} gallery={galleryRef} onFiles={(f) => void start(f)} />
       <main className="content">
         {stage === 'choose' && (
@@ -121,16 +124,9 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
           </div>
         )}
         {stage === 'importing' && <Loading text="Preparing photo…" />}
-        {reviewing && <ReviewForm photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
+        {reviewing && <AddSteps at={at} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
       </main>
-      {reviewing && (
-        <footer className="bottom-bar">
-          {!draft.category && <p className="body-s muted">Choose a category to save</p>}
-          <button className="btn filled wide" onClick={save} disabled={!draft.category || stage === 'saving'}>
-            {stage === 'saving' && <span className="spinner small" aria-label="Saving" />} Save to wardrobe
-          </button>
-        </footer>
-      )}
+      {reviewing && <StepsFooter at={at} stop="Save to wardrobe" onStop={() => void save()} busy={stage === 'saving'} />}
       {confirmDiscard && (
         <Confirm
           title="Discard this item?"

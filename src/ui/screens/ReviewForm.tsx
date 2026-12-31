@@ -46,39 +46,108 @@ function EditableSwatch({ argb, dominant, onRemove, onMakeDominant }: { argb: nu
   );
 }
 
-export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFailed, onPickAt }: {
+type Change = (fn: (d: ItemDraft) => ItemDraft) => void;
+interface Part { draft: ItemDraft; onChange: Change }
+export interface FormProps extends Part {
   photoUrl: string | null;
-  draft: ItemDraft;
-  onChange: (fn: (d: ItemDraft) => ItemDraft) => void;
   colorsLoading: boolean;
   colorsFailed: boolean;
   onPickAt: (x: number, y: number) => void;
-}) {
-  const [picking, setPicking] = useState(false);
-  const [slot, setSlot] = useState<Slot | null>(draft.category ? CATEGORY[draft.category].slot : null);
+}
+
+export function GarmentPhoto({ url, picking = false, onPick }: { url: string | null; picking?: boolean; onPick?: (x: number, y: number) => void }) {
   const imgRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (picking) imgRef.current?.closest('.pick-photo')?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
   }, [picking]);
-
-  const onPhotoClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!picking || !imgRef.current) return;
+  const onClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const img = imgRef.current;
+    if (!picking || !img) return;
     const box = e.currentTarget.getBoundingClientRect();
-    const fit = fitImage(img.naturalWidth, img.naturalHeight, box.width, box.height);
-    const n = toNormalized(fit, e.clientX - box.left, e.clientY - box.top);
-    if (n) {
-      setPicking(false);
-      onPickAt(n[0], n[1]);
-    }
+    const n = toNormalized(fitImage(img.naturalWidth, img.naturalHeight, box.width, box.height), e.clientX - box.left, e.clientY - box.top);
+    if (n) onPick?.(n[0], n[1]);
   };
+  return (
+    <div className={'pick-photo' + (picking ? ' picking' : '')} onClick={onClick} data-testid="review-photo">
+      {url && <img ref={imgRef} src={url} alt={picking ? 'Garment photo. Tap a spot to pick its colour.' : 'Garment photo'} draggable={false} />}
+      {picking && <span className="pick-hint">Tap the garment to pick a colour</span>}
+    </div>
+  );
+}
 
+export function ColoursPart({ draft, onChange, loading, failed, picking, setPicking }: Part & { loading: boolean; failed: boolean; picking: boolean; setPicking: (on: boolean) => void }) {
+  return (
+    <>
+      <div className="row gap12 wrap top" data-testid="draft-colours">
+        {loading && <span className="spinner" role="status" aria-label="Finding colours" />}
+        {draft.colors.map((c, i) => (
+          <EditableSwatch
+            key={c.argb + '-' + i}
+            argb={c.argb}
+            dominant={i === 0}
+            onRemove={() => onChange((d) => Draft.removeColor(d, i))}
+            onMakeDominant={() => onChange((d) => Draft.makeDominant(d, i))}
+          />
+        ))}
+        {draft.colors.length < MAX_COLORS && (
+          <Chip selected={picking} onClick={() => setPicking(!picking)} icon="picker">{picking ? 'Cancel' : 'Pick from photo'}</Chip>
+        )}
+      </div>
+      {!loading && draft.colors.length === 0 && (
+        <p className="body-s muted">{failed ? "Couldn't detect colours automatically. Pick them from the photo." : 'No colours yet. Pick them from the photo.'}</p>
+      )}
+    </>
+  );
+}
+
+export const WarmthPart = ({ draft, onChange }: Part) => (
+  <label className="col gap4">
+    <span className="body-m">Warmth: {warmthLabel(draft.warmth)}</span>
+    <input type="range" min={1} max={5} step={1} value={draft.warmth} aria-valuetext={warmthLabel(draft.warmth)}
+      onChange={(e) => onChange((d) => ({ ...d, warmth: Number(e.target.value), touched: touch(d, 'WARMTH') }))} />
+  </label>
+);
+
+export const FormalityPart = ({ draft, onChange }: Part) => (
+  <Segmented label="Formality" options={FORMALITIES.map((f) => [f, FORMALITY_NAME[f]] as [Formality, string])} value={draft.formality}
+    onChange={(f) => onChange((d) => ({ ...d, formality: f, touched: touch(d, 'FORMALITY') }))} />
+);
+
+export const WaterPart = ({ draft, onChange }: Part) => (
+  <label className="switch-row">
+    <span className="body-m grow">Water resistant</span>
+    <input type="checkbox" role="switch" checked={draft.waterResistant}
+      onChange={(e) => onChange((d) => ({ ...d, waterResistant: e.target.checked, touched: touch(d, 'WATER') }))} />
+  </label>
+);
+
+export const NamePart = ({ draft, onChange }: Part) => (
+  <label className="field">
+    <span className="label-l">Name (optional)</span>
+    <input type="text" value={draft.name} maxLength={MAX_NAME} placeholder={draft.category ? CATEGORY[draft.category].displayName : 'e.g. Grey wool jumper'}
+      onChange={(e) => onChange((d) => ({ ...d, name: e.target.value.slice(0, MAX_NAME) }))} autoCapitalize="sentences" enterKeyHint="done" />
+  </label>
+);
+
+export const SeasonsPart = ({ draft, onChange }: Part) => (
+  <div className="row wrap gap8">
+    {SEASONS.map((s) => (
+      <Chip key={s} selected={draft.seasons.includes(s)}
+        onClick={() => onChange((d) => ({ ...d, seasons: d.seasons.includes(s) ? d.seasons.filter((x) => x !== s) : SEASONS.filter((x) => x === s || d.seasons.includes(x)) }))}>
+        {SEASON_NAME[s]}
+      </Chip>
+    ))}
+  </div>
+);
+
+/** Everything on one page, to change something about a piece that is there already. New ones are asked about in steps (AddSteps). */
+export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFailed, onPickAt }: FormProps) {
+  const [picking, setPicking] = useState(false);
+  const [slot, setSlot] = useState<Slot | null>(draft.category ? CATEGORY[draft.category].slot : null);
+  const part = { draft, onChange };
   return (
     <div className="col gap20 form">
-      <div className={'pick-photo' + (picking ? ' picking' : '')} onClick={onPhotoClick} data-testid="review-photo">
-        {photoUrl && <img ref={imgRef} src={photoUrl} alt={picking ? 'Garment photo. Tap a spot to pick its colour.' : 'Garment photo'} draggable={false} />}
-        {picking && <span className="pick-hint">Tap the garment to pick a colour</span>}
-      </div>
+      <GarmentPhoto url={photoUrl} picking={picking} onPick={(x, y) => (setPicking(false), onPickAt(x, y))} />
 
       <section className="col gap8" aria-labelledby="cat-h">
         <div>
@@ -102,69 +171,28 @@ export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFai
           <h2 id="colours-h" className="title-m">Colours</h2>
           <p className="body-s muted">Main colour first. Tap a colour to change it.</p>
         </div>
-        <div className="row gap12 wrap top" data-testid="draft-colours">
-          {colorsLoading && <span className="spinner" role="status" aria-label="Finding colours" />}
-          {draft.colors.map((c, i) => (
-            <EditableSwatch
-              key={c.argb + '-' + i}
-              argb={c.argb}
-              dominant={i === 0}
-              onRemove={() => onChange((d) => Draft.removeColor(d, i))}
-              onMakeDominant={() => onChange((d) => Draft.makeDominant(d, i))}
-            />
-          ))}
-          {draft.colors.length < MAX_COLORS && (
-            <Chip selected={picking} onClick={() => setPicking(!picking)} icon="picker">{picking ? 'Cancel' : 'Pick from photo'}</Chip>
-          )}
-        </div>
-        {!colorsLoading && draft.colors.length === 0 && (
-          <p className="body-s muted">{colorsFailed ? "Couldn't detect colours automatically. Pick them from the photo." : 'No colours yet. Pick them from the photo.'}</p>
-        )}
+        <ColoursPart {...part} loading={colorsLoading} failed={colorsFailed} picking={picking} setPicking={setPicking} />
       </section>
 
       <section className="col gap12" aria-labelledby="det-h">
-        <div>
-          <h2 id="det-h" className="title-m">Details</h2>
-          {draft.category && <p className="body-s muted">Pre-filled for this category. Adjust if needed.</p>}
-        </div>
-        <label className="col gap4">
-          <span className="body-m">Warmth: {warmthLabel(draft.warmth)}</span>
-          <input type="range" min={1} max={5} step={1} value={draft.warmth} aria-valuetext={warmthLabel(draft.warmth)}
-            onChange={(e) => onChange((d) => ({ ...d, warmth: Number(e.target.value), touched: touch(d, 'WARMTH') }))} />
-        </label>
+        <h2 id="det-h" className="title-m">Details</h2>
+        <WarmthPart {...part} />
         <span className="body-m">Formality</span>
-        <Segmented label="Formality" options={FORMALITIES.map((f) => [f, FORMALITY_NAME[f]] as [Formality, string])} value={draft.formality}
-          onChange={(f) => onChange((d) => ({ ...d, formality: f, touched: touch(d, 'FORMALITY') }))} />
+        <FormalityPart {...part} />
         <span className="body-m">Pattern</span>
         <div className="row wrap gap8">
           {PATTERNS.map((p) => <Chip key={p} selected={draft.pattern === p} onClick={() => onChange((d) => ({ ...d, pattern: p }))}>{PATTERN_NAME[p]}</Chip>)}
         </div>
-        <label className="switch-row">
-          <span className="body-m grow">Water resistant</span>
-          <input type="checkbox" role="switch" checked={draft.waterResistant}
-            onChange={(e) => onChange((d) => ({ ...d, waterResistant: e.target.checked, touched: touch(d, 'WATER') }))} />
-        </label>
+        <WaterPart {...part} />
       </section>
 
-      <label className="field">
-        <span className="label-l">Name (optional)</span>
-        <input type="text" value={draft.name} maxLength={MAX_NAME} placeholder={draft.category ? CATEGORY[draft.category].displayName : 'e.g. Grey wool jumper'}
-          onChange={(e) => onChange((d) => ({ ...d, name: e.target.value.slice(0, MAX_NAME) }))} autoCapitalize="sentences" enterKeyHint="done" />
-      </label>
-
+      <NamePart {...part} />
       <section className="col gap8" aria-labelledby="sea-h">
         <div>
           <h2 id="sea-h" className="title-m">Seasons</h2>
           {draft.seasons.length === 0 && <p className="body-s muted">None selected means any season.</p>}
         </div>
-        <div className="row wrap gap8">
-          {SEASONS.map((s) => (
-            <Chip key={s} selected={draft.seasons.includes(s)}
-              onClick={() => onChange((d) => ({ ...d, seasons: d.seasons.includes(s) ? d.seasons.filter((x) => x !== s) : SEASONS.filter((x) => x === s || d.seasons.includes(x)) }))}>
-              {SEASON_NAME[s]}
-            </Chip>
-          ))}
-        </div>
+        <SeasonsPart {...part} />
       </section>
     </div>
   );

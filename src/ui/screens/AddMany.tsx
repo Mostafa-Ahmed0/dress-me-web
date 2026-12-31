@@ -6,9 +6,10 @@ import { changeDraft, removePieces, savePieces, setKind, type Arriving, type Pie
 import { clearByItself } from '../clear';
 import { Chip, Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
 import { Draft } from '../draft';
-import { back, go, toast, usePhotoUrl } from '../store';
+import { back, go, toast, usePhotoUrl, useUnsavedWork } from '../store';
 import { PhotoInputs } from './AddItem';
-import { ReviewForm, colourAt } from './ReviewForm';
+import { AddSteps, StepsFooter, useSteps } from './AddSteps';
+import { colourAt } from './ReviewForm';
 
 const photos = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
 
@@ -130,20 +131,23 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
   );
 }
 
-/** Everything about one of the new photos. Each change is kept at once. */
+/** The questions about one of the new photos. Each answer is kept at once. */
 export function PieceScreen({ piece }: { piece: Piece }) {
   const url = usePhotoUrl(piece.id);
+  const at = useSteps(piece.draft);
+  const goBack = () => (at.step > 1 ? at.previous() : back('add'));
+  useUnsavedWork(at.step > 1, goBack);
   const pickAt = async (x: number, y: number) => {
     const c = await colourAt(await getImage(piece.id), x, y);
     if (c != null) changeDraft(piece.id, (d) => Draft.addColor(d, c));
   };
   return (
     <div className="screen">
-      <TopBar title="Details" onBack={() => back('add')} />
+      <TopBar title="Details" onBack={goBack} />
       <main className="content">
-        <ReviewForm photoUrl={url} draft={piece.draft} onChange={(fn) => changeDraft(piece.id, fn)} colorsLoading={false} colorsFailed={piece.draft.colors.length === 0} onPickAt={pickAt} />
+        <AddSteps at={at} photoUrl={url} draft={piece.draft} onChange={(fn) => changeDraft(piece.id, fn)} colorsLoading={false} colorsFailed={piece.draft.colors.length === 0} onPickAt={pickAt} />
       </main>
-      <footer className="bottom-bar"><button className="btn filled wide" onClick={() => back('add')}>Done</button></footer>
+      <StepsFooter at={at} stop="Done" onStop={() => back('add')} />
     </div>
   );
 }

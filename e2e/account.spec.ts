@@ -98,9 +98,10 @@ test.describe.serial('Accounts and sync', () => {
   async function add(p: Page, name: string) {
     await go(p, 'add');
     await p.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+    await p.getByRole('button', { name: 'Top', exact: true }).click();
+    await p.getByRole('button', { name: 'T-shirt', exact: true }).click();
     await expect(p.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
-    await p.getByRole('group', { name: 'Slot' }).getByRole('button', { name: 'Top', exact: true }).click();
-    await p.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'T-shirt', exact: true }).click();
+    for (const _ of [4, 5, 6, 7]) await p.getByRole('button', { name: 'Next' }).click();
     await p.getByLabel('Name (optional)').fill(name);
     await p.getByRole('button', { name: 'Save to wardrobe' }).click();
     await expect(p.getByRole('button', { name: 'Edit item' })).toBeVisible();

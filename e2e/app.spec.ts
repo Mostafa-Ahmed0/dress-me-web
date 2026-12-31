@@ -163,11 +163,18 @@ test.describe.serial('Wardrobe Match on a phone', () => {
       await page.getByRole('dialog').getByRole('group', { name: batch[i][2], exact: true }).getByRole('button', { name: batch[i][3], exact: true }).click();
     }
     await expect(toSort).toHaveCount(0);
-    // The details of one of them; the phone's Back leads to the others.
+    // The details of one of them, a screen each; the phone's Back leads to the one before, and from the first to the others.
     await ready.getByRole('button', { name: 'Photo 5, Dress shoes, black' }).click();
     await page.getByRole('button', { name: 'Details' }).click();
+    await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('draft-colours').getByRole('button', { name: 'black, main colour' })).toBeVisible();
     await shot(page, '06_review_black_shoes');
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Which kind of shoes?' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
     await page.goBack();
     await page.getByRole('button', { name: 'Save 6 items' }).click();
     await expect(page).toHaveURL(/#\/wardrobe$/);
@@ -383,7 +390,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     // A photo not saved yet: Back asks before dropping it.
     await page.getByRole('button', { name: 'Add item' }).click();
     await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
-    await expect(page.getByRole('heading', { name: 'Review item' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
     await page.goBack();
     await ask.getByRole('button', { name: 'Discard' }).click();
     await expect(page).toHaveURL(/#\/wardrobe$/);
@@ -705,23 +712,53 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Save outfit' }).click();
   });
 
-  test('adding on a small phone: the kind is asked first', async () => {
+  test('adding on a small phone: one question on each screen, none of them needs scrolling', async () => {
     await page.setViewportSize({ width: 360, height: 640 });
     await nav(page, 'Wardrobe');
-    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByRole('button', { name: /^Add (item|your first item)$/ }).click();
     await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+    const asks = async (question: string, step: number) => {
+      await expect(page.getByRole('heading', { name: question })).toBeVisible();
+      await expect(page.getByRole('progressbar', { name: `Step ${step} of 7` })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${question} fits`).toBeLessThanOrEqual(1);
+    };
+    const save = page.getByRole('button', { name: 'Save to wardrobe' });
+    await asks('What is it?', 1);
+    await expect(save, 'not before the kind is known').toHaveCount(0);
+    await shot(page, '34_add_what');
+    await page.getByRole('button', { name: 'Top', exact: true }).click(); // a tap answers and goes on
+    await asks('Which kind of top?', 2);
+    await page.getByRole('button', { name: 'T-shirt', exact: true }).click();
+    await asks('Are these the colours?', 3);
     await expect(page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
-    const parts = page.getByRole('group', { name: 'Slot' });
-    const footer = (await page.locator('footer').boundingBox())!;
-    const box = (await parts.boundingBox())!;
-    expect(box.y + box.height, 'no scrolling before the first choice').toBeLessThanOrEqual(footer.y);
-    await parts.getByRole('button', { name: 'Top', exact: true }).click();
-    await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: 'T-shirt', exact: true }).click();
+    await expect(save, 'the rest is filled in already').toBeVisible();
     await page.getByRole('button', { name: 'Pick from photo' }).click();
     await expect(page.getByTestId('review-photo')).toBeInViewport({ ratio: 0.9 });
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.getByRole('button', { name: 'Save to wardrobe' }).click();
-    await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await asks('Does it have a pattern?', 4);
+    await expect(page.getByRole('button', { name: 'Solid', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Striped', exact: true }).click();
+    await asks('How warm is it?', 5);
+    // Back shows the answer given.
+    await page.goBack();
+    await asks('Does it have a pattern?', 4);
+    await expect(page.getByRole('button', { name: 'Striped', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await asks('How warm is it?', 5);
+    await shot(page, '35_add_warmth');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await asks('When do you wear it?', 6);
+    await page.getByRole('button', { name: 'Summer', exact: true }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await asks('How dressy is it?', 7);
+    await page.getByLabel('Name (optional)').fill('Striped tee');
+    await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
+    await save.click();
+    await expect(page.getByRole('heading', { name: 'Striped tee' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('Striped');
+    await expect(page.locator('main')).toContainText('Summer');
   });
 
   test('many photos: sorted later, removed, and saved a part at a time', async () => {
