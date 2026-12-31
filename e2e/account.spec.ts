@@ -259,6 +259,22 @@ test.describe.serial('Accounts and sync', () => {
     await phone.context().close();
   });
 
+  test('Google sign-in in the Android app asks to come straight back to the app', async ({ browser }) => {
+    // Since version 1.2 the app takes the link itself. An older one cannot, and still needs the page in the browser.
+    for (const [method, back] of [['signIn', 'com.wardrobematch.app://auth-callback'], ['openOutside', /^http.*\/dress-me-web\/$/]] as const) {
+      const phone = await device(browser);
+      await phone.addInitScript((m) => {
+        const open = (u: string) => sessionStorage.setItem('outside', u);
+        (window as unknown as { WardrobeApp: object }).WardrobeApp = m === 'signIn' ? { signIn: open, openOutside: () => undefined } : { openOutside: open };
+      }, method);
+      await phone.goto('./?app#/account');
+      await phone.getByRole('button', { name: 'Continue with Google' }).click();
+      const outside = () => phone.evaluate(() => sessionStorage.getItem('outside') ?? 'https://nothing.example/');
+      await expect.poll(async () => new URL(await outside()).searchParams.get('redirect_to') ?? '').toMatch(back);
+      await phone.context().close();
+    }
+  });
+
   test('Google sign-in begun in the Android app is finished there, by way of the browser', async ({ browser }) => {
     const phone = await device(browser);
     await phone.addInitScript(() => { (window as unknown as { WardrobeApp: object }).WardrobeApp = { openOutside: (u: string) => sessionStorage.setItem('outside', u) }; });

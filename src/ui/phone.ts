@@ -10,6 +10,8 @@ interface AndroidApp {
   shareText(text: string): void;
   /** In the phone's browser. Missing before version 1.1. */
   openOutside?(url: string): void;
+  /** In a browser window inside the app, which closes by itself at SIGNED_IN. Missing before version 1.2. */
+  signIn?(url: string): void;
 }
 const app = () => (globalThis as { WardrobeApp?: AndroidApp }).WardrobeApp;
 export const inApp = () => app() !== undefined;
@@ -49,7 +51,11 @@ export async function shareFile(file: File) {
   if (!(await hand(file)).share()) throw new Error('not shared');
 }
 export const canOpenOutside = () => app()?.openOutside !== undefined;
-export const openOutside = (url: string) => app()!.openOutside!(url);
+/** Where a sign-in ends that began in the app: the link of the earlier Android app, which the account server lets through already. */
+const SIGNED_IN = 'com.wardrobematch.app://auth-callback';
+/** Before version 1.2 the app does not know that link, and a page in the browser leads back to it (appLink). */
+export const signedInLink = () => (app()?.signIn ? SIGNED_IN : null);
+export const signInOutside = (url: string) => (app()!.signIn ? app()!.signIn!(url) : app()!.openOutside!(url));
 /** For Chrome on Android: a link that opens the app with the [code] a sign-in ended with. Without the app it leads to [otherwise]. */
 export const appLink = (code: string, otherwise: string) =>
   `intent://signed-in?code=${encodeURIComponent(code)}#Intent;scheme=io.github.mostafaahmed0.wardrobe;package=io.github.mostafaahmed0.wardrobe;S.browser_fallback_url=${encodeURIComponent(otherwise)};end`;

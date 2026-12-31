@@ -81,10 +81,10 @@ public final class MainActivity extends Activity {
         finishSignIn(i);
     }
 
-    /** A sign-in begun here ended in the browser. Its code is of use only to the page that began it, which holds the secret to it. */
+    /** A sign-in begun here has ended, with one of the two links in the manifest. Its code is of use only to the page that began it, which holds the secret to it. */
     private void finishSignIn(Intent i) {
         Uri link = i.getData();
-        if (link == null || !getPackageName().equals(link.getScheme())) return;
+        if (link == null || !link.isHierarchical()) return;
         String code = link.getQueryParameter("code");
         if (code == null || !code.matches("[A-Za-z0-9_-]{8,128}")) return;
         if (offline != null) root.removeView(offline);

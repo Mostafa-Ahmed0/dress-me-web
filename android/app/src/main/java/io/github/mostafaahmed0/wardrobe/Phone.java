@@ -5,6 +5,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -94,6 +95,16 @@ final class Phone {
     public void openOutside(String url) {
         Uri u = Uri.parse(url);
         if ("https".equals(u.getScheme())) app.runOnUiThread(() -> app.open(new Intent(Intent.ACTION_VIEW, u)));
+    }
+
+    /** The same in a browser window that belongs to this app (a custom tab). The link at the end of the sign-in closes it. */
+    @JavascriptInterface
+    public void signIn(String url) {
+        Uri u = Uri.parse(url);
+        if (!"https".equals(u.getScheme())) return;
+        Bundle tab = new Bundle();
+        tab.putBinder("android.support.customtabs.extra.SESSION", null); // what makes it a custom tab
+        app.runOnUiThread(() -> app.open(new Intent(Intent.ACTION_VIEW, u).putExtras(tab)));
     }
 
     private void show(Intent send) {

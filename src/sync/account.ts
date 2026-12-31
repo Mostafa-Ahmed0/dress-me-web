@@ -3,7 +3,7 @@
 // no user data) when the account screen opens. The Supabase client is only
 // loaded when this build is configured (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time; the
 // anon key is public by design, row level security protects the data).
-import { appLink, canOpenOutside, inApp, openOutside } from '../ui/phone';
+import { appLink, canOpenOutside, inApp, signInOutside, signedInLink } from '../ui/phone';
 import { useSyncExternalStore } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { KEPT_KEY, allItems, clearAll, clearProfile, notify, onChange, profileSyncState, writeJsonValue } from '../data/db';
@@ -296,9 +296,9 @@ export function googleEnabled(): Promise<boolean> {
 
 export async function signInWithGoogle() {
   const sb = await client();
-  const { data, error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl(), skipBrowserRedirect: true } });
+  const { data, error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: signedInLink() ?? returnUrl(), skipBrowserRedirect: true } });
   fail(error);
-  if (inApp()) return openOutside(data.url!); // and back through finishInApp
+  if (inApp()) return signInOutside(data.url!);
   noteDeparture();
   location.assign(data.url!);
 }

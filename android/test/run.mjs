@@ -59,6 +59,9 @@ adb('reverse', 'tcp:4199', 'tcp:4199');
 for (const f of ['01_navy_jumper_light.png', '03_tan_chinos_light.png', '07_burgundy_jumper_wood.png']) adb('push', QA(f), '/sdcard/Download/');
 sh('content call --uri content://media --method scan_volume --arg external_primary');
 sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural');
+// Chrome without its welcome, which only its first start shows.
+sh('echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line');
+sh('am set-debug-app --persistent com.android.chrome');
 sh(`pm clear ${PKG}`);
 const [device] = await _android.devices();
 const open = async () => {
@@ -260,6 +263,19 @@ await step('takes the end of a sign-in from the browser, and nothing else', asyn
   if ((await address()).includes('alert')) throw new Error('took something that is no code');
   link('12345678-abcd-4321-abcd-1234567890ab');
   await until('the page gets the code', async () => (await address().catch(() => '')).endsWith('?code=12345678-abcd-4321-abcd-1234567890ab'));
+});
+
+await step('signs in with Google in a window of its own, which closes by itself', async () => {
+  const task = (what) => new RegExp(`ActivityRecord\\{\\S+ \\S+ ${what}\\S* t(\\d+)`).exec(sh('dumpsys activity activities'))?.[1];
+  await page.evaluate(() => window.WardrobeApp.signIn('https://example.com/'));
+  await inFront('a window of the browser', (f) => /chrome.*CustomTab/i.test(f));
+  picture('07_sign_in');
+  if (task('com.android.chrome/') !== task(`${PKG}/`)) throw new Error('the window is not part of the app');
+  sh("am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'com.wardrobematch.app://auth-callback/?code=87654321-abcd-4321-abcd-1234567890ab'");
+  await inFront('the app again', (f) => f.startsWith(PKG));
+  await until('the page gets the code', () => page.evaluate(() => performance.getEntriesByType('navigation')[0].name.endsWith('?code=87654321-abcd-4321-abcd-1234567890ab')).catch(() => false));
+  await wait(1000);
+  if (task('com.android.chrome/')) throw new Error('the window is still there');
 });
 
 await step('opens without a connection, clothes kept', async () => {

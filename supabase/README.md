@@ -24,7 +24,8 @@ without the two settings below simply has no sign-in.
 3. **Auth > URL configuration**:
    - Site URL: `https://mostafa-ahmed0.github.io/dress-me-web/`
    - Redirect URLs: `https://mostafa-ahmed0.github.io/dress-me-web/`, `http://localhost:5173/dress-me-web/`,
-     `http://localhost:4173/dress-me-web/`, `com.wardrobematch.app://auth-callback`
+     `http://localhost:4173/dress-me-web/`, `com.wardrobematch.app://auth-callback` (keep this one: the app in
+     `android/` comes back from Google with it too)
 4. **Auth > Providers > Email**: on, "Confirm email" on, minimum password length 8.
 5. **Google sign-in** (optional):
    - Google Cloud console > APIs & Services > OAuth consent screen (External; app name, support email,
