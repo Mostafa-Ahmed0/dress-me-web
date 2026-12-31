@@ -203,8 +203,9 @@ await step('makes room for the keyboard', async () => {
   if (free < 0) throw new Error('the field is under the keyboard');
   back();
   await until('the page is as tall as before', () => page.evaluate((t) => innerHeight === t, tall));
-  await go('wardrobe');
-  await page.getByRole('alertdialog').getByRole('button').last().click({ timeout: 3000 }).catch(() => {});
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+  await until('the wardrobe', () => page.evaluate(() => location.hash === '#/wardrobe'));
 });
 
 await step('gets the weather for where one is', async () => {

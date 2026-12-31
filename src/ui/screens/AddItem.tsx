@@ -110,7 +110,8 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
 
   return (
     <div className="screen">
-      <TopBar title={reviewing ? 'New item' : 'Add item'} onBack={goBack} />
+      <TopBar title={reviewing ? 'New item' : 'Add item'} onBack={goBack}
+        actions={stage === 'review' && <button className="icon-btn" aria-label="Close" onClick={() => setConfirmDiscard(true)}><Icon name="close" /></button>} />
       <PhotoInputs camera={cameraRef} gallery={galleryRef} onFiles={(f) => void start(f)} />
       <main className="content">
         {stage === 'choose' && (

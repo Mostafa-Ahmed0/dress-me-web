@@ -753,6 +753,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Summer', exact: true }).click();
     await page.getByRole('button', { name: 'Next' }).click();
     await asks('How dressy is it?', 7);
+    // Whoever thinks better of it need not go back through every question.
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.getByRole('alertdialog')).toContainText('Discard this item?');
+    await page.getByRole('button', { name: 'Keep editing' }).click();
     await page.getByLabel('Name (optional)').fill('Striped tee');
     await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
     await save.click();
