@@ -93,7 +93,7 @@ await step('goes on under the bar one swipes to go home', async () => {
   const top = Number(/statusBars.*?frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh('dumpsys window').replaceAll('\n', ' '))?.[1] ?? 0);
   console.log('     ', JSON.stringify(v), 'screen', height, 'status bar', top);
   if (top + v.tall * v.dpr < height - 4) throw new Error('the page ends above the bottom of the screen');
-  if (v.nav < 12) throw new Error('the tabs lie under the bar');
+  if (v.nav < v.under - 1) throw new Error('the tabs lie under the bar');
   await go('today');
   picture('00_under_the_bar');
 });

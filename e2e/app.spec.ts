@@ -216,6 +216,21 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect.poll(y).toBe(0);
   });
 
+  test('the tabs keep their distance from what the phone has at the bottom', async () => {
+    test.skip(test.info().project.name === 'safari', 'an iPhone has its own distance');
+    await nav(page, 'Wardrobe');
+    // nothing, the line one swipes, three buttons
+    for (const [phone, distance] of [[0, 12], [24, 24], [48, 56]]) {
+      const got = await page.evaluate((px) => {
+        document.documentElement.style.setProperty('--safe-bottom', `${px}px`);
+        const at = innerHeight - document.querySelector('.bottom-nav')!.getBoundingClientRect().bottom;
+        document.documentElement.style.removeProperty('--safe-bottom');
+        return Math.round(at);
+      }, phone);
+      expect(got, `${phone} px`).toBe(distance);
+    }
+  });
+
   test('two quick changes of screen end on the last one', async () => {
     await nav(page, 'Plan');
     await page.evaluate(async () => {
