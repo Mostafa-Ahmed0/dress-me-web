@@ -65,6 +65,7 @@ sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar
 // Chrome without its welcome, which only its first start shows.
 sh('echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line');
 sh('am set-debug-app --persistent com.android.chrome');
+sh('settings put global development_settings_enabled 1'); // for Chrome to tell its address
 sh(`pm clear ${PKG}`);
 const [device] = await _android.devices();
 const open = async () => {
@@ -277,7 +278,7 @@ await step('signs in with Google in a window of its own, which closes by itself'
   await inFront('a window of the browser', (f) => /chrome.*CustomTab/i.test(f));
   picture('07_sign_in');
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
-  const tab = await until('its address', async () => (await (await fetch('http://127.0.0.1:9333/json/list')).json().catch(() => [])).find((t) => t.url.includes('/authorize')));
+  const tab = await until('its address', async () => (await fetch('http://127.0.0.1:9333/json/list').then((r) => r.json()).catch(() => [])).find((t) => t.url.includes('/authorize')));
   const asks = Object.fromEntries(new URL(tab.url).searchParams);
   if (asks.redirect_to !== 'com.wardrobematch.app://auth-callback' || asks.provider !== 'google' || asks.code_challenge !== 'a+b&c') throw new Error(`opened ${tab.url}`);
   if (task('com.android.chrome/') !== task(`${PKG}/`)) throw new Error('the window is not part of the app');
