@@ -227,6 +227,8 @@ export async function startAccount() {
   const { data } = await sb.auth.getSession();
   set({ user: userOf(data.session), ready: true, linkProblem: data.session ? null : linkProblem(back) });
   if (stopped && data.session) {
+    // With the same address up to the #, Safari takes this for a move within the page and adds a step.
+    history.replaceState(null, '', `${location.pathname}?signed-in`);
     history.go(-steps!); // loads the app anew, signed in
     await new Promise((r) => setTimeout(r, LEAVE_MS));
   }
