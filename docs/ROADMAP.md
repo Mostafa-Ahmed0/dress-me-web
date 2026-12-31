@@ -27,6 +27,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   reduced motion; browsers without view transitions simply switch.
 - **Big wardrobes:** checked with 150 pieces on a slowed-down browser (every main screen in under half a second). Picking pieces
   by hand (own outfit, earlier days) has a search and parts to choose from, from 13 pieces on.
+- **Adding clothes with less scrolling:** the kind of garment is asked right under the photo, so on a small phone the photo, kind and
+  Save are on one screen. Photos that would not open are counted at the end.
 
 ## Next
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import {
   CATEGORY, FORMALITIES, FORMALITY_NAME, PATTERNS, PATTERN_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoriesForSlot, itemColor,
@@ -7,6 +7,7 @@ import {
 import { fitImage, toNormalized } from '../../image/skin';
 import { Chip, Segmented, Swatch, useDismiss } from '../components';
 import { warmthLabel } from '../format';
+import { calm } from '../motion';
 
 // Port of ui/wardrobe/ItemDraft.kt
 export interface DraftColor {
@@ -101,6 +102,9 @@ export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFai
   const [picking, setPicking] = useState(false);
   const [slot, setSlot] = useState<Slot | null>(draft.category ? CATEGORY[draft.category].slot : null);
   const imgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (picking) imgRef.current?.closest('.pick-photo')?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
+  }, [picking]);
 
   const onPhotoClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!picking || !imgRef.current) return;
@@ -120,6 +124,23 @@ export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFai
         {photoUrl && <img ref={imgRef} src={photoUrl} alt={picking ? 'Garment photo. Tap a spot to pick its colour.' : 'Garment photo'} draggable={false} />}
         {picking && <span className="pick-hint">Tap the garment to pick a colour</span>}
       </div>
+
+      <section className="col gap8" aria-labelledby="cat-h">
+        <div>
+          <h2 id="cat-h" className="title-m">Category</h2>
+          <p className="body-s muted">{draft.category ? CATEGORY[draft.category].displayName : 'Required. What kind of garment is it?'}</p>
+        </div>
+        <div className="chips-row scroll-x" role="group" aria-label="Slot">
+          {SLOTS.map((s) => <Chip key={s} selected={s === slot} onClick={() => setSlot(s)}>{SLOT_NAME[s]}</Chip>)}
+        </div>
+        {slot && (
+          <div className="row wrap gap8" role="group" aria-label="Category">
+            {categoriesForSlot(slot).map((c) => (
+              <Chip key={c} selected={draft.category === c} onClick={() => onChange((d) => Draft.withCategory(d, c))}>{CATEGORY[c].displayName}</Chip>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="col gap8" aria-labelledby="colours-h">
         <div>
@@ -143,23 +164,6 @@ export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFai
         </div>
         {!colorsLoading && draft.colors.length === 0 && (
           <p className="body-s muted">{colorsFailed ? "Couldn't detect colours automatically. Pick them from the photo." : 'No colours yet. Pick them from the photo.'}</p>
-        )}
-      </section>
-
-      <section className="col gap8" aria-labelledby="cat-h">
-        <div>
-          <h2 id="cat-h" className="title-m">Category</h2>
-          <p className="body-s muted">{draft.category ? CATEGORY[draft.category].displayName : 'Required. What kind of garment is it?'}</p>
-        </div>
-        <div className="chips-row scroll-x" role="group" aria-label="Slot">
-          {SLOTS.map((s) => <Chip key={s} selected={s === slot} onClick={() => setSlot(s)}>{SLOT_NAME[s]}</Chip>)}
-        </div>
-        {slot && (
-          <div className="row wrap gap8" role="group" aria-label="Category">
-            {categoriesForSlot(slot).map((c) => (
-              <Chip key={c} selected={draft.category === c} onClick={() => onChange((d) => Draft.withCategory(d, c))}>{CATEGORY[c].displayName}</Chip>
-            ))}
-          </div>
         )}
       </section>
 

@@ -71,7 +71,8 @@ async function shot(page: Page, name: string) {
 async function nav(page: Page, label: string) {
   // Sub-screens (item, match, add) have no bottom bar: go back up with the Back button first.
   for (let i = 0; i < 5 && !(await page.getByRole('navigation', { name: 'Main' }).isVisible()); i++) {
-    const button = (await page.getByRole('button', { name: 'Back', exact: true }).first().elementHandle())!;
+    const button = await page.getByRole('button', { name: 'Back', exact: true }).first().elementHandle({ timeout: 1000 }).catch(() => null);
+    if (!button) continue; // between two screens: look again
     try {
       await button.click();
     } catch (e) {
@@ -616,6 +617,29 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.locator('.pick-item[aria-pressed=true]')).toHaveCount(2); // hiding a piece does not unpick it
     await shot(page, '28_pick_from_many');
     await page.getByRole('button', { name: 'Save outfit' }).click();
+  });
+
+  test('adding on a small phone: the kind is asked first, and a photo that would not open is mentioned at the end', async () => {
+    const photo = (name: string) => ({ name, mimeType: 'image/png', buffer: readFileSync(QA(name)) });
+    await page.setViewportSize({ width: 360, height: 640 });
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByTestId('gallery-input').setInputFiles([photo('08_grey_tee_light.png'), { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') }, photo('04_jeans_wood.png')]);
+    for (const [part, kind] of [['Top', 'T-shirt'], ['Bottom', 'Jeans']] as const) {
+      await expect(page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
+      const parts = page.getByRole('group', { name: 'Slot' });
+      const footer = (await page.locator('footer').boundingBox())!;
+      const box = (await parts.boundingBox())!;
+      expect(box.y + box.height, 'no scrolling before the first choice').toBeLessThanOrEqual(footer.y);
+      await parts.getByRole('button', { name: part, exact: true }).click();
+      await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: kind, exact: true }).click();
+      await page.getByRole('button', { name: 'Pick from photo' }).click();
+      await expect(page.getByTestId('review-photo')).toBeInViewport({ ratio: 0.9 });
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.getByRole('button', { name: 'Save to wardrobe' }).click();
+    }
+    await expect(page.locator('.snackbar')).toHaveText("Saved 2 items. 1 photo couldn't be opened.");
+    await page.setViewportSize({ width: 360, height: 780 });
   });
 
   test('the content security policy is on and blocked nothing', async () => {

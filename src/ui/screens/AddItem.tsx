@@ -27,6 +27,7 @@ export function AddItemScreen() {
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const gen = useRef(0);
+  const unopened = useRef(0);
 
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);
@@ -44,6 +45,7 @@ export function AddItemScreen() {
     if (list.length === 0) return;
     if (files.length > MAX_BATCH) toast(`Only the first ${MAX_BATCH} of ${files.length} photos were added. Add the rest afterwards.`);
     setSaved([]);
+    unopened.current = 0;
     setTotal(list.length);
     setIndex(0);
     importNext(list, 0, []);
@@ -53,12 +55,15 @@ export function AddItemScreen() {
     setStage('choose');
     setPhoto(null);
     setUrl(null);
+    const n = unopened.current;
+    const missed = n ? `${n === 1 ? '1 photo' : `${n} photos`} couldn't be opened.` : '';
     if (savedIds.length > 1) {
       go('wardrobe'); // navigate first so the toast belongs to the wardrobe screen
-      toast(`Saved ${savedIds.length} items.`);
+      toast(`Saved ${savedIds.length} items.${missed && ' ' + missed}`);
     } else if (savedIds.length === 1) {
       history.replaceState(null, '', '#/wardrobe');
       go(`item/${savedIds[0]}`);
+      if (missed) toast(`Saved. ${missed}`);
     }
   };
 
@@ -79,6 +84,7 @@ export function AddItemScreen() {
       p = await importPhoto(file);
     } catch {
       if (myGen !== gen.current) return;
+      unopened.current++;
       toast(IMPORT_FAILED);
       importNext(rest, idx + 1, savedIds);
       return;

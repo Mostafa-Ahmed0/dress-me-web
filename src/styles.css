@@ -164,7 +164,7 @@ a { color: var(--accent); }
   text-align: center; transition: transform .12s, background .2s;
 }
 .btn:active:not(:disabled), .fab:active, .tile:active, .thumb:active { transform: scale(.98); }
-.btn svg { flex: none; }
+svg { flex: none; }
 .btn.filled { background: var(--accent); color: var(--on-accent); }
 .btn.outlined, .btn.tonal { background: var(--accent-soft); color: var(--on-accent-soft); }
 .btn.text { padding: 0 12px; }
@@ -428,7 +428,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 
 /* ---------------------------------------------------------------- adding and editing */
 .form { padding-bottom: 8px; }
-.pick-photo { position: relative; height: min(280px, 40vh); border-radius: var(--r-l); background: var(--sunk); overflow: hidden; }
+.pick-photo { position: relative; height: min(280px, 32vh); scroll-margin-top: calc(64px + var(--safe-top)); border-radius: var(--r-l); background: var(--sunk); overflow: hidden; }
 .pick-photo img { width: 100%; height: 100%; object-fit: contain; }
 .pick-photo.picking { outline: 3px solid var(--accent); outline-offset: -3px; cursor: crosshair; }
 .pick-hint { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: var(--toast); color: var(--on-toast); padding: 8px 16px; border-radius: var(--pill); font-size: 13px; line-height: 16px; font-weight: 600; white-space: nowrap; }
