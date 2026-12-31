@@ -109,7 +109,7 @@ public final class MainActivity extends Activity {
     }
 
     private void tellUnder() {
-        if (web != null) web.evaluateJavascript("document.documentElement.style.setProperty('--safe-bottom', '" + under + "px')", null);
+        if (web != null) web.evaluateJavascript("document.documentElement?.style.setProperty('--safe-bottom', '" + under + "px')", null);
     }
 
     private boolean isOurs(Uri u) {
