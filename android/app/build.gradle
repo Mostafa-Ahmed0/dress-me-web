@@ -13,7 +13,11 @@ android {
     buildFeatures { buildConfig true }
     buildTypes {
         // Shows the page served on the computer it is connected to (see test/run.mjs).
-        debug { buildConfigField 'String', 'HOME', '"http://localhost:4199/dress-me-web/"' }
+        debug {
+            buildConfigField 'String', 'HOME', '"http://localhost:4199/dress-me-web/"'
+            minifyEnabled true // as in the release, so that the test is about the same code
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
         release {
             buildConfigField 'String', 'HOME', '"https://mostafa-ahmed0.github.io/dress-me-web/"'
             minifyEnabled true
