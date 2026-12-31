@@ -1,7 +1,7 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isWaitingForOtherTab } from './data/db';
 import { EmptyState, Icon } from './ui/components';
-import { currentRoute, go, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
+import { currentRoute, go, scrollFor, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
 import { BuildScreen } from './ui/screens/Build';
@@ -75,7 +75,7 @@ export function App() {
   // Back may use the browser history only after moving inside the app (not on a page opened by its link).
   const firstRoute = useRef(routeKey);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo(0, scrollFor(routeKey));
     if (routeKey === firstRoute.current) return;
     try {
       sessionStorage.setItem('wm.navigated', '1');
@@ -113,7 +113,7 @@ export function App() {
       )}
       <ScreenErrors key={name === 'whatif' ? name : routeKey}>{screen}</ScreenErrors>
       {tab && (
-        <nav className="bottom-nav" aria-label="Main">
+        <nav className="bottom-nav" aria-label="Main" style={{ '--at': TABS.findIndex(([p]) => p === tab) } as CSSProperties}>
           {TABS.map(([path, label, icon]) => (
             <a key={path} href={`#/${path}`} className={tab === path ? 'active' : ''} aria-current={tab === path ? 'page' : undefined}
               onClick={(e) => { e.preventDefault(); go(path); }}>

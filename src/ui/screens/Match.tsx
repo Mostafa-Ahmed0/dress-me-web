@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, displayName, isComplete, outfitKey, wearable, type GapSuggestion, type Outfit } from '../../engine/model';
+import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, displayName, dominantColor, isComplete, outfitKey, wearable, type GapSuggestion, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { localDay, toggleWornToday, wornOn } from '../wear';
 import { poolSize, rank, thumbs } from '../rank';
 import { engine } from '../../worker/client';
-import { ColorBar, EmptyState, GapSummary, Icon, InfoCard, ItemThumb, Loading, OutfitCard, TopBar } from '../components';
+import { ColorBar, EmptyState, GapSummary, Icon, InfoCard, ItemThumb, Loading, OutfitCard, Skeleton, TopBar } from '../components';
 import { temperature } from '../format';
+import { useTint } from '../motion';
 import { back, go, toast, useAsync, type AppData } from '../store';
 
 type GapsState = { state: 'loading' } | { state: 'ready'; gaps: GapSuggestion[] } | { state: 'error' };
 
 export function MatchScreen({ id, data }: { id: number; data: AppData }) {
   const anchor = data.items.find((i) => i.id === id);
+  useTint(anchor ? dominantColor(anchor) : null);
   const weather = data.weather.override ?? data.weather.fetched;
   const [choice, setChoice] = useState<boolean | null>(null);
   const consider = weather != null && (choice ?? true);
@@ -70,7 +72,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
             </section>
             <h2 className="title-l">Outfits with this piece</h2>
             {outfits.state === 'loading' ? (
-              <Loading text="Putting outfits together…" />
+              <Skeleton text="Putting outfits together…" />
             ) : outfits.state === 'error' ? (
               <InfoCard icon="sparkle" title={outfits.message} message="Try again in a moment." actionLabel="Try again" onAction={retry} />
             ) : outfits.value.length === 0 ? (

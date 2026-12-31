@@ -2,7 +2,7 @@
 import { displayName, isComplete, makeOutfit, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { engine } from '../../worker/client';
-import { EmptyState, Icon, Loading, OutfitCard, Photo, Tile, TopBar } from '../components';
+import { EmptyState, Icon, Loading, OutfitCard, Photo, Skeleton, Tile, TopBar } from '../components';
 import { orderedItems } from '../format';
 import { go, toast, useAsync, type AppData } from '../store';
 import { addDays, daysLogged, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
@@ -41,7 +41,7 @@ export function PlanScreen({ data }: { data: AppData }) {
             </div>
             <h2 className="section-gap">Saved outfits</h2>
             <button className="btn outlined" onClick={() => go('build')}><Icon name="plus" size={20} /> Put your own outfit together</button>
-            {saved.state === 'loading' ? <Loading text="Loading saved outfits…" />
+            {saved.state === 'loading' ? <Skeleton text="Loading saved outfits…" />
               : saved.state === 'error' ? <p className="error-text">{saved.message}</p>
                 : saved.value.length === 0 ? <p className="muted">Nothing saved yet. Tap the bookmark on an outfit you like and it will wait for you here.</p>
                   : saved.value.map(({ id, outfit: o }) => (

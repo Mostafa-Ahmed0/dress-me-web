@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, makeOutfit, outfitKey, wearable, type ClothingItem, type Formality, type Outfit, type WeatherSnapshot } from '../../engine/model';
 import { OfflineError, fetchTripForecast } from '../../data/weather';
 import { engine } from '../../worker/client';
-import { Icon, InfoCard, Loading, OutfitCard, TopBar } from '../components';
+import { Icon, InfoCard, Loading, OutfitCard, Skeleton, TopBar } from '../components';
 import { temperature } from '../format';
 import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
@@ -114,7 +114,7 @@ export function WeekScreen({ data }: { data: AppData }) {
     body = <InfoCard icon="place" title="Where will you be?" message="The plan needs the forecast for a town or city." actionLabel="Choose a place" onAction={() => setPicking(true)} />;
   else if (!forecast.length)
     body = loading ? <Loading text="Checking the forecast…" /> : <InfoCard icon="cloudOff" title="No forecast yet" message="Connect to the internet to plan your week." actionLabel="Try again" onAction={() => void refresh()} />;
-  else if (plan.state === 'loading') body = <Loading text="Planning your week…" />;
+  else if (plan.state === 'loading') body = <><Skeleton text="Planning your week…" /><Skeleton text="" /></>;
   else if (plan.state === 'error') body = <InfoCard icon="sparkle" title={plan.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
   else if (plan.value.every((d) => !d.outfit))
     body = <InfoCard icon="sparkle" title="Not enough for a full outfit yet" message="Add a top and a bottom (or a dress) plus shoes." actionLabel="Add clothes" onAction={() => go('add')} />;

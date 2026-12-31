@@ -1,6 +1,6 @@
 import { PRIORITIES, gapKey, type GapSuggestion } from '../../engine/model';
 import { engine } from '../../worker/client';
-import { EmptyState, GapCard, InfoCard, Loading, Tile, TopBar } from '../components';
+import { EmptyState, GapCard, InfoCard, Loading, Skeleton, Tile, TopBar } from '../components';
 import { priorityLabel } from '../format';
 import { go, useAsync, type AppData } from '../store';
 import { learned } from '../taste';
@@ -26,7 +26,7 @@ export function SuggestionsScreen({ data }: { data: AppData }) {
   if (!data.loaded) body = <Loading text="Looking through your wardrobe…" />;
   else if (data.items.length === 0)
     body = <EmptyState icon="wardrobe" title="Add a few items first" message="Photograph some of your clothes. Suggestions for what's missing will appear here." actionLabel="Go to Wardrobe" onAction={() => go('wardrobe')} />;
-  else if (state.state === 'loading') body = <Loading text="Looking through your wardrobe…" />;
+  else if (state.state === 'loading') body = <div className="col gap16">{ideas}<Skeleton text="Looking through your wardrobe…" /></div>;
   else if (state.state === 'error') body = <EmptyState icon="sparkle" title={state.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
   else {
     const seen = new Set<string>();

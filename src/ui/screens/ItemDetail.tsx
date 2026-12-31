@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, itemSlot } from '../../engine/model';
+import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, dominantColor, itemSlot } from '../../engine/model';
 import { deleteItem, getImage, getItem, replacePhoto, setAway, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto, photoPixels } from '../../image/photo';
@@ -8,6 +8,7 @@ import { engine } from '../../worker/client';
 import { relativeDay, wearStats } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
 import { warmthLabel } from '../format';
+import { useTint } from '../motion';
 import { back, changeCutout, go, hasCutout, toast, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, ReviewForm, type ItemDraft } from './ReviewForm';
 
@@ -18,6 +19,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const url = usePhotoUrl(item?.imageId);
+  useTint(item ? dominantColor(item) : null);
   useUnsavedWork(edit != null && item != null, () => setConfirmDiscard(true));
 
   if (!data.loaded) return <div className="screen"><TopBar title="Item" onBack={() => back()} /><Loading text="Loading item…" /></div>;

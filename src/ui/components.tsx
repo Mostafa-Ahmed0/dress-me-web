@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { nameOf } from '../engine/analyzer';
 import {
   slotOrdinal,  SLOT_NAME, displayName, gapTitle, itemSlot, outfitKey,
@@ -6,6 +6,7 @@ import {
 } from '../engine/model';
 import { components, cssColor, isUnscored, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
 import { go, usePictureUrl } from './store';
+import { calm } from './motion';
 import { isJustWorn } from './wear';
 
 // ---------------------------------------------------------------- icons (inline, no icon font)
@@ -98,6 +99,18 @@ export function Loading({ text }: { text: string }) {
   );
 }
 
+/** The shape of what is coming, while it is worked out. */
+export function Skeleton({ text, hero }: { text: string; hero?: boolean }) {
+  return (
+    <div className="card skeleton" role="status">
+      <span className="hidden-text">{text}</span>
+      <span className={'bone ' + (hero ? 'bone-look' : 'bone-row')} />
+      <span className="bone bone-line" />
+      <span className="bone bone-button" />
+    </div>
+  );
+}
+
 export function EmptyState({ icon, title, message, actionLabel, onAction, secondaryLabel, onSecondary }: {
   icon: string; title: string; message?: string; actionLabel?: string; onAction?: () => void; secondaryLabel?: string; onSecondary?: () => void;
 }) {
@@ -159,16 +172,17 @@ export function ColorBar({ colors, height = 10, label }: { colors: ItemColor[]; 
 
 export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: string; alt: string; className?: string; fit?: 'cover' | 'contain' }) {
   const { url, cutout } = usePictureUrl(imageId);
+  const fresh = useRef(url == null); // appears softly, unless it was there from the start
   return (
     <div className={'photo ' + (cutout ? 'cutout ' : '') + (className ?? '')}>
-      {url ? <img src={url} alt={alt} style={{ objectFit: cutout ? 'contain' : fit }} draggable={false} /> : <span className="photo-ph" aria-label={alt} role="img" />}
+      {url ? <img src={url} alt={alt} className={fresh.current ? 'fresh' : undefined} style={{ objectFit: cutout ? 'contain' : fit }} draggable={false} /> : <span className="photo-ph" aria-label={alt} role="img" />}
     </div>
   );
 }
 
 export function ItemThumb({ item, showDetails = true, onClick }: { item: ClothingItem; showDetails?: boolean; onClick?: () => void }) {
   return (
-    <button className={'thumb' + (item.away ? ' away' : '')} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
+    <button data-item={item.id} className={'thumb' + (item.away ? ' away' : '')} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
       {showDetails && (
@@ -233,6 +247,23 @@ export function PickGrid({ items, picked, onPick }: { items: ClothingItem[]; pic
 
 // ---------------------------------------------------------------- dialogs / sheets
 
+/** A sheet that closes leaves a picture of itself behind, which slides out of view. */
+function slideAway(d: HTMLElement) {
+  if (calm() || !d.animate) return;
+  const from = d.style.transform || 'none';
+  const ghost = d.cloneNode(true) as HTMLElement;
+  const picture = document.createElement('div');
+  picture.className = ghost.className + ' leaving';
+  picture.style.width = `${d.offsetWidth}px`;
+  picture.append(...ghost.childNodes);
+  picture.querySelectorAll('[id], [data-testid]').forEach((e) => (e.removeAttribute('id'), e.removeAttribute('data-testid')));
+  picture.setAttribute('aria-hidden', 'true');
+  picture.inert = true;
+  document.body.append(picture);
+  picture.scrollTop = d.scrollTop;
+  picture.animate([{ transform: from }, { transform: 'translateY(100%)' }], { duration: 220, easing: 'cubic-bezier(.4, 0, 1, 1)' }).finished.finally(() => picture.remove());
+}
+
 export function Sheet({ title, onClose, children, labelledBy }: { title: string; onClose: () => void; children: ReactNode; labelledBy?: string }) {
   const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -246,11 +277,29 @@ export function Sheet({ title, onClose, children, labelledBy }: { title: string;
     d?.addEventListener('cancel', onCancel);
     return () => d?.removeEventListener('cancel', onCancel);
   }, [onClose]);
+  useLayoutEffect(() => {
+    const d = ref.current!;
+    return () => slideAway(d);
+  }, []);
+  const drag = useRef<{ y: number; at: number } | null>(null);
+  const pull = (y: number) => { ref.current!.style.transform = y > 0 ? `translateY(${y}px)` : ''; };
+  const release = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    const by = e.clientY - d.y;
+    const fast = by > 24 && by / (e.timeStamp - d.at) > 0.6;
+    if (e.type === 'pointerup' && (by > 120 || fast)) onClose();
+    else pull(0);
+  };
   return (
     <dialog ref={ref} className="sheet" aria-labelledby={labelledBy ?? id} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet-body">
-        <div className="sheet-handle" aria-hidden="true" />
-        <div className="row center-v">
+        <div className="row center-v sheet-top" onPointerDown={(e) => {
+          if ((e.target as Element).closest('button')) return;
+          drag.current = { y: e.clientY, at: e.timeStamp };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }} onPointerMove={(e) => drag.current && pull(e.clientY - drag.current.y)} onPointerUp={release} onPointerCancel={release}>
           <h2 id={id} className="title-l grow">{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
         </div>

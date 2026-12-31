@@ -13,8 +13,9 @@ import {
   rainLabel, searchCities, setManualOverride,
 } from '../../data/weather';
 import { engine } from '../../worker/client';
-import { Chip, Icon, InfoCard, Loading, OutfitCard, Sheet, TopBar } from '../components';
+import { Chip, Icon, InfoCard, Loading, OutfitCard, Sheet, Skeleton, TopBar } from '../components';
 import { freshness, temperature } from '../format';
+import { roomColour, useTint } from '../motion';
 import { go, toast, updateProfile, useAsync, type AppData } from '../store';
 
 type Problem = 'OFFLINE' | 'SERVICE' | 'LOCATION_UNAVAILABLE' | 'PERMISSION_DENIED';
@@ -332,7 +333,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
   data: AppData; state: ReturnType<typeof useAsync<Outfit[]>>[0]; retry: () => void; savedKeys: Set<string>; toggleSave: (o: Outfit) => void;
   wear: { worn: (o: Outfit) => boolean; toggle: (o: Outfit) => void }; occasion: Formality | null;
 }) {
-  if (state.state === 'loading') return <Loading text="Putting outfits together…" />;
+  if (state.state === 'loading') return <Skeleton hero text="Putting outfits together…" />;
   if (state.state === 'error') return <InfoCard icon="sparkle" title={state.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
   // Clothes worn in the last few days move down the list, those to the user's taste up (scores are unchanged).
   const outfits = wornFirst(rank(state.value, data, occasion), data.wears);
@@ -359,7 +360,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
   return (
     <>
       {updating}
-      <Carousel key={occasion ?? 'any'} label="Outfits for today" start={outfits.filter(wear.worn).map(outfitKey).join()}>
+      <Carousel key={occasion ?? 'any'} label="Outfits for today" start={outfits.filter(wear.worn).map(outfitKey).join()} tints={outfits.map((o) => roomColour(o.items))}>
         {outfits.map((o, i) => (
           <OutfitCard hero key={outfitKey(o)} outfit={o} title={wear.worn(o) ? "Today's outfit" : i === 0 ? 'Top pick' : `Option ${i + 1}`} saved={savedKeys.has(outfitKey(o))} onToggleSave={() => toggleSave(o)}
             wornToday={isComplete(o) ? wear.worn(o) : undefined} onToggleWorn={() => wear.toggle(o)} rating={isComplete(o) ? thumbs(o, data, occasion) : undefined} />
@@ -370,11 +371,12 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
 }
 
 /** One card at a time, swiped sideways. Whenever [start] changes, it goes back to the first card. */
-function Carousel({ label, start, children }: { label: string; start: string; children: ReactNode[] }) {
+function Carousel({ label, start, tints, children }: { label: string; start: string; /** The colour of the room for each card. */ tints: (number | null)[]; children: ReactNode[] }) {
   const list = useRef<HTMLUListElement>(null);
   const [at, setAt] = useState(0);
   const pos = useRef(0);
   const n = children.length;
+  useTint(tints[Math.min(at, n - 1)] ?? null);
   const step = () => {
     const [a, b] = list.current?.children ?? [];
     return a && b ? (b as HTMLElement).offsetLeft - (a as HTMLElement).offsetLeft : 1;

@@ -1,4 +1,5 @@
 // App-wide state: everything in browser storage, reloaded whenever a write notifies.
+import { showScreen } from './motion';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClothingItem, Rating, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
 import { allCutouts, allItems, allRatings, allSavedOutfits, allWears, cutoutId, getImage, loadProfile, loadWeather, onChange, saveProfile, setCutout, type StoredWeather } from '../data/db';
@@ -65,6 +66,8 @@ export const updateProfile = (fn: (p: UserProfile) => UserProfile) => saveProfil
 // ---------------------------------------------------------------- photo URLs
 
 const urlCache = new Map<string, Promise<string | null>>();
+/** The same, once there: a picture seen before is shown at once. */
+const loadedUrls = new Map<string, string>();
 /** Ids of the cut-outs there are; loaded with the rest of the data. */
 let cutouts = new Set<string>();
 export const hasCutout = (imageId: string) => cutouts.has(cutoutId(imageId));
@@ -79,6 +82,7 @@ export function usePictureUrl(imageId: string): { url: string | null; cutout: bo
 export async function changeCutout(imageId: string, cut: Blob | null) {
   const old = urlCache.get(cutoutId(imageId));
   urlCache.delete(cutoutId(imageId));
+  loadedUrls.delete(cutoutId(imageId));
   await setCutout(imageId, cut);
   void old?.then((u) => u && setTimeout(() => URL.revokeObjectURL(u), 1000));
 }
@@ -88,6 +92,7 @@ export function photoUrl(imageId: string): Promise<string | null> {
   if (!p) {
     p = getImage(imageId).then((b) => (b ? URL.createObjectURL(b) : null)).catch(() => null).then((u) => {
       if (!u) urlCache.delete(imageId); // may still be on its way from the account: look again next time
+      else if (urlCache.get(imageId) === p) loadedUrls.set(imageId, u);
       return u;
     });
     urlCache.set(imageId, p);
@@ -100,12 +105,13 @@ export function prunePhotoUrls(inUse: Set<string>) {
   for (const [id, p] of urlCache) {
     if (inUse.has(id)) continue;
     urlCache.delete(id);
+    loadedUrls.delete(id);
     void p.then((u) => u && URL.revokeObjectURL(u));
   }
 }
 
 export function usePhotoUrl(imageId: string | null | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(null);
+  const [url, setUrl] = useState<string | null>(() => (imageId && loadedUrls.get(imageId)) || null);
   const v = useVersion();
   const retry = url == null ? v : -1; // a missing photo is looked up again after every change
   useEffect(() => {
@@ -167,6 +173,12 @@ export const currentRoute = (): string[] => (location.hash.replace(/^#\/?/, '') 
 let guard: (() => void) | null = null;
 /** The next navigation was asked for by the app itself, so the guard does not apply. */
 let ownNavigation = false;
+let goingBack = false;
+
+/** How far down each screen was when it was left. Coming back returns there; anything else starts at the top. */
+const scrolled = new Map<string, number>();
+let cameBack = false;
+export const scrollFor = (route: string) => (cameBack && scrolled.get(route)) || 0;
 
 /**
  * Protects unsaved work while [active]: the phone's or browser's Back button calls [onLeave] (ask first) instead
@@ -203,9 +215,16 @@ export function useRoute(): string[] {
         guard();
         return;
       }
-      ownNavigation = false;
-      setR(get());
+      const from = shown.current;
+      const next = get();
+      const sameScreen = next[0] === from.split('/')[0]; // e.g. another colour in "What if"
+      cameBack = !sameScreen && (goingBack || !ownNavigation);
+      ownNavigation = goingBack = false;
+      if (sameScreen) return setR(next);
+      scrolled.set(from, window.scrollY);
+      showScreen(from, next.join('/'), cameBack, () => setR(next));
     };
+    history.scrollRestoration = 'manual';
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -217,7 +236,7 @@ export const go = (path: string) => {
 };
 export const back = (fallback = 'wardrobe') => {
   if (history.length > 1 && sessionStorage.getItem('wm.navigated') === '1') {
-    ownNavigation = true;
+    ownNavigation = goingBack = true;
     history.back();
   } else go(fallback);
 };

@@ -22,6 +22,9 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Redesign** with the mobile-app-ui-design skill (`.claude/skills`): outfits first on Today, swiped sideways; Plan and
   Ideas tabs; one typeface (Outfit, OFL-1.1) in four sizes, one green accent, spacing in steps of 4. The rules are at the
   top of `src/styles.css`.
+- **Movement** (`src/ui/motion.ts`): the background takes the colour of the outfit in view, a photo grows into its
+  item page, sheets are dragged closed, shapes instead of spinners, and going back returns to the same place. Off with
+  reduced motion; browsers without view transitions simply switch.
 
 ## Next
 

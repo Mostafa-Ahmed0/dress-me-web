@@ -5,6 +5,7 @@ import { rateOutfit } from '../../data/db';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, Photo, TopBar } from '../components';
 import { orderedItems } from '../format';
+import { calm } from '../motion';
 import { back, go, toast, type AppData } from '../store';
 import { learned, tasteRound } from '../taste';
 
@@ -22,6 +23,7 @@ export function TasteScreen({ data }: { data: AppData }) {
   const [answers, setAnswers] = useState<(boolean | null)[]>([]);
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const latest = useRef(data);
   latest.current = data;
 
@@ -49,6 +51,7 @@ export function TasteScreen({ data }: { data: AppData }) {
     setDrag(0);
     start.current = null;
     if (!card) return;
+    if (cardRef.current && liked != null) flyAway(cardRef.current, liked);
     setAnswers((a) => [...a, liked]);
     if (liked != null) rateOutfit(card.outfit.items.map((i) => i.id), liked, card.occasion).catch(() => toast("Couldn't save that. Please try again."));
   };
@@ -90,7 +93,7 @@ export function TasteScreen({ data }: { data: AppData }) {
     body = (
       <>
         <p className="body-m muted" aria-live="polite">Outfit {answers.length + 1} of {cards.length} · {FORMALITY_NAME[card.occasion]}</p>
-        <div className="taste-card card" data-testid="taste-card" key={answers.length}
+        <div className="taste-card card" data-testid="taste-card" ref={cardRef} key={answers.length}
           style={{ transform: `translateX(${drag}px) rotate(${drag / 25}deg)`, transition: start.current == null ? 'transform .2s' : 'none' }}
           onPointerDown={(e) => { start.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => start.current != null && setDrag(e.clientX - start.current)}
@@ -122,6 +125,21 @@ export function TasteScreen({ data }: { data: AppData }) {
       <main className="content col gap12">{body}</main>
     </div>
   );
+}
+
+/** A picture of the answered card leaves to the side it was sent to. */
+function flyAway(card: HTMLElement, liked: boolean) {
+  if (calm() || !card.animate) return;
+  const box = card.getBoundingClientRect();
+  const ghost = card.cloneNode(true) as HTMLElement;
+  const from = card.style.transform;
+  ghost.removeAttribute('data-testid');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.className = 'card taste-ghost';
+  Object.assign(ghost.style, { left: `${card.parentElement!.offsetLeft + card.parentElement!.clientWidth / 2 - card.offsetWidth / 2}px`, top: `${box.top}px`, width: `${card.offsetWidth}px`, transition: 'none' });
+  document.body.append(ghost);
+  const way = liked ? 1 : -1;
+  ghost.animate([{ transform: from, opacity: 1 }, { transform: `translateX(${way * window.innerWidth}px) rotate(${way * 16}deg)`, opacity: 0.6 }], { duration: 320, easing: 'cubic-bezier(.3, 0, .8, .6)' }).finished.finally(() => ghost.remove());
 }
 
 export function Taught({ more, less }: { more: string[]; less: string[] }) {

@@ -156,6 +156,28 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '09_match_jeans');
   });
 
+  test('coming back returns to the same place, and the room takes the colour of the item', async () => {
+    await nav(page, 'Wardrobe');
+    const y = () => page.evaluate(() => Math.round(scrollY));
+    const tint = () => page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue('--tint')));
+    const open = () => page.getByRole('button', { name: /^Shirt \(button-up\),/ }).evaluate((e: HTMLElement) => e.click()); // Playwright would scroll first
+    await page.evaluate(() => scrollTo(0, 150));
+    await expect.poll(y).toBe(150);
+    expect(await tint()).toBe(0);
+    for (const leave of [() => page.goBack(), () => page.getByRole('button', { name: 'Back', exact: true }).click()]) {
+      await open();
+      await expect(page.getByTestId('item-colours')).toBeVisible();
+      await expect.poll(y).toBe(0);
+      await leave();
+      await expect(page).toHaveURL(/#\/wardrobe$/);
+      await expect.poll(y).toBe(150);
+    }
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    await expect.poll(tint).toBeGreaterThan(0.3);
+    await nav(page, 'Today'); // a tab starts at the top, in the colour of its own first outfit
+    await expect.poll(y).toBe(0);
+  });
+
   test('removes the background on the device, with a preview, and goes back to the photo', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Jeans,/ }).click();
@@ -366,6 +388,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'burgundy', exact: true }).click();
     await page.getByRole('button', { name: 'navy', exact: true }).click();
     await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('.leaving')).toHaveCount(0); // the sheet's picture has slid away
     await expect(page.getByRole('button', { name: 'Remove burgundy' })).toBeVisible();
     await expect(page.getByTestId('palette')).toBeVisible();
     await shot(page, '13_profile_set');
