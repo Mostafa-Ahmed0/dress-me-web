@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CATEGORY, PATTERNS, PATTERN_NAME, SLOTS, SLOT_NAME, categoriesForSlot, type Slot } from '../../engine/model';
+import { CATEGORY, PATTERNS, PATTERN_NAME, SLOTS, SLOT_NAME, categoriesForSlot, type Category, type Slot } from '../../engine/model';
 import { Draft, type ItemDraft } from '../draft';
 import { ColoursPart, FormalityPart, GarmentPhoto, NamePart, SeasonsPart, WarmthPart, WaterPart, type FormProps } from './ReviewForm';
 
@@ -35,6 +35,14 @@ const Choice = ({ on, onClick, children, hint }: { on: boolean; onClick: () => v
   </button>
 );
 
+export const whichKind = (slot: Slot | null) => `Which kind of ${slot ? WHICH[slot] : 'garment'}?`;
+export const SlotChoices = ({ chosen, onChoose }: { chosen: Slot | null; onChoose: (s: Slot) => void }) => (
+  <div className="choices">{SLOTS.map((s) => <Choice key={s} on={s === chosen} hint={EXAMPLES[s]} onClick={() => onChoose(s)}>{SLOT_NAME[s]}</Choice>)}</div>
+);
+export const KindChoices = ({ slot, chosen, onChoose }: { slot: Slot; chosen: Category | null; onChoose: (c: Category) => void }) => (
+  <div className="choices">{categoriesForSlot(slot).map((c) => <Choice key={c} on={c === chosen} onClick={() => onChoose(c)}>{CATEGORY[c].displayName}</Choice>)}</div>
+);
+
 /** One question about a new piece on each screen. A tap on an answer goes on by itself where there is only one to give. */
 export function AddSteps({ at, photoUrl, draft, onChange, colorsLoading, colorsFailed, onPickAt }: FormProps & { at: ReturnType<typeof useSteps> }) {
   const [picking, setPicking] = useState(false);
@@ -52,16 +60,8 @@ export function AddSteps({ at, photoUrl, draft, onChange, colorsLoading, colorsF
   const part = { draft, onChange };
 
   const [question, hint, answers]: [string, string | null, ReactNode] = [
-    ['What is it?', null,
-      <div className="choices">
-        {SLOTS.map((s) => <Choice key={s} on={s === slot} hint={EXAMPLES[s]} onClick={() => at.choose(s)}>{SLOT_NAME[s]}</Choice>)}
-      </div>],
-    [`Which kind of ${slot ? WHICH[slot] : 'garment'}?`, null,
-      <div className="choices">
-        {slot && categoriesForSlot(slot).map((c) => (
-          <Choice key={c} on={draft.category === c} onClick={() => (onChange((d) => Draft.withCategory(d, c)), at.next())}>{CATEGORY[c].displayName}</Choice>
-        ))}
-      </div>],
+    ['What is it?', null, <SlotChoices chosen={slot} onChoose={at.choose} />],
+    [whichKind(slot), null, slot && <KindChoices slot={slot} chosen={draft.category} onChoose={(c) => (onChange((d) => Draft.withCategory(d, c)), at.next())} />],
     ['Are these the colours?', 'Main colour first. Tap a colour to change it.',
       <ColoursPart {...part} loading={colorsLoading} failed={colorsFailed} picking={picking} setPicking={setPicking} />],
     ['Does it have a pattern?', null,

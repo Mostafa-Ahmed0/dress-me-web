@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, SLOTS, SLOT_NAME, categoriesForSlot } from '../../engine/model';
+import { CATEGORY, type Category, type Slot } from '../../engine/model';
 import { getImage } from '../../data/db';
 import { changeDraft, removePieces, savePieces, setKind, type Arriving, type Piece } from '../batch';
 import { clearByItself } from '../clear';
-import { Chip, Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
+import { Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
 import { Draft } from '../draft';
 import { back, go, toast, usePhotoUrl, useUnsavedWork } from '../store';
 import { PhotoInputs } from './AddItem';
-import { AddSteps, StepsFooter, useSteps } from './AddSteps';
+import { AddSteps, KindChoices, SlotChoices, StepsFooter, useSteps, whichKind } from './AddSteps';
 import { colourAt } from './ReviewForm';
 
 const photos = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
@@ -110,24 +111,33 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
         </footer>
       )}
       {asking === 'kind' && (
-        <Sheet title={picked.length === 1 ? 'What is this?' : `What are these ${picked.length}?`} onClose={() => setAsking(null)}>
-          {SLOTS.map((s) => (
-            <div key={s} className="col gap8" role="group" aria-label={SLOT_NAME[s]}>
-              <h3 className="title-s">{SLOT_NAME[s]}</h3>
-              <div className="row wrap gap8">
-                {categoriesForSlot(s).map((c) => (
-                  <Chip key={c} selected={pieces.every((p) => !picked.includes(p.id) || p.draft.category === c)} onClick={() => (setKind(picked, c), setTapped([]), setAsking(null))}>{CATEGORY[c].displayName}</Chip>
-                ))}
-              </div>
-            </div>
-          ))}
-        </Sheet>
+        <KindSheet count={picked.length} now={pieces.find((p) => p.id === picked[0])?.draft.category ?? null} onClose={() => setAsking(null)}
+          onChoose={(c) => (setKind(picked, c), setTapped([]), setAsking(null))} />
       )}
       {asking === 'remove' && (
         <Confirm title={`Remove ${photos(picked.length)}?`} message="They won't be added to your wardrobe. Your phone's own photos stay as they are." confirmLabel="Remove" cancelLabel="Keep"
           onConfirm={() => (setAsking(null), setTapped([]), void removePieces(picked))} onCancel={() => setAsking(null)} />
       )}
     </div>
+  );
+}
+
+/** What the chosen photos show, in the same two questions as for a single piece. [now]: what the first of them was said to be. */
+function KindSheet({ count, now, onClose, onChoose }: { count: number; now: Category | null; onClose: () => void; onChoose: (c: Category) => void }) {
+  const [slot, setSlot] = useState<Slot | null>(null);
+  const answers = useRef<HTMLDivElement>(null);
+  const turn = (s: Slot | null) => {
+    flushSync(() => setSlot(s));
+    answers.current?.focus({ preventScroll: true }); // the button that had the focus is gone
+  };
+  const title = slot ? whichKind(slot) : count === 1 ? 'What is this?' : `What are these ${count}?`;
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div key={slot} ref={answers} tabIndex={-1} role="group" aria-label={title} className={'question' + (slot ? '' : ' back')}>
+        {slot ? <KindChoices slot={slot} chosen={now} onChoose={onChoose} /> : <SlotChoices chosen={now && CATEGORY[now].slot} onChoose={turn} />}
+        {slot && <button className="btn text self-start" onClick={() => turn(null)}>Something else</button>}
+      </div>
+    </Sheet>
   );
 }
 

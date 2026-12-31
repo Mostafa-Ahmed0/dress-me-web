@@ -154,13 +154,22 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '32_sort_photos');
     await page.getByRole('button', { name: 'Choose kind (2)' }).click();
     await expect(page.getByRole('heading', { name: 'What are these 2?' })).toBeVisible();
+    // As for a single one: first what it is, then which kind of it.
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Jeans', exact: true })).toHaveCount(0);
     await shot(page, '33_choose_kind');
-    await page.getByRole('dialog').getByRole('button', { name: 'Jeans', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Shoes', exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: 'Which kind of shoes?' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Something else' }).click();
+    await expect(dialog.getByRole('heading', { name: 'What are these 2?' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Bottom', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Jeans', exact: true }).click();
     await expect(ready.getByRole('button')).toHaveCount(2);
     for (const i of [2, 0, 1, 4, 5]) {
       await page.getByRole('button', { name: new RegExp(`^Photo ${i + 1},`) }).click();
       await page.getByRole('button', { name: 'Choose kind (1)' }).click();
-      await page.getByRole('dialog').getByRole('group', { name: batch[i][2], exact: true }).getByRole('button', { name: batch[i][3], exact: true }).click();
+      await dialog.getByRole('button', { name: batch[i][2], exact: true }).click();
+      await dialog.getByRole('button', { name: batch[i][3], exact: true }).click();
     }
     await expect(toSort).toHaveCount(0);
     // The details of one of them, a screen each; the phone's Back leads to the one before, and from the first to the others.
@@ -793,7 +802,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(toSort).toHaveCount(2);
     await toSort.first().click();
     await page.getByRole('button', { name: 'Choose kind (1)' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'T-shirt', exact: true }).click();
+    for (const answer of ['Top', 'T-shirt']) await page.getByRole('dialog').getByRole('button', { name: answer, exact: true }).click();
     await page.getByRole('button', { name: 'Save 1 item' }).click();
     await expect(page.locator('.snackbar')).toHaveText('Saved 1 item. 1 photo left to sort.');
     // More can join those that wait.
@@ -802,7 +811,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(toSort).toHaveCount(2);
     await page.getByRole('button', { name: 'Select all' }).click();
     await page.getByRole('button', { name: 'Choose kind (2)' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Jeans', exact: true }).click();
+    for (const answer of ['Bottom', 'Jeans']) await page.getByRole('dialog').getByRole('button', { name: answer, exact: true }).click();
     await page.getByRole('button', { name: 'Save 2 items' }).click();
     await expect(page.locator('.snackbar')).toHaveText('Saved 2 items.');
     await expect(page.getByRole('region', { name: 'New photos' })).toHaveCount(0);

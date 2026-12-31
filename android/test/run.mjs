@@ -166,10 +166,10 @@ await step('takes a photo with the camera', async () => {
 await step('removes the backgrounds', async () => {
   await go('add');
   await page.getByTestId('gallery-input').setInputFiles(['02_white_shirt_dark.png', '04_jeans_wood.png', '05_black_shoes_light.png'].map(QA));
-  for (const [i, kind] of ['Shirt (button-up)', 'Jeans', 'Dress shoes'].entries()) {
+  for (const [i, answers] of [['Top', 'Shirt (button-up)'], ['Bottom', 'Jeans'], ['Shoes', 'Dress shoes']].entries()) {
     await page.getByRole('button', { name: new RegExp(`^Photo ${i + 1},`) }).click();
     await page.getByRole('button', { name: 'Choose kind (1)' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: kind, exact: true }).click();
+    for (const name of answers) await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   }
   await page.getByRole('button', { name: 'Save 3 items' }).click();
   await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
