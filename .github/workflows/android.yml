@@ -48,11 +48,12 @@ jobs:
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+          sleep 20 # the phone goes on starting things for a while
           adb shell settings put global window_animation_scale 0
           adb install android/app/build/outputs/apk/debug/app-debug.apk
           npx vite preview --port 4199 > /dev/null 2>&1 &
           sleep 3
-          timeout 900 node android/test/run.mjs || { adb logcat -d | grep -E ' [EF] (AndroidRuntime|chromium|cr_|WebView)|CONSOLE' | tail -30; exit 1; }
+          timeout 900 node android/test/run.mjs || { adb logcat -d | grep -E ' [EF] (AndroidRuntime|chromium)|(Killing|died|Force stopping|relaunch|Relaunch|START).*wardrobe|CONSOLE' | tail -40; exit 1; }
       - if: always()
         uses: actions/upload-artifact@v7
         with:
