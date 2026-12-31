@@ -242,15 +242,14 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await preview.getByRole('button', { name: 'Use this' }).click();
     await expect(page.locator('main .detail-photo.cutout img')).toBeVisible();
     // The corner is see-through, the garment is not.
-    const [corner, middle] = await page.locator('main .detail-photo.cutout img').evaluate(async (img: HTMLImageElement) => {
+    // Asked again if need be: Safari's engine now and then draws nothing right after decoding.
+    await expect.poll(() => page.locator('main .detail-photo.cutout img').evaluate(async (img: HTMLImageElement) => {
       await img.decode();
       const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d')!;
       c.drawImage(img, 0, 0);
       const at = (x: number, y: number) => c.getImageData(x, y, 1, 1).data[3];
       return [at(1, 1), at(Math.round(img.naturalWidth * 0.3), Math.round(img.naturalHeight * 0.3))];
-    });
-    expect(corner).toBe(0);
-    expect(middle).toBe(255);
+    })).toEqual([0, 255]);
   });
 
   test('changes the photo of an item, and its colours if asked to', async () => {
