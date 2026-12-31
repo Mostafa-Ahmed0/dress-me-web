@@ -277,8 +277,7 @@ await step('signs in with Google in a window of its own, which closes by itself'
   sh("am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'com.wardrobematch.app://auth-callback/?code=87654321-abcd-4321-abcd-1234567890ab'");
   await inFront('the app again', (f) => f.startsWith(PKG));
   await until('the page gets the code', () => page.evaluate(() => performance.getEntriesByType('navigation')[0].name.endsWith('?code=87654321-abcd-4321-abcd-1234567890ab')).catch(() => false));
-  await wait(1000);
-  if (task('com.android.chrome/')) throw new Error('the window is still there');
+  await until('the window is gone', () => !task('com.android.chrome/')); // the phone clears it away when it has time
 });
 
 await step('opens without a connection, clothes kept', async () => {
