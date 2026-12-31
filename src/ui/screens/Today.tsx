@@ -132,7 +132,7 @@ export function TodayScreen({ data }: { data: AppData }) {
       if (document.visibilityState !== 'visible') return;
       setNow(Date.now());
       const shown = loadWeather();
-      const old = !shown.override && shown.fetched && Date.now() - shown.fetched.fetchedAt > AUTO_REFRESH_AFTER_MS;
+      const old = !shown.override && (shown.fetched ? Date.now() - shown.fetched.fetchedAt > AUTO_REFRESH_AFTER_MS : loadProfile().location != null);
       if (old && Date.now() - session.lastRefresh > AUTO_REFRESH_AFTER_MS) void refresh();
     };
     const t = setInterval(tick, 60000);
@@ -205,7 +205,7 @@ export function TodayScreen({ data }: { data: AppData }) {
               <span className="weather-temp">{temperature(snapshot.temperatureC, unit)}</span>{' '}
               <span className="col grow">
                 <span className="title-m" data-testid="condition">{conditionLabel(snapshot, CONDITION_NAME[snapshot.condition])}</span>{' '}
-                <span className="body-s muted">{[manual ? 'Set by you' : placeLabel?.split(',')[0], rain].filter(Boolean).join(' · ')}</span>
+                <span className="body-s muted">{[manual ? (data.weather.fetched || profile.location ? 'Set by you for today' : 'Set by you') : placeLabel?.split(',')[0], rain].filter(Boolean).join(' · ')}</span>
               </span>
               {refreshing ? <span className="spinner small" role="status" aria-label="Updating weather" /> : <Icon name={details ? 'up' : 'down'} />}
             </button>

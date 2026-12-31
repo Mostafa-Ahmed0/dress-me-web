@@ -643,6 +643,46 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.setViewportSize({ width: 360, height: 780 });
   });
 
+  test('opened again the next morning, every screen knows the new day', async ({ browser }) => {
+    const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
+    const phone = await context.newPage();
+    await mockOpenMeteo(phone);
+    const wake = async (time: string) => {
+      await phone.clock.setSystemTime(new Date(time));
+      await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    };
+    await phone.clock.setSystemTime(new Date('2026-12-31T23:30:00'));
+    await phone.goto('./#/profile');
+    const items = ['SHIRT', 'JEANS', 'SNEAKERS'].map((category, k) => ({ id: k + 1, imageId: 'none', category, colors: [{ argb: 0xff1f3a93, proportion: 1 }], createdAt: k }));
+    await phone.getByTestId('import-input').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'wardrobe-match-backup', version: 2, exportedAt: '', profile: { onboardingComplete: true, location: { name: 'London', latitude: 51.5, longitude: -0.1 } }, items, images: {}, outfits: [], wears: [], ratings: [] })) });
+    await expect(phone.getByText(/Backup restored/)).toBeVisible();
+
+    await nav(phone, 'Today');
+    await expect(phone.getByTestId('condition')).toHaveText('Cloudy now');
+    await phone.getByRole('button', { name: /Cloudy now/ }).click();
+    await phone.getByRole('button', { name: 'Set manually' }).click();
+    await phone.getByRole('button', { name: 'Snow', exact: true }).click();
+    await phone.getByRole('button', { name: 'Use this weather' }).click();
+    await expect(phone.getByTestId('condition')).toHaveText('Snow');
+    await expect(phone.getByText('Set by you for today')).toBeVisible();
+    await wake('2027-01-01T08:00:00');
+    await expect(phone.getByTestId('condition'), 'weather set by hand is for that day').toHaveText('Cloudy now');
+
+    await nav(phone, 'Plan');
+    await phone.getByRole('button', { name: /^Wear history/ }).click();
+    await phone.getByRole('button', { name: 'Log what you wore' }).waitFor();
+    await expect(phone.getByRole('heading', { name: 'January 2027' })).toBeVisible();
+    await wake('2027-02-01T08:00:00');
+    await expect(phone.getByRole('heading', { name: 'February 2027' })).toBeVisible();
+    await expect(phone.locator('.cal-day.today')).toHaveText('1');
+    await expect(phone.locator('.cal-day.sel')).toHaveText('1'); // so "Log what you wore" is about today
+    await phone.getByRole('button', { name: 'Log what you wore' }).click();
+    await phone.locator('.pick-item').first().click();
+    await wake('2027-02-02T00:01:00');
+    await expect(phone.getByRole('button', { name: 'Log 1 piece' })).toBeVisible(); // midnight does not throw away the picks
+    await context.close();
+  });
+
   test('the content security policy is on and blocked nothing', async () => {
     expect(blocked).toEqual([]);
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);

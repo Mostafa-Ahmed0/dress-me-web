@@ -13,8 +13,14 @@ export function HistoryScreen({ data }: { data: AppData }) {
   const today = localDay();
   const [month, setMonth] = useState(() => today.slice(0, 7)); // YYYY-MM
   const [selected, setSelected] = useState(today);
+  const [shownToday, setShownToday] = useState(today);
   const [remove, setRemove] = useState<number | null>(null);
   const [logging, setLogging] = useState(false);
+  if (today !== shownToday && !logging) {
+    // A new day has begun: whoever was looking at today still is.
+    setShownToday(today);
+    if (selected === shownToday) (setSelected(today), setMonth(today.slice(0, 7)));
+  }
   const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
   const byDay = useMemo(() => {
     const m = new Map<string, typeof data.wears>();

@@ -30,8 +30,24 @@ export interface AppData {
   weather: StoredWeather;
 }
 
+/** The calendar day, noticed at midnight and when the app is opened again after a night in the background. */
+function useDay(): string {
+  const [day, setDay] = useState(() => new Date().toDateString());
+  useEffect(() => {
+    const look = () => document.visibilityState === 'visible' && setDay(new Date().toDateString());
+    const t = setInterval(look, 60_000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+  return day;
+}
+
 export function useAppData(): AppData {
   const v = useVersion();
+  const day = useDay();
   const [data, setData] = useState<AppData>(() => ({
     rev: 0,
     loaded: false,
@@ -56,7 +72,7 @@ export function useAppData(): AppData {
     return () => {
       live = false;
     };
-  }, [v]);
+  }, [v, day]);
   return data;
 }
 

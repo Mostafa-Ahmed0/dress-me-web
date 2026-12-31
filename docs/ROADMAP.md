@@ -29,6 +29,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   by hand (own outfit, earlier days) has a search and parts to choose from, from 13 pieces on.
 - **Adding clothes with less scrolling:** the kind of garment is asked right under the photo, so on a small phone the photo, kind and
   Save are on one screen. Photos that would not open are counted at the end.
+- **The next morning:** an app left open overnight shows the new day on every screen, and weather set by hand ends with its
+  day (unless no place is known).
 
 ## Next
 

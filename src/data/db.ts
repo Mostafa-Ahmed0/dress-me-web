@@ -455,8 +455,11 @@ export interface StoredWeather {
   fetched: WeatherSnapshot | null;
   override: WeatherSnapshot | null;
 }
+/** Weather set by hand is for that day only, unless there is no real weather to go back to. */
 export function loadWeather(): StoredWeather {
-  return readJson<StoredWeather>(WEATHER_KEY) ?? { fetched: null, override: null };
+  const w = readJson<StoredWeather>(WEATHER_KEY) ?? { fetched: null, override: null };
+  const old = w.override && new Date(w.override.fetchedAt).toDateString() !== new Date().toDateString();
+  return old && (w.fetched || loadProfile().location) ? { ...w, override: null } : w;
 }
 export function saveWeather(w: StoredWeather) {
   writeJson(WEATHER_KEY, w);
