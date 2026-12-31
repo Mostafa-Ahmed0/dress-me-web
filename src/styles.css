@@ -255,6 +255,8 @@ fieldset.plain label { min-height: 44px; }
 
 /* ---------------------------------------------------------------- cards and lists */
 .card { background: var(--surface); border-radius: var(--r-l); padding: 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Long lists of outfits: what is out of view is not drawn. Safari's engine froze on a whole week of them. */
+.outfit-card:not(.stage, :has(.burst)) { content-visibility: auto; contain-intrinsic-size: auto 365px; }
 .card-footer { border-top: 1px solid var(--line); padding-top: 4px; display: flex; flex-direction: column; gap: 8px; }
 .prompt-card { flex-direction: row; align-items: center; gap: 12px; padding: 8px 4px 8px 20px; }
 .attr { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; }
