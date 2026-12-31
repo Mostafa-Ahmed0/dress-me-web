@@ -89,6 +89,13 @@ final class Phone {
         show(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text));
     }
 
+    /** Google signs nobody in inside an app's own page. */
+    @JavascriptInterface
+    public void openOutside(String url) {
+        Uri u = Uri.parse(url);
+        if ("https".equals(u.getScheme())) app.runOnUiThread(() -> app.open(new Intent(Intent.ACTION_VIEW, u)));
+    }
+
     private void show(Intent send) {
         app.runOnUiThread(() -> app.open(Intent.createChooser(send, null)));
     }

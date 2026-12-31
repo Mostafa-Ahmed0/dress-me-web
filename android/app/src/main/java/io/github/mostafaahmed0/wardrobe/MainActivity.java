@@ -72,6 +72,24 @@ public final class MainActivity extends Activity {
             return WindowInsetsCompat.CONSUMED;
         });
         showPage(state);
+        if (state == null) finishSignIn(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        finishSignIn(i);
+    }
+
+    /** A sign-in begun here ended in the browser. Its code is of use only to the page that began it, which holds the secret to it. */
+    private void finishSignIn(Intent i) {
+        Uri link = i.getData();
+        if (link == null || !getPackageName().equals(link.getScheme())) return;
+        String code = link.getQueryParameter("code");
+        if (code == null || !code.matches("[A-Za-z0-9_-]{8,128}")) return;
+        if (offline != null) root.removeView(offline);
+        offline = null;
+        web.loadUrl(BuildConfig.HOME + "?code=" + code);
     }
 
     private void showPage(Bundle state) {

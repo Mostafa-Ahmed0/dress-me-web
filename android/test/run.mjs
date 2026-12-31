@@ -251,6 +251,16 @@ await step('opens without a connection, clothes kept', async () => {
 });
 
 await device.close().catch(() => {}); // from here on the phone's own view is enough, and the app is ended
+await step('takes the end of a sign-in from the browser, and nothing else', async () => {
+  const link = (q) => sh(`am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '${PKG}://signed-in?code=${q}' ${PKG}`);
+  const address = () => page.evaluate(() => performance.getEntriesByType('navigation')[0].name);
+  link('javascript:alert(1)');
+  await wait(2000);
+  if ((await address()).includes('alert')) throw new Error('took something that is no code');
+  link('12345678-abcd-4321-abcd-1234567890ab');
+  await until('the page gets the code', async () => (await address().catch(() => '')).endsWith('?code=12345678-abcd-4321-abcd-1234567890ab'));
+});
+
 await step('explains a first start without internet, and tries again', async () => {
   sh('cmd uimode night yes');
   await wait(4000);

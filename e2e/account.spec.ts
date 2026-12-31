@@ -257,6 +257,37 @@ test.describe.serial('Accounts and sync', () => {
     await phone.context().close();
   });
 
+  test('Google sign-in begun in the Android app is finished there, by way of the browser', async ({ browser }) => {
+    const phone = await device(browser);
+    await phone.addInitScript(() => { (window as unknown as { WardrobeApp: object }).WardrobeApp = { openOutside: (u: string) => sessionStorage.setItem('outside', u) }; });
+    await phone.goto('./?app#/account');
+    await phone.getByRole('button', { name: 'Continue with Google' }).click();
+    await expect.poll(() => phone.evaluate(() => sessionStorage.getItem('outside'))).toContain('/auth/v1/authorize?provider=google');
+    // The browser, where somebody may be signed in already: it cannot use the code, and leaves it alone.
+    const context = await browser.newContext({ ...test.info().project.use, userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile', serviceWorkers: 'block' });
+    const used: string[] = [];
+    await context.route(`${ACCOUNTS_URL}/**`, (r) => { used.push(r.request().postData() ?? ''); return server.handle(r); });
+    const chrome = await context.newPage();
+    for (const signedIn of [false, true]) {
+      if (signedIn) {
+        await signIn(chrome);
+        await expect(chrome.getByTestId('account-email')).toBeVisible();
+      }
+      await chrome.goto('./?code=from-google');
+      await expect(chrome.getByRole('link', { name: 'Open the Wardrobe app' })).toHaveAttribute('href', /^intent:\/\/signed-in\?code=from-google#Intent;scheme=io\.github\.mostafaahmed0\.wardrobe;package=/);
+      await expect(chrome.getByTestId('account-email')).toHaveCount(signedIn ? 1 : 0);
+    }
+    expect(used.join()).not.toContain('from-google');
+    // The app gets the code.
+    await phone.goto('./?code=from-google');
+    await expect(phone.getByTestId('account-email')).toContainText(USER.email);
+    await expect(phone.getByRole('link', { name: 'Open the Wardrobe app' })).toHaveCount(0);
+    await phone.goBack();
+    await expect(phone).toHaveURL(/#\/today$/);
+    await phone.context().close();
+    await context.close();
+  });
+
   test('the account screen opens even when the address changes before the app listens', async ({ browser }) => {
     const page = await device(browser);
     // The app starts listening late, as on a slow phone.

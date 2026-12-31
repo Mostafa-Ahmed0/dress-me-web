@@ -3,7 +3,7 @@
 // no user data) when the account screen opens. The Supabase client is only
 // loaded when this build is configured (VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at build time; the
 // anon key is public by design, row level security protects the data).
-import { inApp } from '../ui/phone';
+import { appLink, canOpenOutside, inApp, openOutside } from '../ui/phone';
 import { useSyncExternalStore } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { KEPT_KEY, allItems, clearAll, clearProfile, notify, onChange, profileSyncState, writeJsonValue } from '../data/db';
@@ -38,11 +38,13 @@ export interface AccountState {
   accountDeleted: boolean;
   /** The user came back from an email or Google link, but it did not sign them in. */
   linkProblem: LinkProblem | null;
+  /** On Android: a sign-in ended here that did not begin here. This opens the app to finish it, if it began there. */
+  finishInApp: string | null;
 }
 
 export type LinkProblem = 'expired' | 'other-browser' | 'failed';
 
-let state: AccountState = { ready: !accountsConfigured, user: null, status: 'idle', lastSync: null, error: null, recovering: false, accountDeleted: false, linkProblem: null };
+let state: AccountState = { ready: !accountsConfigured, user: null, status: 'idle', lastSync: null, error: null, recovering: false, accountDeleted: false, linkProblem: null, finishInApp: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<AccountState>) {
   state = { ...state, ...patch };
@@ -205,6 +207,15 @@ function linkProblem(back: URLSearchParams): LinkProblem | null {
   return back.has('code') ? 'other-browser' : null;
 }
 
+/** Whether a sign-in was begun in this browser: only then is there the secret that its code needs. */
+function begunHere() {
+  try {
+    return Object.keys(localStorage).some((k) => k.endsWith('-code-verifier'));
+  } catch {
+    return true;
+  }
+}
+
 let started = false;
 
 /** Restores a signed-in session (if any) and starts background sync. Call once at app start. */
@@ -218,6 +229,9 @@ export async function startAccount() {
   const returned = back.has('code') || back.has('error');
   if (!returned) undoDeparture();
   stopped = back.has('code') && !!steps; // the sync starts where this leads
+  const code = back.get('code');
+  const elsewhere = code != null && !begunHere();
+  if (elsewhere) history.replaceState(null, '', location.pathname); // the client would use the code up
   const sb = await client();
   sb.auth.onAuthStateChange((event, session) => {
     const before = state.user?.id;
@@ -226,6 +240,7 @@ export async function startAccount() {
   });
   const { data } = await sb.auth.getSession();
   set({ user: userOf(data.session), ready: true, linkProblem: data.session ? null : linkProblem(back) });
+  if (code != null && (elsewhere || !data.session) && !inApp() && /Android/.test(navigator.userAgent)) set({ finishInApp: appLink(code, `${returnUrl()}#/account`) });
   if (stopped && data.session) {
     // With the same address up to the #, Safari takes this for a move within the page and adds a step.
     history.replaceState(null, '', `${location.pathname}?signed-in`);
@@ -235,7 +250,7 @@ export async function startAccount() {
   stopped = false;
   // Back from Google or an email link: drop ?code=… from the address and show the account screen.
   if (returned) {
-    if (steps != null) { // the way back is not known: at least Back leads home
+    if (steps != null || inApp()) { // the way back is not known: at least Back leads home
       history.replaceState(null, '', `${location.pathname}#/today`);
       history.pushState(null, '', '#/account');
     } else history.replaceState(null, '', `${location.pathname}#/account`);
@@ -267,7 +282,7 @@ let googleCheck: Promise<boolean> | null = null;
 
 /** Whether the project has Google sign-in switched on (public auth settings). False when offline or unknown. */
 export function googleEnabled(): Promise<boolean> {
-  if (!accountsConfigured || inApp()) return Promise.resolve(false); // Google refuses to sign in inside an app's own page
+  if (!accountsConfigured || (inApp() && !canOpenOutside())) return Promise.resolve(false); // Google refuses to sign in inside an app's own page
   googleCheck ??= fetch(`${URL_!.replace(/\/$/, '')}/auth/v1/settings`, { headers: { apikey: KEY! } })
     .then((r) => (r.ok ? r.json() : null))
     .then((d: { external?: { google?: boolean } } | null) => d?.external?.google === true)
@@ -283,6 +298,7 @@ export async function signInWithGoogle() {
   const sb = await client();
   const { data, error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl(), skipBrowserRedirect: true } });
   fail(error);
+  if (inApp()) return openOutside(data.url!); // and back through finishInApp
   noteDeparture();
   location.assign(data.url!);
 }

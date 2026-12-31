@@ -33,6 +33,15 @@ export function AccountScreen() {
     <div className="screen">
       <TopBar title="Account and sync" onBack={() => back('profile')} />
       <main className="content col gap16">
+        {acct.finishInApp && (
+          <section className="card tonal col gap12" aria-label="Finish in the app">
+            <div>
+              <h2 className="title-m">One more tap</h2>
+              <p className="body-m">If you began in the Wardrobe app, finish there.</p>
+            </div>
+            <a className="btn filled self-start" href={acct.finishInApp}>Open the Wardrobe app</a>
+          </section>
+        )}
         {!accountsConfigured ? (
           <section className="card col gap8">
             <h2 className="title-m">Not available in this version</h2>
