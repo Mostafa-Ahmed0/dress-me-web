@@ -222,7 +222,7 @@ export function useRoute(): string[] {
       ownNavigation = goingBack = false;
       if (sameScreen) return setR(next);
       scrolled.set(from, window.scrollY);
-      showScreen(from, next.join('/'), cameBack, () => setR(next));
+      showScreen(from, next.join('/'), cameBack, () => setR(get())); // read then: it may run after another change
     };
     history.scrollRestoration = 'manual';
     window.addEventListener('hashchange', on);

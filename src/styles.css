@@ -65,12 +65,13 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
-  background: var(--bg); transition: background-color .6s;
+  background: var(--bg);
   color: var(--ink);
   font: 400 15px/20px 'Outfit Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
 }
+[data-tint] :is(body, .topbar) { transition: background-color .6s; }
 h1, h2, h3, p, ul { margin: 0; }
 h1, h2, h3 { font-weight: 600; }
 h2 { font-size: 20px; line-height: 28px; }
@@ -115,7 +116,7 @@ a { color: var(--accent); }
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 4px;
   min-height: 56px; padding: var(--safe-top) 8px 0 16px;
-  background: var(--bg); transition: background-color .6s;
+  background: var(--bg);
 }
 .topbar.sub { padding-left: 4px; }
 .topbar-title { flex: 1; min-width: 0; }

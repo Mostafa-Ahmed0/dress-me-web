@@ -21,6 +21,7 @@ globalThis.addEventListener?.('popstate', (e) => {
   shownByBrowser = (e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true;
 });
 
+const PATIENCE_MS = 400;
 const NAME = 'garment';
 const thumbOf = (id: string) => document.querySelector<HTMLElement>(`.grid [data-item="${CSS.escape(id)}"] .photo`);
 /** The picture that is the same garment on both screens: its photo in the wardrobe and on its own page. */
@@ -41,11 +42,23 @@ export function showScreen(from: string, to: string, back: boolean, update: () =
   const first = mark(garment(from, to));
   let second: HTMLElement | null = null;
   document.documentElement.dataset.move = directionOf(from, to, back);
-  const t = document.startViewTransition(() => {
+  let done = false;
+  const change = () => {
+    if (done) return;
+    done = true;
     if (first) first.style.viewTransitionName = '';
     flushSync(update);
+  };
+  const t = document.startViewTransition(() => {
+    change();
     second = first && mark(garment(to, from));
   });
+  // The browser waits for a picture of the old screen. If that takes too long, the screen comes first.
+  setTimeout(() => {
+    if (done) return;
+    t.skipTransition();
+    change();
+  }, PATIENCE_MS);
   t.ready.catch(() => undefined); // overtaken by the next one
   t.updateCallbackDone.catch(() => undefined);
   void t.finished.catch(() => undefined).then(() => {
@@ -65,9 +78,11 @@ export function useTint(argb: number | null) {
     if (argb == null) return;
     const { c, h } = lab(argb);
     const root = document.documentElement.style;
+    document.documentElement.dataset.tint = '';
     root.setProperty('--hue', h.toFixed(1));
     root.setProperty('--tint', Math.min(1, c / 0.12).toFixed(3));
     return () => {
+      delete document.documentElement.dataset.tint;
       root.removeProperty('--hue');
       root.removeProperty('--tint');
     };

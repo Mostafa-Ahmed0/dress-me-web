@@ -59,7 +59,7 @@ async function shot(page: Page, name: string) {
     }));
     expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), `${name} (${scheme}): accessibility`).toEqual([]);
   }
-  await page.emulateMedia({ colorScheme: 'light' });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' }); // everything else runs with motion
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `${name}: no horizontal scroll at 360px`).toBeLessThanOrEqual(0);
 }
@@ -67,7 +67,9 @@ async function shot(page: Page, name: string) {
 async function nav(page: Page, label: string) {
   // Sub-screens (item, match, add) have no bottom bar: go back up with the Back button first.
   for (let i = 0; i < 3 && !(await page.getByRole('navigation', { name: 'Main' }).isVisible()); i++) {
-    await page.getByRole('button', { name: 'Back', exact: true }).first().click();
+    const button = (await page.getByRole('button', { name: 'Back', exact: true }).first().elementHandle())!;
+    await button.click();
+    await page.waitForFunction((b) => !b.isConnected, button); // the next screen is there
   }
   const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label });
   await tab.click();
@@ -176,6 +178,30 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect.poll(tint).toBeGreaterThan(0.3);
     await nav(page, 'Today'); // a tab starts at the top, in the colour of its own first outfit
     await expect.poll(y).toBe(0);
+  });
+
+  test('two quick changes of screen end on the last one', async () => {
+    await nav(page, 'Plan');
+    await page.evaluate(async () => {
+      for (const to of ['wardrobe', 'plan']) {
+        location.hash = `#/${to}`;
+        await new Promise((r) => addEventListener('hashchange', r, { once: true }));
+      }
+    });
+    await page.waitForTimeout(600);
+    await expect(page.getByRole('heading', { name: 'Plan', level: 1 })).toBeVisible();
+    // A browser that never gets round to the animation still shows the screen.
+    await page.evaluate(() => {
+      const real = document.startViewTransition;
+      if (!real) return;
+      document.startViewTransition = (() => {
+        document.startViewTransition = real;
+        const never = new Promise(() => undefined);
+        return { ready: never, finished: never, updateCallbackDone: never, skipTransition: () => undefined };
+      }) as never;
+    });
+    await nav(page, 'Ideas');
+    await expect(page.getByRole('heading', { name: 'Ideas', level: 1 })).toBeVisible();
   });
 
   test('removes the background on the device, with a preview, and goes back to the photo', async () => {
