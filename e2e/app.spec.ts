@@ -625,7 +625,8 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: 'Add item' }).click();
     await page.getByTestId('gallery-input').setInputFiles([photo('08_grey_tee_light.png'), { name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('not a photo') }, photo('04_jeans_wood.png')]);
-    for (const [part, kind] of [['Top', 'T-shirt'], ['Bottom', 'Jeans']] as const) {
+    for (const [n, part, kind] of [[1, 'Top', 'T-shirt'], [3, 'Bottom', 'Jeans']] as const) {
+      await expect(page.getByRole('heading', { name: `Photo ${n} of 3` })).toBeVisible();
       await expect(page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
       const parts = page.getByRole('group', { name: 'Slot' });
       const footer = (await page.locator('footer').boundingBox())!;
