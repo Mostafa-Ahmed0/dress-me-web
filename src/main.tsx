@@ -5,6 +5,8 @@ import { App } from './App';
 import { requestPersistence } from './data/db';
 import { reloadWhenSafe } from './ui/reload';
 import { startAccount } from './sync/account';
+import { whenPhotosArrive } from './sync/local';
+import { clearByItself } from './ui/clear';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -16,5 +18,6 @@ createRoot(document.getElementById('root')!).render(
 // Offline app shell. The service worker caches only the app's own files; Open-Meteo calls are never cached.
 if ('serviceWorker' in navigator) registerSW({ immediate: true, onNeedReload: () => reloadWhenSafe() });
 void requestPersistence();
+whenPhotosArrive(clearByItself); // the account keeps the photos as they were taken
 // Optional account: restores a signed-in session and starts background sync (no-op when signed out).
 void startAccount();

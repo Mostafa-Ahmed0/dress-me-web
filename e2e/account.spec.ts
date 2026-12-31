@@ -175,6 +175,8 @@ test.describe.serial('Accounts and sync', () => {
       expect((await names(p)).sort()).toEqual(['From one', 'From two']);
       await expect(p.locator('.thumb img')).toHaveCount(2);
     }
+    // What came from the other device stands free too, without anyone asking for it.
+    for (const p of [one, two]) await expect(p.locator('.thumb .cutout img')).toHaveCount(2, { timeout: 60_000 });
   });
 
   test('a change made offline is uploaded by itself when back online', async () => {

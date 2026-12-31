@@ -51,9 +51,11 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 
 - **Signing in with Google** goes back to where it began (`src/sync/wayBack.ts`), so Back no longer leads into Google's pages (reported by the user).
 
+- **Clothes that come from the account** lose their backgrounds by themselves too, on each device.
+
 ## Next
 
-1. Cut-outs: they are good enough now to be worth syncing between devices.
+1. Cut-outs: syncing them would spare each device the work (about 5 seconds a photo), but not change what one sees.
 
 ## Later, needs a decision or a device
 

@@ -49,6 +49,10 @@ async function uidMaps() {
   return { uidOf: (id: number) => uidOf.get(id), idOf: (uid: string) => idOf.get(uid) };
 }
 
+/** Told of items whose photo has just come from the account. */
+let photosArrived: (items: ClothingItem[]) => void = () => undefined;
+export const whenPhotosArrive = (f: typeof photosArrived) => { photosArrived = f; };
+
 export const browserLocalSync: LocalSync = {
   state() {
     return readJsonValue<State>(STATE_KEY) ?? { userId: null, cursors: {} };
@@ -112,6 +116,7 @@ export const browserLocalSync: LocalSync = {
         if (b) photos.set(r.id, await imageRecord('', b));
       });
     }
+    const arrived: ClothingItem[] = [];
     const { idOf } = await uidMaps();
     const tx = d.transaction([table, 'images', 'pending', 'outfits', 'wears', 'ratings'], 'readwrite');
     const store = tx.objectStore(table);
@@ -148,7 +153,10 @@ export const browserLocalSync: LocalSync = {
         // Android leaves these out when it saves an item.
         if (local?.photoAt && !it.photoAt) it.photoAt = local.photoAt;
         if (local?.away != null && it.away == null) it.away = local.away;
-        if (b) await tx.objectStore('images').put({ ...b, id: imageId });
+        if (b) {
+          await tx.objectStore('images').put({ ...b, id: imageId });
+          arrived.push(it);
+        }
         const { id, ...rest } = it;
         await store.put((local ? it : rest) as never);
         void id;
@@ -170,6 +178,7 @@ export const browserLocalSync: LocalSync = {
     }
     await tx.done;
     notify();
+    if (arrived.length) photosArrived(arrived);
   },
 
   profile() {
