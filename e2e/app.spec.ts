@@ -53,6 +53,10 @@ async function shot(page: Page, name: string) {
     await page.waitForTimeout(test.info().project.name === 'safari' ? 900 : 300); // colours fade when the scheme changes
     await page.screenshot({ path: SHOTS(`${name}_${scheme}.png`), fullPage: true });
     if (test.info().project.name === 'firefox') continue; // the checker crashes Playwright's Firefox; the page is the same
+    expect(await page.evaluate(() => {
+      const el = document.querySelector('main')!;
+      return getComputedStyle(el).transitionDuration.split(',').every((d) => parseFloat(d) === 0);
+    }), 'with reduced motion nothing fades, not even for a moment').toBe(true);
     await page.evaluate(AXE);
     const found = await page.evaluate(() => (window as unknown as { axe: typeof import('axe-core') }).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'],
       rules: { 'target-size': { enabled: false } }, // counts controls that the sticky footer covers until one scrolls
@@ -66,9 +70,14 @@ async function shot(page: Page, name: string) {
 
 async function nav(page: Page, label: string) {
   // Sub-screens (item, match, add) have no bottom bar: go back up with the Back button first.
-  for (let i = 0; i < 3 && !(await page.getByRole('navigation', { name: 'Main' }).isVisible()); i++) {
+  for (let i = 0; i < 5 && !(await page.getByRole('navigation', { name: 'Main' }).isVisible()); i++) {
     const button = (await page.getByRole('button', { name: 'Back', exact: true }).first().elementHandle())!;
-    await button.click();
+    try {
+      await button.click();
+    } catch (e) {
+      if (await button.evaluate((b) => b.isConnected)) throw e;
+      continue; // an earlier change of screen was still on its way: look again
+    }
     await page.waitForFunction((b) => !b.isConnected, button); // the next screen is there
   }
   const tab = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label });

@@ -202,4 +202,23 @@ test.describe.serial('Accounts and sync', () => {
     await expect(one.getByTestId('link-problem')).toContainText('has expired');
     await expect(one).toHaveURL(/dress-me-web\/#\/account$/);
   });
+
+  test('the account screen opens even when the address changes before the app listens', async ({ browser }) => {
+    const page = await device(browser);
+    // The app starts listening late, as on a slow phone.
+    await page.addInitScript(() => {
+      const add = window.addEventListener.bind(window) as (...a: unknown[]) => void;
+      let early = true;
+      window.addEventListener = ((type: string, ...rest: unknown[]) => {
+        if (type === 'hashchange' && early) {
+          early = false;
+          history.replaceState(null, '', `${location.pathname}#/account`);
+        }
+        add(type, ...rest);
+      }) as typeof window.addEventListener;
+    });
+    await page.goto('./?x=1');
+    await expect(page.getByRole('heading', { name: 'Account and sync' })).toBeVisible({ timeout: 5000 });
+    await page.context().close();
+  });
 });

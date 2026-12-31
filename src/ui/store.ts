@@ -226,6 +226,7 @@ export function useRoute(): string[] {
     };
     history.scrollRestoration = 'manual';
     window.addEventListener('hashchange', on);
+    if (get().join('/') !== shown.current) setR(get()); // it changed before anyone listened (back from an email link)
     return () => window.removeEventListener('hashchange', on);
   }, []);
   return r;
