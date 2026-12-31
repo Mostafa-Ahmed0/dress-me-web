@@ -1,7 +1,7 @@
 // Wear log helpers (same rules as Android ui/wear/WearRules.kt). Not part of the engine: the engine's
 // scores stay untouched; the UI only re-orders suggestions so that clothes worn in the last few days
 // come later, and shows wear counts.
-import { itemSlot, type ClothingItem, type Outfit, type WearEntry } from '../engine/model';
+import { itemSlot, outfitKey, type ClothingItem, type Outfit, type WearEntry } from '../engine/model';
 import { deleteWear, logWear } from '../data/db';
 import { toast } from './store';
 
@@ -100,6 +100,21 @@ export function idleItems(items: ClothingItem[], wears: WearEntry[], days = 30, 
     .sort((a, b) => (a.s?.last ?? '').localeCompare(b.s?.last ?? '') || a.it.createdAt - b.it.createdAt);
 }
 
+/** On how many of the last seven days, [today] included, something was logged. */
+export const daysLogged = (wears: { date: string }[], today = localDay()) =>
+  new Set(wears.map((w) => w.date).filter((d) => d <= today && daysBetween(d, today) < 7)).size;
+
+/** What is worn today stays in front; the others keep their order. */
+export function wornFirst(outfits: Outfit[], wears: WearEntry[], today = localDay()): Outfit[] {
+  const worn = (o: Outfit) => wornOn(wears, o.items.map((i) => i.id), today) != null;
+  return [...outfits.filter(worn), ...outfits.filter((o) => !worn(o))];
+}
+
+const CELEBRATE_MS = 1500;
+let justWorn = { key: '', at: 0 };
+/** Whether the outfit was logged a moment ago, for the little celebration on its card. */
+export const isJustWorn = (key: string) => justWorn.key === key && Date.now() - justWorn.at < CELEBRATE_MS;
+
 /** Logs the outfit as worn today, or removes today's entry if it is already logged. */
 export async function toggleWornToday(o: Outfit, wears: WearEntry[]): Promise<void> {
   const ids = o.items.map((i) => i.id);
@@ -110,8 +125,10 @@ export async function toggleWornToday(o: Outfit, wears: WearEntry[]): Promise<vo
       await deleteWear(existing.id);
       toast('Removed from today.');
     } else {
+      justWorn = { key: outfitKey(o), at: Date.now() };
       await logWear(ids, today);
-      toast('Logged as worn today.');
+      const days = daysLogged([...wears, { date: today }], today);
+      toast(days > 1 ? `Enjoy it! Logged on ${days} of the last 7 days.` : 'Enjoy it! Logged as worn today.');
     }
   } catch {
     toast("Couldn't update your wear log. Please try again.");

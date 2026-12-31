@@ -124,7 +124,7 @@ export function WeekScreen({ data }: { data: AppData }) {
         {plan.updating && <div className="progress" role="progressbar" aria-label="Updating the plan" />}
         {plan.value.map((d) => (
           <section key={d.date} className="col gap8" aria-label={dayName(d.date)} data-testid="week-day">
-            <div className="row center-v gap8 wrap">
+            <div className="row center-v gap8">
               <div className="grow">
                 <h2 className="title-l">{dayName(d.date)}</h2>
                 <p className="body-s muted">
@@ -152,12 +152,12 @@ export function WeekScreen({ data }: { data: AppData }) {
     );
   return (
     <div className="screen">
-      <TopBar title="My week" onBack={() => back('today')} />
+      <TopBar title="My week" onBack={() => back('plan')} />
       <main className="content col gap16">
         {place && data.items.length > 0 && (
           <div className="row center-v gap8">
             <Icon name="place" size={18} />
-            <span className="body-m grow">{geoLabel(place)}</span>
+            <span className="grow" title={geoLabel(place)}>{place.name}</span>
             {loading && <span className="spinner small" role="status" aria-label="Updating the forecast" />}
             <button className="btn text" onClick={() => setPicking(true)}>Change place</button>
           </div>

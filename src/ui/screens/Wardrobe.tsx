@@ -62,12 +62,11 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const label = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 
   const prompt = showPrompt && (
-    <section className="card tonal prompt-card">
+    <section className="card tonal prompt-card" aria-label="Your colours">
       <Icon name="palette" />
       <div className="grow">
-        <h2 className="title-s">Set your skin tone and favourite colours</h2>
-        <p className="body-s">Outfits are matched to them.</p>
-        <button className="btn filled" onClick={() => go('profile')}>Set up my colours</button>
+        <p>Get colours that suit you.</p>
+        <button className="btn text small" onClick={() => go('profile')}>Set up my colours <Icon name="next" size={20} /></button>
       </div>
       <button className="icon-btn" aria-label="Dismiss" onClick={() => setFlag(PROMPT_KEY, true)}><Icon name="close" /></button>
     </section>
@@ -78,8 +77,6 @@ export function WardrobeScreen({ data }: { data: AppData }) {
       <TopBar
         title="Wardrobe"
         actions={total > 0 && (
-          <>
-          <button className="icon-btn" onClick={() => go('history')} aria-label="Wear history"><Icon name="history" /></button>
           <div className="menu-wrap" ref={sortRef}>
             <button className="icon-btn" aria-haspopup="menu" aria-expanded={sortOpen} aria-label={`Sort, currently by ${SORT_LABEL[sort].toLowerCase()}`} onClick={() => setSortOpen(!sortOpen)}>
               <Icon name="sort" />
@@ -94,7 +91,6 @@ export function WardrobeScreen({ data }: { data: AppData }) {
               </div>
             )}
           </div>
-          </>
         )}
       />
       <main className="content">
@@ -123,14 +119,14 @@ export function WardrobeScreen({ data }: { data: AppData }) {
               </label>
             )}
             <div className="chips-row scroll-x" role="group" aria-label="Filters">
-              <Chip selected={fav} onClick={() => setFav(!fav)} icon="heart">Favourites</Chip>
+              <Chip selected={slot == null && !wash && !fav} onClick={() => (setSlot(null), setWash(false), setFav(false))}>All</Chip>
               {inWash.length > 0 && <Chip selected={wash} onClick={() => setWash(!wash)}>In the wash ({inWash.length})</Chip>}
-              <Chip selected={slot == null && !wash} onClick={() => (setSlot(null), setWash(false))}>All</Chip>
               {SLOTS.filter((s) => present.has(s) || s === slot).map((s) => (
                 <Chip key={s} selected={slot === s} onClick={() => setSlot(slot === s ? null : s)}>{SLOT_NAME[s]}</Chip>
               ))}
+              <Chip selected={fav} onClick={() => setFav(!fav)} icon="heart">Favourites</Chip>
             </div>
-            <p className="label-l muted" aria-live="polite">{slot || fav || search || wash ? `${items.length} of ${label(total)}` : label(total)}</p>
+            <p className="muted" aria-live="polite">{slot || fav || search || wash ? `${items.length} of ${label(total)}` : label(total)}</p>
             {wash && <button className="btn outlined" onClick={() => void setAway(inWash.map((i) => i.id), false)}><Icon name="check" size={18} /> Everything is back from the wash</button>}
             {items.length === 0 ? (
               <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setWash(false), setQuery(''))} />
@@ -142,7 +138,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
           </>
         )}
       </main>
-      <button className="fab" onClick={() => go('add')}><Icon name="camera" /> Add item</button>
+      {total > 0 && <button className="fab" onClick={() => go('add')}><Icon name="camera" /> Add item</button>}
     </div>
   );
 }

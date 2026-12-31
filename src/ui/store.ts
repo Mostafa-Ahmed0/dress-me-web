@@ -161,7 +161,7 @@ export const toast = (msg: string, action?: ToastAction) => toastFn(msg, action)
 // ---------------------------------------------------------------- routing
 
 /** The route encoded in the current location hash, read synchronously (it changes as soon as `go` is called). */
-export const currentRoute = (): string[] => (location.hash.replace(/^#\/?/, '') || 'wardrobe').split('/');
+export const currentRoute = (): string[] => (location.hash.replace(/^#\/?/, '') || 'today').split('/');
 
 /** Set while a screen holds unsaved work: called instead of leaving when the user presses the browser's Back. */
 let guard: (() => void) | null = null;

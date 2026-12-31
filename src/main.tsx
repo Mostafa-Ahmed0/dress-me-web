@@ -5,6 +5,7 @@ import { App } from './App';
 import { requestPersistence } from './data/db';
 import { reloadWhenSafe } from './ui/reload';
 import { startAccount } from './sync/account';
+import '@fontsource-variable/outfit/index.css';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(

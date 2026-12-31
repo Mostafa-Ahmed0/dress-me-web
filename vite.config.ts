@@ -77,8 +77,8 @@ export default defineConfig({
         scope: '/dress-me-web/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#FAF9F7',
-        theme_color: '#FAF9F7',
+        background_color: '#F4F6F5',
+        theme_color: '#F4F6F5',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
@@ -87,12 +87,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/dress-me-web/index.html',
         cleanupOutdatedCaches: true,
       },
     }),
   ],
+  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) }, // the security policy allows no data: fonts
   worker: { format: 'es' },
   test: {
     include: ['test/**/*.test.ts'],

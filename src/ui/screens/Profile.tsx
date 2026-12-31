@@ -233,9 +233,9 @@ function SkinToneCard({ profile, update }: { profile: UserProfile; update: (fn: 
       ) : (
         <>
           <span className="label-l">From a photo</span>
-          <div className="row wrap gap8">
-            <button className="btn outlined" onClick={() => camRef.current?.click()}><Icon name="camera" size={18} /> Take a selfie</button>
-            <button className="btn outlined" onClick={() => galRef.current?.click()}><Icon name="gallery" size={18} /> Choose a photo</button>
+          <div className="actions">
+            <button className="btn action" onClick={() => camRef.current?.click()}><Icon name="camera" /> Take a selfie</button>
+            <button className="btn action" onClick={() => galRef.current?.click()}><Icon name="gallery" /> Choose a photo</button>
           </div>
           <p className="row gap6 top body-s muted"><Icon name="lock" size={16} /> The photo never leaves your device and is only held until you've picked your tone.</p>
         </>

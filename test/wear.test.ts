@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeOutfit, type ClothingItem, type WearEntry } from '../src/engine/model';
-import { addDays, daysBetween, idleItems, preferFresh, recencyPenalty, relativeDay, wearStats, wornOn } from '../src/ui/wear';
+import { addDays, daysBetween, daysLogged, idleItems, preferFresh, recencyPenalty, relativeDay, wearStats, wornFirst, wornOn } from '../src/ui/wear';
 import { wardrobe } from './fixtures';
 
 const W = (id: number, date: string, itemIds: number[]): WearEntry => ({ id, date, itemIds, createdAt: id });
@@ -51,6 +51,15 @@ describe('wear log rules', () => {
     expect(idle).not.toContain(items[0].id);
     expect(idle).toContain(items[1].id);
     expect(idle.length).toBe(items.length - 1);
+  });
+  it('counts the days logged in the last seven, each once', () => {
+    const wears = [W(1, '2026-12-15', [1]), W(2, '2026-12-15', [2]), W(3, '2026-12-09', [1]), W(4, '2026-12-08', [1]), W(5, '2026-12-16', [1])];
+    expect(daysLogged(wears, '2026-12-15')).toBe(2);
+    expect(daysLogged([], '2026-12-15')).toBe(0);
+  });
+  it("puts today's outfit first and leaves the others in order", () => {
+    const [a, b, c] = [items[0], items[1], items[2]].map((i) => makeOutfit([i]));
+    expect(wornFirst([a, b, c], [W(1, '2026-12-15', [items[2].id]), W(2, '2026-12-14', [items[1].id])], '2026-12-15')).toEqual([c, a, b]);
   });
   it('relative wording', () => {
     expect(relativeDay('2026-12-15', '2026-12-15')).toBe('today');

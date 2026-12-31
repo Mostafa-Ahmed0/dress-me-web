@@ -100,7 +100,7 @@ export function TasteScreen({ data }: { data: AppData }) {
             else { start.current = null; setDrag(0); }
           }}
           onPointerCancel={() => { start.current = null; setDrag(0); }}>
-          <div className="taste-photos">
+          <div className="look" data-n={Math.min(7, card.outfit.items.length)}>
             {orderedItems(card.outfit).map((i) => <Photo key={i.id} imageId={i.imageId} alt={displayName(i)} />)}
           </div>
           <p className="body-m">{orderedItems(card.outfit).map(displayName).join(', ')}</p>
@@ -118,7 +118,7 @@ export function TasteScreen({ data }: { data: AppData }) {
     );
   return (
     <div className="screen">
-      <TopBar title="Your taste" onBack={() => back('today')} />
+      <TopBar title="Your taste" onBack={() => back('suggestions')} />
       <main className="content col gap12">{body}</main>
     </div>
   );

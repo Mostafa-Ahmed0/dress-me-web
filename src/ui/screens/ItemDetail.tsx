@@ -92,16 +92,16 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
         {edit ? (
           <ReviewForm photoUrl={url} draft={edit} onChange={(fn) => setEdit((d) => (d ? fn(d) : d))} colorsLoading={false} colorsFailed={false} onPickAt={pickAt} />
         ) : (
-          <div className="col gap20">
-            <div className="col gap4">
+          <div className="col gap16">
+            <div className="col gap8">
               <Photo imageId={item.imageId} alt={`Photo of ${displayName(item)}`} className="detail-photo" fit="contain" />
-              <div className="row wrap">
+              <div className="actions">
                 <CutOutButton key={item.imageId} imageId={item.imageId} />
                 <ChangePhotoButton id={item.id} />
               </div>
             </div>
-            <section className="col gap8">
-              <h2 className="title-l">Colours</h2>
+            <section className="card">
+              <h2>Colours</h2>
               {item.colors.length === 0 ? (
                 <p className="body-m muted">No colours recorded. Edit the item to pick them from the photo.</p>
               ) : (
@@ -121,15 +121,16 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 </>
               )}
             </section>
-            <label className="switch-row">
+            <label className="card row switch-row">
               <span className="col grow">
                 <span className="title-s">In the wash</span>
                 <span className="body-s muted">Not suggested until it's back.</span>
               </span>
               <input type="checkbox" role="switch" checked={!!item.away} onChange={(e) => setAway([item.id], e.target.checked).catch(() => toast("Couldn't save that. Please try again."))} />
             </label>
-            <section className="col gap4">
-              <h2 className="title-l">Details</h2>
+            <section className="card">
+              <h2>Details</h2>
+              <div>
               {attr('Category', `${CATEGORY[item.category].displayName} (${SLOT_NAME[itemSlot(item)]})`)}
               {attr('Warmth', `${item.warmth} of 5 · ${warmthLabel(item.warmth)}`)}
               {attr('Formality', FORMALITY_NAME[item.formality])}
@@ -142,6 +143,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 const s = wearStats(data.wears).get(item.id);
                 return attr('Worn', s ? `${s.count} ${s.count === 1 ? 'time' : 'times'} · last ${relativeDay(s.last)}` : 'Not logged yet');
               })()}
+              </div>
             </section>
           </div>
         )}
@@ -203,7 +205,7 @@ function ChangePhotoButton({ id }: { id: number }) {
   return (
     <>
       <input ref={input} type="file" accept="image/*" hidden data-testid="change-photo" onChange={(e) => { void change(e.target.files?.[0]); e.target.value = ''; }} />
-      <button className="btn text small" onClick={() => input.current?.click()} disabled={busy}><Icon name="camera" size={18} /> {busy ? 'Changing…' : 'Change photo'}</button>
+      <button className="btn action" onClick={() => input.current?.click()} disabled={busy}><Icon name="camera" size={18} /> {busy ? 'Changing…' : 'Change photo'}</button>
     </>
   );
 }
@@ -220,7 +222,7 @@ function CutOutButton({ imageId }: { imageId: string }) {
   useEffect(() => () => { if (cut) URL.revokeObjectURL(cut.url); }, [cut]);
   if (!canCutOut()) return null;
   if (hasCutout(imageId))
-    return <button className="btn text small" onClick={() => changeCutout(imageId, null).catch(() => toast("Couldn't change the picture."))}><Icon name="gallery" size={18} /> Show the photo again</button>;
+    return <button className="btn action" onClick={() => changeCutout(imageId, null).catch(() => toast("Couldn't change the picture."))}><Icon name="gallery" size={18} /> Show the photo again</button>;
   const start = async () => {
     setBusy(true);
     try {
@@ -241,7 +243,7 @@ function CutOutButton({ imageId }: { imageId: string }) {
   };
   return (
     <>
-      <button className="btn text small" onClick={start} disabled={busy}>
+      <button className="btn action" onClick={start} disabled={busy}>
         {busy ? <span className="spinner small" aria-hidden="true" /> : <Icon name="sparkle" size={18} />} {busy ? 'Removing the background…' : 'Remove background'}
       </button>
       {cut && (

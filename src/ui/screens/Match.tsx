@@ -62,7 +62,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
                   <span className="body-s">
                     {weather
                       ? `${temperature(weather.temperatureC, data.profile.temperatureUnit)}, ${CONDITION_NAME[weather.condition].toLowerCase()}${weather.isManualOverride ? ' (set by you)' : ''}`
-                      : 'No weather yet — set it on the Today tab.'}
+                      : 'No weather yet. Set it on the Today tab.'}
                   </span>
                 </span>
                 <input type="checkbox" role="switch" checked={consider} disabled={!weather} onChange={(e) => setChoice(e.target.checked)} />
@@ -122,7 +122,7 @@ function BetterWith({ outfit, state, onLoad }: { outfit: Outfit; state: GapsStat
           : state.state === 'error' ? (
             <div className="row center-v"><p className="body-m error-text grow">Couldn't check this outfit.</p><button className="btn text" onClick={onLoad}>Retry</button></div>
           ) : state.gaps.length === 0 ? (
-            <p className="body-m muted">Nothing to add — this outfit already works.</p>
+            <p className="body-m muted">Nothing to add. This outfit already works.</p>
           ) : (
             <div className="col gap12">
               <p className="label-l muted">This outfit would be better with…</p>

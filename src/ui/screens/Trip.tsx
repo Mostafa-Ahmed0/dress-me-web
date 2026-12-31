@@ -70,7 +70,7 @@ export function TripScreen({ data }: { data: AppData }) {
 
   return (
     <div className="screen">
-      <TopBar title="Plan a trip" onBack={() => back('today')} />
+      <TopBar title="Plan a trip" onBack={() => back('plan')} />
       <main className="content col gap16">
         {data.loaded && data.items.length === 0 ? (
           <InfoCard icon="wardrobe" title="Your wardrobe is empty" message="Add some clothes first; the planner packs from your own wardrobe."

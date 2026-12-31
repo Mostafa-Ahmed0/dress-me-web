@@ -23,7 +23,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
   }, [data.wears]);
   const stats = useMemo(() => wearStats(data.wears), [data.wears]);
 
-  if (!data.loaded) return <div className="screen"><TopBar title="Wear history" onBack={() => back()} /><Loading text="Loading…" /></div>;
+  if (!data.loaded) return <div className="screen"><TopBar title="Wear history" onBack={() => back('plan')} /><Loading text="Loading…" /></div>;
 
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
@@ -42,7 +42,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
 
   return (
     <div className="screen">
-      <TopBar title="Wear history" onBack={() => back()} />
+      <TopBar title="Wear history" onBack={() => back('plan')} />
       <main className="content col gap16">
         {data.wears.length === 0 && (
           <EmptyState icon="calendar" title="Nothing logged yet"

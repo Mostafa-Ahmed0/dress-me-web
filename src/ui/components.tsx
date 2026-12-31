@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { nameOf } from '../engine/analyzer';
 import {
   slotOrdinal,  SLOT_NAME, displayName, gapTitle, itemSlot, outfitKey,
@@ -6,6 +6,7 @@ import {
 } from '../engine/model';
 import { components, cssColor, isUnscored, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier } from './format';
 import { go, usePictureUrl } from './store';
+import { isJustWorn } from './wear';
 
 // ---------------------------------------------------------------- icons (inline, no icon font)
 
@@ -25,6 +26,7 @@ const P: Record<string, string> = {
   sparkle: 'M12 2 13.8 8.2 20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8ZM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9Z',
   bookmark: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z',
   bookmarkOutline: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Zm1 2v12.6l5-2.9 5 2.9V5Z',
+  next: 'M9 5.400 7.600 6.800 12.800 12l-5.200 5.200L9 18.600 15.600 12Z',
   up: 'M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6Z',
   down: 'M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6Z',
   thumbUp: 'M2 21h4V9H2Zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 1 6.6 7.6C6.2 8 6 8.5 6 9v10a2 2 0 0 0 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7Z',
@@ -50,6 +52,13 @@ const P: Record<string, string> = {
   calendar: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V10h14Zm0-12H5V6h14Z',
   luggage: 'M17 6h-2V3a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2 1 1 0 0 0 2 0h6a1 1 0 0 0 2 0 2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Zm-6-2h2v2h-2Zm-2 14H8V9h1Zm3.5 0h-1V9h1Zm3.5 0h-1V9h1Z',
   cloud: 'M19.4 10A7.5 7.5 0 0 0 5.4 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10Z',
+  plan: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 16H5V9h14Zm-8.4-2.2-3.4-3.4 1.4-1.4 2 2 4.6-4.6 1.4 1.4Z',
+  sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 1h2v3h-2Zm0 19h2v3h-2ZM1 11h3v2H1Zm19 0h3v2h-3ZM3.5 4.9 4.9 3.5 7 5.6 5.6 7ZM17 18.4l1.4-1.4 2.1 2.1-1.4 1.4ZM17 5.6l2.1-2.1 1.4 1.4L18.4 7ZM3.5 19.1 5.6 17 7 18.4l-2.1 2.1Z',
+  partly: 'M8 2h1.6v2.4H8ZM1.8 8.2h2.4v1.6H1.8ZM3 3.9l1.1-1.1 1.7 1.7-1.1 1.1Zm9 .6 1.7-1.7 1.1 1.1-1.7 1.7ZM5 9a3.9 3.9 0 0 1 7.2-2 7 7 0 0 0-5.7 4.6A3.9 3.9 0 0 1 5 9Zm14.6 4.3A5.7 5.7 0 0 0 9 11.8 4.6 4.6 0 0 0 9.4 21h9.5a3.9 3.9 0 0 0 .7-7.7Z',
+  fog: 'M19.4 7.5A7.5 7.5 0 0 0 5.4 6 5.5 5.5 0 0 0 2 11h20a4.6 4.6 0 0 0-2.6-3.5ZM3 13h18v2H3Zm3 4h15v2H6Zm-3 4h12v2H3Z',
+  rain: 'M19.4 7A7.5 7.5 0 0 0 5.4 5 5.7 5.7 0 0 0 6.5 16H18a4.5 4.5 0 0 0 1.4-9ZM7 17.5l1.8.7-1.5 4-1.8-.7Zm5 0 1.8.7-1.5 4-1.8-.7Zm5 0 1.8.7-1.5 4-1.8-.7Z',
+  snow: 'M19.4 7A7.5 7.5 0 0 0 5.4 5 5.7 5.7 0 0 0 6.5 16H18a4.5 4.5 0 0 0 1.4-9ZM7 18a1.4 1.4 0 1 1 0 2.8A1.4 1.4 0 0 1 7 18Zm5 1.700a1.400 1.400 0 1 1 0 2.800 1.400 1.400 0 0 1 0-2.800ZM17 18a1.400 1.400 0 1 1 0 2.800 1.400 1.400 0 0 1 0-2.800Z',
+  storm: 'M19.4 7A7.5 7.5 0 0 0 5.4 5 5.7 5.7 0 0 0 6.500 16H9l2.500-4h4l-2 4H18a4.500 4.500 0 0 0 1.400-9ZM11.600 13.500 8.500 18.500h3L10 23l5.500-6h-3.200l1.700-3.500Z',
   account: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm0 14a8 8 0 0 1-6-2.8c.1-2 4-3.1 6-3.1s5.9 1.1 6 3.1A8 8 0 0 1 12 20Z',
 };
 
@@ -63,15 +72,18 @@ export function Icon({ name, size = 22, className }: { name: keyof typeof P | st
 
 // ---------------------------------------------------------------- layout
 
-export function TopBar({ title, onBack, actions }: { title: string; onBack?: () => void; actions?: ReactNode }) {
+export function TopBar({ title, over, onBack, actions }: { title: string; /** A small line above the title. */ over?: string; onBack?: () => void; actions?: ReactNode }) {
   return (
-    <header className="topbar">
+    <header className={'topbar' + (onBack ? ' sub' : '') + (over ? ' dated' : '')}>
       {onBack && (
         <button className="icon-btn" onClick={onBack} aria-label="Back">
           <Icon name="back" />
         </button>
       )}
-      <h1 className="topbar-title">{title}</h1>
+      <div className="topbar-title">
+        {over && <p className="body-s muted">{over}</p>}
+        <h1>{title}</h1>
+      </div>
       <div className="topbar-actions">{actions}</div>
     </header>
   );
@@ -109,12 +121,12 @@ export function InfoCard({ icon, title, message, actionLabel, onAction, secondar
     <section className="card info-card">
       <div className="row gap8 center-v">
         <Icon name={icon} className="muted" />
-        <h3 className="title-m">{title}</h3>
+        <h2 className="title-m">{title}</h2>
       </div>
       <p className="muted body-m">{message}</p>
       {(actionLabel || secondaryLabel) && (
         <div className="row wrap gap8">
-          {actionLabel && onAction && <button className="btn text" onClick={onAction}>{actionLabel}</button>}
+          {actionLabel && onAction && <button className="btn tonal" onClick={onAction}>{actionLabel}</button>}
           {secondaryLabel && onSecondary && <button className="btn text" onClick={onSecondary}>{secondaryLabel}</button>}
         </div>
       )}
@@ -159,11 +171,13 @@ export function ItemThumb({ item, showDetails = true, onClick }: { item: Clothin
     <button className={'thumb' + (item.away ? ' away' : '')} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
-      {item.colors.length > 0 && <ColorBar colors={item.colors} height={6} />}
       {showDetails && (
         <span className="thumb-text">
           <span className="thumb-name">{displayName(item)}</span>{' '}
-          <span className="thumb-sub">{item.colors.length ? nameOf(item.colors[0].argb) : SLOT_NAME[itemSlot(item)]}</span>
+          <span className="thumb-sub">
+            {item.colors.length > 0 && <span className="dots" aria-hidden="true">{item.colors.slice(0, 3).map((c, i) => <span key={i} style={{ background: cssColor(c.argb) }} />)}</span>}
+            {item.colors.length ? nameOf(item.colors[0].argb) : SLOT_NAME[itemSlot(item)]}
+          </span>
         </span>
       )}
       {item.away && showDetails && <>{' '}<span className="thumb-away label-s">In the wash</span></>}
@@ -269,7 +283,7 @@ export function Confirm({ title, message, confirmLabel, cancelLabel = 'Cancel', 
 export function Chip({ selected, onClick, children, icon }: { selected?: boolean; onClick: () => void; children: ReactNode; icon?: string }) {
   return (
     <button type="button" className={'chip' + (selected ? ' selected' : '')} aria-pressed={!!selected} onClick={onClick}>
-      {selected ? <Icon name="check" size={16} /> : icon ? <Icon name={icon} size={16} /> : null}
+      {icon && <Icon name={icon} size={16} />}
       <span>{children}</span>
     </button>
   );
@@ -291,7 +305,6 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
     <div className="segmented" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} tabIndex={v === tabStop ? 0 : -1} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
-          {value === v && <Icon name="check" size={16} />}
           {text}
         </button>
       ))}
@@ -302,12 +315,30 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
 // ---------------------------------------------------------------- outfits
 
 export function ScoreBadge({ total }: { total: number }) {
-  const tier = scoreTier(total);
   return (
-    <div className={'score-badge tier-' + tier.toLowerCase()} role="img" aria-label={`Score ${total} out of 100, ${scoreLabel(total)}`}>
-      <span className="score-num">{total}</span>
-      <span className="score-den">/ 100</span>
-    </div>
+    <span className={'score-badge tier-' + scoreTier(total).toLowerCase()} role="img" aria-label={`Score ${total} out of 100, ${scoreLabel(total)}`}>{total}</span>
+  );
+}
+
+/** Tiles that lead somewhere, for the Plan and Ideas tabs. */
+export function Tile({ icon, title, text, onClick, accent }: { icon: string; title: string; text: string; onClick: () => void; accent?: boolean }) {
+  return (
+    <button className={'tile' + (accent ? ' accent' : '')} onClick={onClick}>
+      <span className="tile-icon"><Icon name={icon} /></span>
+      <span className="title-m">{title}</span>{' '}
+      <span className="body-s muted">{text}</span>
+    </button>
+  );
+}
+
+const DOTS = 14;
+/** Dots in the outfit's own colours fly out of the button for a moment. */
+function Burst({ colors }: { colors: ItemColor[] }) {
+  if (!colors.length) return null;
+  return (
+    <span className="burst" aria-hidden="true">
+      {Array.from({ length: DOTS }, (_, i) => <i key={i} style={{ '--i': i, background: cssColor(colors[i % colors.length].argb) } as CSSProperties} />)}
+    </span>
   );
 }
 
@@ -324,8 +355,11 @@ export function ReasonList({ reasons }: { reasons: ScoreReason[] }) {
   );
 }
 
-export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onToggleWorn, rating, footer, maxCollapsed = 3 }: {
-  outfit: Outfit; title?: string; saved?: boolean; onToggleSave?: () => void;
+export function OutfitCard({ outfit, title, hero, saved, onToggleSave, wornToday, onToggleWorn, rating, footer, maxCollapsed = 3 }: {
+  outfit: Outfit; title?: string;
+  /** Shows the pieces as one large picture. */
+  hero?: boolean;
+  saved?: boolean; onToggleSave?: () => void;
   /** Wear log: whether exactly this outfit is logged for today, and the toggle. */
   wornToday?: boolean; onToggleWorn?: () => void;
   /** Thumbs: tapping the one that is set takes it back. */
@@ -338,57 +372,67 @@ export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onTo
   const missing = missingText(outfit);
   const pal = palette(outfit);
   const regionId = useId();
+  const celebrate = wornToday && isJustWorn(outfitKey(outfit));
+  const pieces = orderedItems(outfit).map((it) => <ItemThumb key={it.id} item={it} showDetails={false} />);
+  const save = saved != null && onToggleSave && (
+    <button className="icon-btn" onClick={onToggleSave} aria-pressed={saved} aria-label={saved ? 'Remove from saved outfits' : 'Save outfit'}>
+      <Icon name={saved ? 'bookmark' : 'bookmarkOutline'} />
+    </button>
+  );
+  const thumbs = rating && (
+    <span className="row">
+      <button className={'icon-btn thumb-btn' + (rating.liked === false ? ' on' : '')} aria-pressed={rating.liked === false} aria-label="Not for me"
+        onClick={() => rating.onRate(rating.liked === false ? null : false)}><Icon name="thumbDown" size={20} /></button>
+      <button className={'icon-btn thumb-btn' + (rating.liked === true ? ' on' : '')} aria-pressed={rating.liked === true} aria-label="Like this outfit"
+        onClick={() => rating.onRate(rating.liked === true ? null : true)}><Icon name="thumbUp" size={20} /></button>
+    </span>
+  );
+  const wear = ((wornToday != null && onToggleWorn) || (thumbs && !hero)) && (
+    <div className="wear-row">
+      {celebrate && <Burst colors={pal} />}
+      {wornToday != null && onToggleWorn && (
+        <button className={'btn grow ' + (wornToday ? 'tonal' : hero ? 'filled' : 'outlined') + (celebrate ? ' just-worn' : '')} aria-pressed={wornToday} onClick={onToggleWorn}>
+          <Icon name={wornToday ? 'check' : 'hanger'} size={20} /> {wornToday ? 'Worn today' : 'Wear today'}
+        </button>
+      )}
+      {!hero && thumbs}
+    </div>
+  );
+  const heading = (
+    <div className="grow">
+      {title && <h3 className="title-m">{title}</h3>}
+      <p className="body-s muted">{[scored ? scoreLabel(score.total) : null, pieceCount(outfit)].filter(Boolean).join(' · ')}</p>
+    </div>
+  );
   return (
     <article className="card outfit-card" data-key={outfitKey(outfit)} aria-label={title ?? 'Outfit'}>
-      <div className="row center-v gap12">
-        {scored && <ScoreBadge total={score.total} />}
-        <div className="grow">
-          {title && <h3 className="title-m">{title}</h3>}
-          <p className="body-s muted">{[scored ? scoreLabel(score.total) : null, pieceCount(outfit)].filter(Boolean).join(' · ')}</p>
-        </div>
-        {saved != null && onToggleSave && (
-          <button className="icon-btn" onClick={onToggleSave} aria-pressed={saved} aria-label={saved ? 'Remove from saved outfits' : 'Save outfit'}>
-            <Icon name={saved ? 'bookmark' : 'bookmarkOutline'} />
-          </button>
-        )}
-      </div>
+      {hero ? (
+        <>
+          <div className="look" data-n={Math.min(7, pieces.length)}>
+            {pieces}
+            {scored && <ScoreBadge total={score.total} />}
+            {save}
+          </div>
+          <div className="row center-v gap8">{heading}{thumbs}</div>
+          {wear}
+        </>
+      ) : (
+        <>
+          <div className="row center-v gap12">{scored && <ScoreBadge total={score.total} />}{heading}{save}</div>
+          <div className="garments">{pieces}</div>
+        </>
+      )}
       {missing && (
-        <p className="row gap6 center-v error-text label-l">
-          <Icon name="warning" size={18} /> {missing} — not a full outfit yet
+        <p className="row gap8 center-v error-text label-l">
+          <Icon name="warning" size={16} /> {missing}, so not a full outfit yet
         </p>
       )}
-      <div className="garments">
-        {orderedItems(outfit).map((it) => (
-          <div className="garment" key={it.id}>
-            <ItemThumb item={it} showDetails={false} />
-            <span className="label-s muted">{SLOT_NAME[itemSlot(it)]}</span>
-          </div>
-        ))}
-      </div>
-      {pal.length > 0 && <ColorBar colors={pal} height={12} label="Colour palette of the outfit" />}
-      {(wornToday != null || rating) && (
-        <div className="row center-v">
-          {wornToday != null && onToggleWorn && (
-            <button className={'btn small ' + (wornToday ? 'tonal' : 'outlined')} aria-pressed={wornToday} onClick={onToggleWorn}>
-              <Icon name={wornToday ? 'check' : 'hanger'} size={18} /> {wornToday ? 'Worn today' : 'Wear today'}
-            </button>
-          )}
-          <span className="grow" />
-          {rating && (
-            <>
-              <button className={'icon-btn thumb-btn' + (rating.liked === false ? ' on' : '')} aria-pressed={rating.liked === false} aria-label="Not for me"
-                onClick={() => rating.onRate(rating.liked === false ? null : false)}><Icon name="thumbDown" size={20} /></button>
-              <button className={'icon-btn thumb-btn' + (rating.liked === true ? ' on' : '')} aria-pressed={rating.liked === true} aria-label="Like this outfit"
-                onClick={() => rating.onRate(rating.liked === true ? null : true)}><Icon name="thumbUp" size={20} /></button>
-            </>
-          )}
-        </div>
-      )}
+      {pal.length > 0 && <ColorBar colors={pal} height={8} label="Colour palette of the outfit" />}
       {score.reasons.length > 0 && <ReasonList reasons={expanded ? score.reasons : score.reasons.slice(0, maxCollapsed)} />}
       {scored && (
         <>
           <button className="btn text small" aria-expanded={expanded} aria-controls={regionId} onClick={() => setExpanded(!expanded)}>
-            {expanded ? 'Hide score details' : 'Why this score'} <Icon name={expanded ? 'up' : 'down'} size={18} />
+            {expanded ? 'Hide score details' : 'Why this score'} <Icon name={expanded ? 'up' : 'down'} size={16} />
           </button>
           {expanded && (
             <div id={regionId} className="breakdown">
@@ -397,7 +441,7 @@ export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onTo
                 const pct = Math.round(v * 100);
                 return (
                   <div key={label} aria-label={`${label} ${pct} percent`} role="group">
-                    <div className="row label-l"><span className="grow">{label}</span><span>{pct}%</span></div>
+                    <div className="row"><span className="grow">{label}</span><span>{pct}%</span></div>
                     <div className="bar"><span style={{ width: `${pct}%` }} /></div>
                   </div>
                 );
@@ -406,6 +450,7 @@ export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onTo
           )}
         </>
       )}
+      {!hero && wear}
       {footer && <div className="card-footer">{footer}</div>}
     </article>
   );

@@ -87,14 +87,18 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('empty states have working buttons', async () => {
+    await expect(page.getByRole('heading', { name: 'Your first outfit in three steps' })).toBeVisible();
+    await shot(page, '02_today_empty');
+    await page.getByRole('button', { name: /Set your colours/ }).click();
+    await expect(page.getByRole('heading', { name: 'Skin tone' })).toBeVisible();
+    await nav(page, 'Wardrobe');
     await expect(page.getByRole('heading', { name: 'Your wardrobe is empty' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Set up my colours' })).toBeVisible();
     await shot(page, '01_wardrobe_empty');
-    await nav(page, 'Today');
-    await expect(page.getByText('Your wardrobe is empty')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Dress for the weather outside' })).toBeVisible();
-    await shot(page, '02_today_empty');
-    await nav(page, 'Suggestions');
+    await nav(page, 'Plan');
+    await expect(page.getByRole('heading', { name: 'Plan ahead once you have clothes' })).toBeVisible();
+    await shot(page, '25_plan_empty');
+    await nav(page, 'Ideas');
     await expect(page.getByRole('heading', { name: 'Add a few items first' })).toBeVisible();
     await shot(page, '03_suggestions_empty');
     await page.getByRole('button', { name: 'Go to Wardrobe' }).click();
@@ -192,7 +196,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('logs what was worn on an earlier day', async () => {
-    await nav(page, 'Wardrobe');
+    await nav(page, 'Plan');
     await page.getByRole('button', { name: 'Wear history' }).click();
     await page.getByRole('button', { name: 'Previous month' }).click();
     await page.getByRole('button', { name: /^(\D+ 10|10 \D+)$/ }).click();
@@ -230,7 +234,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('puts an own outfit together, names it and changes it', async () => {
-    await nav(page, 'Today');
+    await nav(page, 'Plan');
     await page.getByRole('button', { name: 'Put your own outfit together' }).click();
     const card = page.locator('.outfit-card');
     const piece = (name: string) => page.locator('.pick-grid').getByRole('button', { name });
@@ -290,6 +294,8 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('searchbox').fill('London');
     await page.getByRole('button', { name: 'Use London, England, United Kingdom' }).click();
     await expect(page.getByTestId('condition')).toHaveText('Cloudy now');
+    await expect(page.getByTestId('weather-facts')).toHaveCount(0);
+    await page.getByRole('button', { name: /Cloudy now/ }).click();
     await expect(page.getByTestId('weather-facts')).toContainText('40% chance of rain in the next 12 h');
     expect(requests.some((u) => u.includes('latitude=51.51') && u.includes('longitude=-0.13'))).toBe(true);
     await expect(page.getByRole('article', { name: 'Top pick' })).toBeVisible();
@@ -324,7 +330,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('Suggestions shows gap cards by priority', async () => {
-    await nav(page, 'Suggestions');
+    await nav(page, 'Ideas');
     await expect(page.getByText('Pieces that would unlock more outfits from what you already own.')).toBeVisible();
     await expect(page.locator('.gap-card').first()).toBeVisible();
     await shot(page, '12_suggestions');
@@ -381,6 +387,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(first).toHaveAttribute('data-key', key!);
     await expect(first.getByRole('button', { name: 'Not for me' })).toHaveAttribute('aria-pressed', 'false');
 
+    await nav(page, 'Ideas');
     await page.getByRole('button', { name: 'Teach it your taste' }).click();
     const card = page.getByTestId('taste-card');
     await expect(card).toBeVisible();
@@ -411,8 +418,28 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.locator('.thumb-btn.on').first()).toBeVisible();
   });
 
-  test('packs for a trip: light or with fresh tops, for an occasion', async () => {
+  test('swipes through the outfits and wears one', async () => {
     await nav(page, 'Today');
+    const cards = page.locator('.carousel .outfit-card');
+    const n = await cards.count();
+    await expect(page.getByText(`1 of ${n}`, { exact: true })).toBeVisible();
+    const second = await cards.nth(1).getAttribute('data-key');
+    await page.locator('.carousel').evaluate((e) => e.scrollTo({ left: e.clientWidth }));
+    await expect(page.getByText(`2 of ${n}`, { exact: true })).toBeVisible();
+    await cards.nth(1).getByRole('button', { name: 'Wear today' }).click();
+    // The outfit worn today comes to the front and stays there.
+    await expect(page.locator('.snackbar')).toContainText('Enjoy it!');
+    const mine = page.getByRole('article', { name: "Today's outfit" });
+    await expect(mine).toHaveAttribute('data-key', second!);
+    await expect(page.getByText(`1 of ${n}`, { exact: true })).toBeVisible();
+    await expect(mine).toBeInViewport();
+    await shot(page, '27_today_worn');
+    await mine.getByRole('button', { name: 'Worn today' }).click();
+    await expect(mine).toHaveCount(0);
+  });
+
+  test('packs for a trip: light or with fresh tops, for an occasion', async () => {
+    await nav(page, 'Plan');
     await page.getByRole('button', { name: 'Plan a trip' }).click();
     await page.getByRole('radio', { name: 'Fresh tops' }).click();
     await page.getByLabel('Occasion').selectOption('SMART_CASUAL');
@@ -426,7 +453,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
   });
 
   test('plans a week that stays, and changes one day on request', async () => {
-    await nav(page, 'Today');
+    await nav(page, 'Plan');
     await page.getByRole('button', { name: 'Plan my week' }).click();
     const days = page.getByTestId('week-day');
     await expect(days).toHaveCount(7);
@@ -450,6 +477,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByText("You're offline. This is the last forecast.")).toBeVisible();
     await expect(days).toHaveCount(7);
     weatherDown = false;
+    await nav(page, 'Plan');
+    await expect(page.getByText(/^7 of 7 days planned/)).toBeVisible();
+    await expect(page.locator('.week-strip img').first()).toBeVisible();
+    await shot(page, '26_plan');
     await nav(page, 'Today');
     await expect(page.getByRole('article', { name: 'Planned for today' })).toHaveAttribute('data-key', after[0]!);
   });
@@ -491,6 +522,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.context().setOffline(true);
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.fonts.load('600 20px "Outfit Variable"').then((f) => f.length))).toBeGreaterThan(0);
     await expect(page.getByText('6 items', { exact: true })).toBeVisible();
     await shot(page, '15_offline_reload');
     await page.context().setOffline(false);

@@ -8,6 +8,7 @@ import { BuildScreen } from './ui/screens/Build';
 import { HistoryScreen } from './ui/screens/History';
 import { ItemDetailScreen } from './ui/screens/ItemDetail';
 import { MatchScreen } from './ui/screens/Match';
+import { PlanScreen } from './ui/screens/Plan';
 import { ProfileScreen } from './ui/screens/Profile';
 import { SuggestionsScreen } from './ui/screens/Suggestions';
 import { TasteScreen } from './ui/screens/Taste';
@@ -18,9 +19,10 @@ import { WhatIfScreen } from './ui/screens/WhatIf';
 import { WardrobeScreen } from './ui/screens/Wardrobe';
 
 const TABS = [
-  ['wardrobe', 'Wardrobe', 'wardrobe'],
   ['today', 'Today', 'today'],
-  ['suggestions', 'Suggestions', 'suggestions'],
+  ['wardrobe', 'Wardrobe', 'wardrobe'],
+  ['plan', 'Plan', 'plan'],
+  ['suggestions', 'Ideas', 'suggestions'],
   ['profile', 'Profile', 'profile'],
 ] as const;
 
@@ -87,7 +89,8 @@ export function App() {
   let screen;
   let tab: string | null = name;
   switch (name) {
-    case 'today': screen = <TodayScreen data={data} />; break;
+    case 'wardrobe': screen = <WardrobeScreen data={data} />; break;
+    case 'plan': screen = <PlanScreen data={data} />; break;
     case 'suggestions': screen = <SuggestionsScreen data={data} />; break;
     case 'profile': screen = <ProfileScreen data={data} />; break;
     case 'add': screen = <AddItemScreen />; tab = null; break;
@@ -100,7 +103,7 @@ export function App() {
     case 'history': screen = <HistoryScreen data={data} />; tab = null; break;
     case 'account': screen = <AccountScreen />; tab = null; break;
     case 'match': screen = <MatchScreen key={id} id={id} data={data} />; tab = null; break;
-    default: screen = <WardrobeScreen data={data} />; tab = 'wardrobe';
+    default: screen = <TodayScreen data={data} />; tab = 'today';
   }
 
   return (
