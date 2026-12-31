@@ -8,6 +8,7 @@ import { _android } from 'playwright';
 const PKG = 'io.github.mostafaahmed0.wardrobe';
 const OUT = fileURLToPath(new URL('../build/shots/', import.meta.url));
 const QA = (f) => fileURLToPath(new URL(`../../test/qa-images/${f}`, import.meta.url));
+process.on('uncaughtException', (e) => { if (e.code !== 'EPIPE') { console.log(e); process.exit(1); } }); // the link to a page whose app was ended
 mkdirSync(OUT, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64e6 });
 const sh = (c) => adb('shell', c).toString();
@@ -190,6 +191,7 @@ await step('opens without a connection, clothes kept', async () => {
   picture('08_offline');
 });
 
+await device.close().catch(() => {}); // from here on the phone's own view is enough, and the app is ended
 await step('explains a first start without internet, and tries again', async () => {
   sh('cmd uimode night yes');
   await wait(4000);
@@ -205,5 +207,5 @@ await step('explains a first start without internet, and tries again', async () 
   await until('the page after all', () => screen().some((n) => /Your first outfit/.test(n.label)));
 });
 
-await device.close();
 if (failed) throw new Error(`${failed} did not work`);
+process.exit(0);
