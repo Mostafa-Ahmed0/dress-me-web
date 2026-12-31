@@ -5,7 +5,7 @@
         <item name="android:windowBackground">@color/room</item>
         <item name="android:colorBackground">@color/room</item>
         <item name="android:statusBarColor">@color/room</item>
-        <item name="android:navigationBarColor">@color/room</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

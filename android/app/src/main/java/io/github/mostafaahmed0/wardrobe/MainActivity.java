@@ -26,6 +26,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import java.io.File;
 
 /**
@@ -47,6 +51,8 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> picking;
     private Uri photo;
     private Runnable afterLocate;
+    /** How much of the page lies under the phone's bar at the bottom, in CSS pixels. */
+    private float under;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -55,6 +61,16 @@ public final class MainActivity extends Activity {
         if (state == null && old != null) for (File f : old) f.delete();
         root = new FrameLayout(this);
         setContentView(root);
+        // The page goes on under the bar one swipes to go home, and is told how high that is to keep its buttons clear of it.
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, all) -> {
+            Insets bars = all.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            int keyboard = all.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            v.setPadding(bars.left, bars.top, bars.right, keyboard);
+            under = keyboard > 0 ? 0 : bars.bottom / getResources().getDisplayMetrics().density;
+            tellUnder();
+            return WindowInsetsCompat.CONSUMED;
+        });
         showPage(state);
     }
 
@@ -74,6 +90,10 @@ public final class MainActivity extends Activity {
         if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.HOME);
     }
 
+    private void tellUnder() {
+        if (web != null) web.evaluateJavascript("document.documentElement.style.setProperty('--safe-bottom', '" + under + "px')", null);
+    }
+
     private boolean isOurs(Uri u) {
         return home.getScheme().equals(u.getScheme()) && home.getAuthority().equals(u.getAuthority())
             && u.getPath() != null && u.getPath().startsWith(home.getPath());
@@ -86,6 +106,11 @@ public final class MainActivity extends Activity {
             if (isOurs(r.getUrl())) return false;
             if (r.hasGesture() && ("https".equals(r.getUrl().getScheme()) || "mailto".equals(r.getUrl().getScheme()))) open(new Intent(Intent.ACTION_VIEW, r.getUrl()));
             return true;
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView v, String url) {
+            tellUnder();
         }
 
         @Override

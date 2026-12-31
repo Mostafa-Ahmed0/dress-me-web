@@ -58,6 +58,7 @@ const inFront = (what, test) => until(what, () => test(front()));
 adb('reverse', 'tcp:4199', 'tcp:4199');
 for (const f of ['01_navy_jumper_light.png', '03_tan_chinos_light.png']) adb('push', QA(f), '/sdcard/Download/');
 sh('content call --uri content://media --method scan_volume --arg external_primary');
+sh('cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural');
 sh(`pm clear ${PKG}`);
 const [device] = await _android.devices();
 const open = async () => {
@@ -81,6 +82,21 @@ async function save(slot, kind) {
   await page.getByRole('group', { name: 'Category' }).getByRole('button', { name: kind, exact: true }).click();
   await page.getByRole('button', { name: 'Save to wardrobe' }).click();
 }
+
+await step('goes on under the bar one swipes to go home', async () => {
+  const [, height] = /(\d+)x(\d+)/.exec(sh('wm size'))[0].split('x').map(Number);
+  const see = () => page.evaluate(() => ({
+    dpr: devicePixelRatio, tall: innerHeight, under: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-bottom')),
+    nav: innerHeight - document.querySelector('.bottom-nav').getBoundingClientRect().bottom,
+  }));
+  const v = await until('the page knows the bar', async () => { const s = await see(); return s.under > 0 && s; });
+  const top = Number(/statusBars.*?frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh('dumpsys window').replaceAll('\n', ' '))?.[1] ?? 0);
+  console.log('     ', JSON.stringify(v), 'screen', height, 'status bar', top);
+  if (top + v.tall * v.dpr < height - 4) throw new Error('the page ends above the bottom of the screen');
+  if (v.nav < 12) throw new Error('the tabs lie under the bar');
+  await go('today');
+  picture('00_under_the_bar');
+});
 
 await step('adds a photo from the gallery', async () => {
   await go('add');
@@ -148,6 +164,24 @@ await step('removes the backgrounds', async () => {
   await page.getByRole('button', { name: 'Save 3 items' }).click();
   await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
   picture('04_wardrobe');
+});
+
+await step('makes room for the keyboard', async () => {
+  await go('add');
+  await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+  const field = page.getByLabel('Name (optional)');
+  await field.scrollIntoViewIfNeeded();
+  const tall = await page.evaluate(() => innerHeight);
+  await field.tap();
+  await until('the page gets shorter', () => page.evaluate((t) => innerHeight < t - 100, tall));
+  await wait(800);
+  picture('05_keyboard');
+  const free = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return innerHeight - r.bottom; });
+  if (free < 0) throw new Error('the field is under the keyboard');
+  back();
+  await until('the page is as tall as before', () => page.evaluate((t) => innerHeight === t, tall));
+  await go('wardrobe');
+  await page.getByRole('alertdialog').getByRole('button').last().click({ timeout: 3000 }).catch(() => {});
 });
 
 await step('gets the weather for where one is', async () => {
