@@ -5,6 +5,25 @@ import type { PushRow, RemoteRow, RemoteSync, RemoteTable } from './engine';
 
 const PAGE = 500;
 export const PHOTO_BUCKET = 'photos';
+/** The bucket takes files up to 3 MB. */
+export const MAX_UPLOAD = 3 * 1024 * 1024;
+
+/**
+ * A photo the server will take. The app's own photos are far smaller, but one from a backup may not be, and a
+ * refused photo would stop every sync from then on.
+ */
+export async function fitForUpload(photo: Blob, shrink: (photo: Blob, edge: number) => Promise<Blob>): Promise<Blob> {
+  if (photo.size <= MAX_UPLOAD) return photo;
+  try {
+    for (const edge of [1600, 1200, 800]) {
+      const smaller = await shrink(photo, edge);
+      if (smaller.size <= MAX_UPLOAD) return smaller;
+    }
+  } catch {
+    // not a picture this browser can read
+  }
+  return photo;
+}
 
 export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
   return {
@@ -40,7 +59,8 @@ export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
     },
 
     async uploadPhoto(path: string, photo: Blob) {
-      const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, photo, { upsert: true, contentType: 'image/jpeg' });
+      const file = await fitForUpload(photo, async (p, edge) => (await import('../image/photo')).toJpeg(p, edge));
+      const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, file, { upsert: true, contentType: 'image/jpeg' });
       if (error) throw new Error(error.message);
     },
 

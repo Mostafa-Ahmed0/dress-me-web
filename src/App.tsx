@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { isWaitingForOtherTab } from './data/db';
 import { EmptyState, Icon } from './ui/components';
 import { currentRoute, go, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
 import { AccountScreen } from './ui/screens/Account';
@@ -102,6 +103,9 @@ export function App() {
 
   return (
     <div className={'app' + (tab ? ' with-nav' : '')}>
+      {!data.loaded && isWaitingForOtherTab() && (
+        <p className="card tonal waiting" role="status">The app was updated. To finish, save or close what is open in its other tabs.</p>
+      )}
       <ScreenErrors key={name === 'whatif' ? name : routeKey}>{screen}</ScreenErrors>
       {tab && (
         <nav className="bottom-nav" aria-label="Main">

@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RemoteRow, RemoteSync, RemoteTable, PushRow } from '../src/sync/engine';
-import { supabaseRemote } from '../src/sync/remote';
+import { MAX_UPLOAD, fitForUpload, supabaseRemote } from '../src/sync/remote';
 import { photoPath, runSync } from '../src/sync/engine';
 import { decodeItem, decodeProfile, encodeItem, encodeProfile, fromHex, toHex, type ItemData, type OutfitData } from '../src/sync/format';
 import { emptyProfile, newItem, type ClothingItem } from '../src/engine/model';
@@ -476,6 +476,18 @@ describe('sync format', () => {
       expect(downloads).toBe(1);
       expect(await D.getItem(id)).toMatchObject({ name: 'edited on Android', photoAt: now.photoAt, imageId: now.imageId });
     });
+  });
+
+  it('makes a photo that is too large for the server smaller, step by step', async () => {
+    const sized = (n: number) => new Blob([new Uint8Array(n)], { type: 'image/jpeg' });
+    const shrink = vi.fn(async (_p: Blob, edge: number) => sized(edge * 2000));
+    const small = sized(1000);
+    expect(await fitForUpload(small, shrink)).toBe(small);
+    expect(shrink).not.toHaveBeenCalled();
+    expect((await fitForUpload(sized(MAX_UPLOAD + 1), shrink)).size).toBeLessThanOrEqual(MAX_UPLOAD);
+    // One that cannot be read is sent as it is: the server's answer is then the error to report.
+    const odd = sized(MAX_UPLOAD + 1);
+    expect(await fitForUpload(odd, async () => { throw new Error('not an image'); })).toBe(odd);
   });
 
   it('round-trips colours between signed and unsigned ARGB', () => {

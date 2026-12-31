@@ -16,6 +16,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   in the wear history.
 - **In the wash:** clothes that are away are not suggested; the week plan expects them back from the day after tomorrow.
   A run of 1,600 random taps in the same round found no crash.
+- **Review of the fast work:** an update no longer waits forever for another open tab, a photo over the server's 3 MB
+  limit is made smaller instead of stopping every sync, and removing the wardrobe also removes the last weather place.
 
 ## Next
 

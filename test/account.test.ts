@@ -143,6 +143,13 @@ describe('account', () => {
     expect(A.accountState().user).toBeNull();
   });
 
+  it('leaves nothing personal behind when the wardrobe is removed', async () => {
+    D.saveWeather({ fetched: { locationName: 'Cairo' } as never, override: null });
+    D.writeJsonValue('wm.week', { days: {}, occasions: {}, forecast: { place: '30,31', days: [] } });
+    await A.signOut(false);
+    expect([...mem].filter(([, v]) => /Cairo|30,31/.test(v))).toEqual([]);
+  });
+
   it('does not remove unsynced changes offline without asking', async () => {
     await D.addItem(newItem({ category: 'SCARF' }), new Blob(['x']));
     vi.stubGlobal('navigator', { onLine: false });

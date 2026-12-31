@@ -49,6 +49,18 @@ export function canvasPixels(c: HTMLCanvasElement): Uint32Array {
   return out;
 }
 
+const encode = (c: HTMLCanvasElement, quality: number) =>
+  new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('JPEG encode failed'))), 'image/jpeg', quality));
+
+/** [photo] as a JPEG of at most [edge] px. */
+export async function toJpeg(photo: Blob, edge: number): Promise<Blob> {
+  const src = await decode(photo);
+  const [w, h] = dims(src);
+  const c = draw(src, w, h, edge);
+  if ('close' in src) src.close();
+  return encode(c, 0.8);
+}
+
 export interface ImportedPhoto {
   jpeg: Blob;
   width: number;
@@ -64,9 +76,7 @@ export async function importPhoto(file: Blob): Promise<ImportedPhoto> {
   if (!w0 || !h0) throw new Error('Not an image');
   const big = draw(src, w0, h0, MAX_PHOTO_EDGE);
   if ('close' in src) src.close();
-  const jpeg = await new Promise<Blob>((resolve, reject) =>
-    big.toBlob((b) => (b ? resolve(b) : reject(new Error('JPEG encode failed'))), 'image/jpeg', 0.9),
-  );
+  const jpeg = await encode(big, 0.9);
   // Android decodes at <= 384 px, then scales to 128 px with filtering before analysis.
   const mid = draw(big, big.width, big.height, 384);
   const small = draw(mid, mid.width, mid.height, ANALYSIS_EDGE);

@@ -411,3 +411,5 @@ fieldset.plain label { min-height: 44px; }
 /* In the wash */
 .thumb.away .photo img { opacity: .45; }
 .thumb-away { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 10px; background: var(--inverse-surface); color: var(--inverse-on-surface); }
+
+.waiting { margin: 16px; }

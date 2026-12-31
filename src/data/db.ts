@@ -2,6 +2,7 @@
 // profile, the weather cache and small UI flags. Nothing leaves the browser unless the user signs in to sync
 // (src/sync/): every write here also records a pending change, which the sync pushes when signed in.
 import { openDB, type IDBPDatabase } from 'idb';
+import { reloadWhenSafe } from '../ui/reload';
 import { editClock, nextEditTime } from './clock';
 import { emptyProfile, type ClothingItem, type Formality, type Rating, type SavedOutfit, type UserProfile, type WearEntry, type WeatherSnapshot } from '../engine/model';
 
@@ -46,11 +47,27 @@ interface Schema {
   pending: { key: string; value: PendingChange };
 }
 
+let waitingForOtherTab = false;
+/** True while the data cannot be opened because an older version of the app is open in another tab. */
+export const isWaitingForOtherTab = () => waitingForOtherTab;
+
 let dbp: Promise<IDBPDatabase<Schema>> | null = null;
 
 export function db(): Promise<IDBPDatabase<Schema>> {
   if (!dbp) {
     dbp = openDB<Schema>(DB_NAME, DB_VERSION, {
+      // A newer version of the app was opened in another tab and needs this one to let go of the data.
+      blocking(_current, _newer, event) {
+        reloadWhenSafe(() => {
+          (event.target as IDBDatabase).close();
+          location.reload();
+        });
+      },
+      // The other way round: an older version is open elsewhere, with something unsaved.
+      blocked() {
+        waitingForOtherTab = true;
+        notify();
+      },
       upgrade(d, oldVersion, _newVersion, tx) {
         if (oldVersion < 1) {
           d.createObjectStore('items', { keyPath: 'id', autoIncrement: true });
@@ -76,6 +93,7 @@ export function db(): Promise<IDBPDatabase<Schema>> {
       },
     });
   }
+  void dbp.then(() => { waitingForOtherTab = false; }, () => undefined);
   return dbp;
 }
 
@@ -398,9 +416,9 @@ export function markProfileDirty() {
   writeJson(PROFILE_MODIFIED_KEY, Math.min(readJson<number>(PROFILE_MODIFIED_KEY) ?? 0, editClock()));
   writeJson(PROFILE_DIRTY_KEY, true);
 }
-/** Forgets the profile (sign-out with "remove from this device"). */
+/** Forgets the profile and the last weather with its place (sign-out with "remove from this device"). */
 export function clearProfile() {
-  for (const k of [PROFILE_KEY, PROFILE_MODIFIED_KEY, PROFILE_DIRTY_KEY]) writeJson(k, null);
+  for (const k of [PROFILE_KEY, PROFILE_MODIFIED_KEY, PROFILE_DIRTY_KEY, WEATHER_KEY]) writeJson(k, null);
 }
 
 export function readJsonValue<T>(key: string): T | null {

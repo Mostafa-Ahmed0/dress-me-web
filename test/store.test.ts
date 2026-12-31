@@ -126,3 +126,24 @@ describe('clothes in the wash', () => {
     expect(wearable((await allItems()).filter((i) => ids.includes(i.id)))).toHaveLength(2);
   });
 });
+
+describe('a newer version of the app in another tab', () => {
+  it('is not kept waiting by this one, which reloads when nothing unsaved is open', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    const open = (await db()).version;
+    const release = holdReload();
+    const upgraded = new Promise<string>((done, failed) => {
+      const r = indexedDB.open('wardrobe-match', open + 1);
+      r.onsuccess = () => { r.result.close(); done('open'); };
+      r.onerror = () => failed(r.error);
+    });
+    const soon = () => Promise.race([upgraded, new Promise((r) => setTimeout(() => r('still waiting'), 300))]);
+    expect(await soon()).toBe('still waiting'); // an edit is open here: it can still be saved
+    expect(reload).not.toHaveBeenCalled();
+    release();
+    expect(await soon()).toBe('open');
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});
