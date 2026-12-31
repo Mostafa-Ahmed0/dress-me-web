@@ -9,6 +9,9 @@ import { changeCutout, hasCutout } from './store';
 
 const KEPT_KEY = 'wm.photosAsTheyAre';
 const OFF_KEY = 'wm.noAutoClear';
+const LEFT_KEY = 'wm.photosToClear';
+/** How often work on the same photo may end with the app closing (perhaps out of memory) before it is left alone. */
+const MOST_TRIES = 2;
 
 /** The items whose photo still has its background, without those in [kept]. */
 export const toClear = (items: ClothingItem[], cleared: (imageId: string) => boolean, kept: string[]) => items.filter((i) => !cleared(i.imageId) && !kept.includes(i.imageId));
@@ -20,9 +23,19 @@ export const keepPhotos = (ids: string[]) => {
   tell();
 };
 
+/** What is left to do, for the next time the app opens. [tries]: how often work on the first photo has begun. */
+interface Left { ids: string[]; tries: number }
+/** What to go on with, of what was [left], given the photos that are still [open]. */
+export function goOn(left: Left | null, open: string[]): Left {
+  const ids = (left?.ids ?? []).filter((id, k) => open.includes(id) && !(k === 0 && left!.tries >= MOST_TRIES));
+  return { ids, tries: ids.length && ids[0] === left!.ids[0] ? left!.tries : 0 };
+}
+
 export interface Job { done: number; of: number; made: number; failed: boolean }
 let job: Job | null = null;
 let queue: string[] = [];
+let tries = 0;
+const remember = () => writeJsonValue(LEFT_KEY, { ids: queue, tries } satisfies Left);
 const listeners = new Set<() => void>();
 function tell() {
   if (job) job = { ...job };
@@ -41,6 +54,8 @@ let running: Promise<Job> | null = null;
 export function clearBackgrounds(items: ClothingItem[]): Promise<Job> {
   const more = items.map((i) => i.imageId).filter((id) => !queue.includes(id) && !hasCutout(id));
   queue.push(...more);
+  remember();
+  writeJsonValue(KEPT_KEY, kept().filter((id) => !more.includes(id))); // asked for now
   job ??= { done: 0, of: 0, made: 0, failed: false };
   job.of += more.length;
   tell();
@@ -49,7 +64,17 @@ export function clearBackgrounds(items: ClothingItem[]): Promise<Job> {
 }
 export function stopClearing() {
   queue = [];
+  tries = 0;
+  remember();
   tell();
+}
+
+/** When the app opens: goes on with what it was closed in the middle of. */
+export function resumeClearing(items: ClothingItem[]) {
+  if (running || !canCutOut()) return;
+  const left = goOn(readJsonValue<Left>(LEFT_KEY), openPhotos(items).map((i) => i.imageId));
+  tries = left.tries;
+  if (left.ids.length) void clearBackgrounds(items.filter((i) => left.ids.includes(i.imageId)).sort((a, b) => left.ids.indexOf(a.imageId) - left.ids.indexOf(b.imageId)));
 }
 
 async function work(): Promise<Job> {
@@ -60,9 +85,13 @@ async function work(): Promise<Job> {
     while (queue.length) {
       const id = queue[0];
       const photo = await getImage(id);
+      tries++;
+      remember();
       const cut = photo ? await cutOut(photo) : null;
       if (queue[0] !== id) continue; // stopped meanwhile
       queue.shift();
+      tries = 0;
+      remember();
       if (cut && (await getImage(id))) { // the item may be gone by now
         await changeCutout(id, cut);
         job!.made++;
@@ -71,7 +100,9 @@ async function work(): Promise<Job> {
       tell();
     }
   } catch {
-    job!.failed = true; // e.g. offline on first use: they stay open for another time
+    job!.failed = true; // e.g. offline on first use: tried again the next time the app opens
+    tries = 0;
+    remember();
     queue = [];
   } finally {
     result = job!;

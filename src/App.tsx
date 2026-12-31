@@ -2,6 +2,7 @@ import { Component, useEffect, useRef, useState, type CSSProperties, type ReactN
 import { isWaitingForOtherTab } from './data/db';
 import { EmptyState, Icon } from './ui/components';
 import { currentRoute, go, scrollFor, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
+import { resumeClearing } from './ui/clear';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
 import { BuildScreen } from './ui/screens/Build';
@@ -67,6 +68,12 @@ export function App() {
     });
     return () => clearTimeout(t);
   }, []);
+
+  const started = data.loaded && !data.error;
+  useEffect(() => {
+    if (started) resumeClearing(data.items);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with what there is when the app opens
+  }, [started]);
 
   useEffect(() => {
     setToast((t) => (t && t.route !== routeKey ? null : t));

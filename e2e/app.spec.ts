@@ -783,6 +783,32 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await context.close();
   });
 
+  test('goes on removing backgrounds after the app was closed halfway, and fits a phone held sideways', async ({ browser }) => {
+    const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 740, height: 340 }, serviceWorkers: 'block' });
+    const phone = await context.newPage();
+    await mockOpenMeteo(phone);
+    await phone.goto('./#/profile');
+    await phone.getByTestId('import-input').setInputFiles(fileURLToPath(new URL('../test-results/backup.json', import.meta.url)));
+    await expect(phone.getByText(/Backup restored: 6 items/)).toBeVisible();
+    await phone.goto('./#/wardrobe');
+    await phone.getByRole('button', { name: 'Remove backgrounds' }).click();
+    await expect(phone.locator('.grid .cutout img').first()).toBeVisible({ timeout: 60_000 });
+    await phone.reload();
+    await expect(phone.locator('.grid .cutout')).toHaveCount(6, { timeout: 60_000 });
+    await expect(phone.getByRole('region', { name: 'Backgrounds' })).toHaveCount(0);
+
+    await phone.goto('./#/today');
+    const card = phone.locator('.stage').first();
+    const nav = (await phone.getByRole('navigation', { name: 'Main' }).boundingBox())!;
+    await expect(card.locator('.look img').first()).toBeVisible();
+    const look = (await card.locator('.look').boundingBox())!;
+    expect(look.y + look.height, 'the whole outfit is on the screen').toBeLessThanOrEqual(340);
+    expect(look.x + look.width <= nav.x || look.y + look.height <= nav.y, 'the bar does not cover the clothes').toBe(true);
+    const wear = (await card.getByRole('button', { name: 'Wear this' }).boundingBox())!;
+    expect(wear.y + wear.height, 'nor the button').toBeLessThanOrEqual(nav.y);
+    await context.close();
+  });
+
   test('the content security policy is on and blocked nothing', async () => {
     expect(blocked).toEqual([]);
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);

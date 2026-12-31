@@ -399,6 +399,17 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .carousel-nav[aria-label^='Previous'] { left: 12px; } .carousel-nav[aria-label^='Next'] { right: 12px; }
 @media (hover: hover) and (pointer: fine) { .icon-btn.carousel-nav { display: grid; } }
 
+/* A phone held sideways: the clothes on the left, their name and the button on the right, above the bar. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .bottom-nav { left: auto; right: calc(20px + var(--safe-right)); width: min(50% - 40px, 400px); }
+  .stages, .stage { --look-h: max(170px, 100dvh - 154px - var(--safe-top)); }
+  .stage { display: grid; grid-template: auto 1fr / 1fr 1fr; column-gap: 24px; }
+  .stage .look { grid-row: span 2; }
+  .stage-text { margin-top: 0; align-self: start; } .stage-text > p { min-height: 0; }
+  .stage .wear-row { align-self: start; }
+  .page-dots { right: 50%; }
+}
+
 .reasons { display: flex; flex-direction: column; gap: 8px; }
 .reason { display: flex; gap: 8px; align-items: flex-start; }
 .reason svg { flex: none; margin-top: 2px; }

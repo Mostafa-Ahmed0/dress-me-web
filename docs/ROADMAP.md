@@ -37,6 +37,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   One outfit fills Today, its pieces laid out as on a bed (`src/ui/lay.ts`), with one button; the reasons, score, saving and
   sharing are behind its name. The wardrobe is a wall of pictures. Black, white and grey, glass only for what floats. Backgrounds
   are removed by themselves after adding (`src/ui/clear.ts`). The design before it is kept in the branch `backup/before-apple-redesign`.
+- **Rough use of the new design:** 1,600 random taps found no crash. Removing backgrounds goes on after the app was closed halfway
+  (a photo that ended the app twice is left alone), and Today fits a phone held sideways.
 
 ## Next
 

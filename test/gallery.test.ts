@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { newItem, type Category, type ClothingItem, type Slot } from '../src/engine/model';
 import { layOut, outfitName } from '../src/ui/lay';
-import { toClear } from '../src/ui/clear';
+import { goOn, toClear } from '../src/ui/clear';
 
 const S = (s: string) => s.split(' ') as Slot[];
 const OUTFITS = ['OUTERWEAR MID_LAYER TOP BOTTOM SHOES', 'TOP BOTTOM SHOES', 'OUTERWEAR TOP BOTTOM SHOES', 'MID_LAYER TOP BOTTOM SHOES', 'ONE_PIECE SHOES', 'OUTERWEAR ONE_PIECE SHOES',
@@ -48,5 +48,13 @@ describe('photos that still have a background', () => {
   it('are those without a cut-out that the user has not decided to keep', () => {
     expect(toClear([a, b, c], (id) => id === 'a', ['b']).map((i) => i.imageId)).toEqual(['c']);
     expect(toClear([a], () => true, [])).toEqual([]);
+  });
+  it('are gone on with after the app was closed halfway', () => {
+    expect(goOn({ ids: ['b', 'c', 'gone'], tries: 1 }, ['a', 'b', 'c'])).toEqual({ ids: ['b', 'c'], tries: 1 });
+    expect(goOn({ ids: ['b', 'c'], tries: 1 }, ['c'])).toEqual({ ids: ['c'], tries: 0 });
+    expect(goOn(null, ['a'])).toEqual({ ids: [], tries: 0 });
+  });
+  it('do not stop the app every time it opens: a photo that ended it twice is left alone', () => {
+    expect(goOn({ ids: ['b', 'c'], tries: 2 }, ['b', 'c'])).toEqual({ ids: ['c'], tries: 0 });
   });
 });
