@@ -252,7 +252,7 @@ function ShopPictureButton({ item }: { item: ClothingItem }) {
   };
   return (
     <button className="btn action" onClick={() => void change()} disabled={busy || drawing.left > 0}>
-      {busy ? <span className="spinner small" aria-hidden="true" /> : <Icon name={made ? 'back' : 'sparkle'} size={18} />} {made ? 'Use my own photo' : busy ? 'Drawing…' : 'Make a shop picture'}
+      {busy ? <span className="spinner small" aria-hidden="true" /> : <Icon name={made ? 'back' : 'sparkle'} size={18} />} {made ? 'Undo shop picture' : busy ? 'Drawing…' : 'Make a shop picture'}
     </button>
   );
 }
