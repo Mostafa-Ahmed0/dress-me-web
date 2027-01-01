@@ -14,7 +14,7 @@ vi.mock('../src/image/cutoutClient', () => ({
   },
 }));
 const drawing = vi.hoisted(() => ({ asked: [] as number[] }));
-vi.mock('../src/ui/shop', () => ({ addedHere: () => undefined, askAbout: () => undefined, forgetRefusal: () => undefined, drawShopPictures: async () => void drawing.asked.push(order.length) }));
+vi.mock('../src/ui/shop', () => ({ addedHere: () => undefined, isFromHere: () => false, askAbout: () => undefined, forgetRefusal: () => undefined, drawShopPictures: async () => void drawing.asked.push(order.length) }));
 
 it('a piece just added does not wait for the photos of a whole wardrobe, and is drawn as soon as it is free', async () => {
   const mem = new Map<string, string>();

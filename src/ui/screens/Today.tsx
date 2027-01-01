@@ -364,7 +364,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
   if (state.state === 'loading') return <Skeleton hero text="Putting outfits together…" />;
   if (state.state === 'error') return <InfoCard icon="sparkle" title={state.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
   // Clothes worn in the last two weeks move down the list, those to the user's taste up (scores are unchanged).
-  const outfits = wornFirst(rank(state.value, data, occasion, data.weather.override ?? data.weather.fetched), data.wears);
+  const outfits = wornFirst(rank(state.value, data, occasion, data.weather.override ?? data.weather.fetched), data.wears, localDay(), occasion);
   const updating = state.updating && <div className="progress" role="progressbar" aria-label="Updating outfits" />;
   if (outfits.length === 0)
     return (

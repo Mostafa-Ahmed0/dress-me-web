@@ -157,7 +157,11 @@ function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany:
     setDraft((d) => Draft.withExtracted(d, colors));
     setColorsFailed(colors.length === 0);
     setColorsLoading(false);
-    const seen = await lookAt(p.jpeg, colors).catch(() => null);
+    const seen = await lookAt(p.jpeg, colors, (better) => {
+      if (latest.current !== p) return;
+      setDraft((d) => Draft.withExtracted(d, better));
+      setColorsFailed(false);
+    }).catch(() => null);
     if (latest.current === p) setLooks(seen);
   };
 

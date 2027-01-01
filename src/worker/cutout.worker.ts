@@ -5,6 +5,7 @@ import * as ort from 'onnxruntime-web/wasm';
 import { CUTOUT_EDGE, MODEL_EDGE, agree, bothLooks, clearGaps, frameOf, garmentBox, isWhole, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput } from '../image/cutout';
 import type { Answer, Ask, How } from '../image/cutoutClient';
 import { LAYER, guessKind, withLayer, type Guess } from '../image/kind';
+import { under } from '../image/truer';
 
 const CACHE = 'wm-cutout-1';
 const FILES = { model: 'models/u2netp.onnx.gz', runtime: 'models/ort-wasm.gz' };
@@ -75,7 +76,9 @@ async function seeKind(photo: Blob): Promise<Guess | null> {
     const rgba = shrink(image);
     const [raw, layer] = await run(s, rgba, [s.outputNames[0], LAYER]);
     const guess = guessKind(layer, raw, image.width / image.height);
-    return guess && { ...guess, pieces: piecesOn(tidy(toAlpha(raw)), rgba, MODEL_EDGE, image.width / image.height).length };
+    if (!guess) return null;
+    const alpha = tidy(toAlpha(raw));
+    return { ...guess, colours: garmentBox(alpha) ? under(rgba, alpha, MODEL_EDGE) : [], pieces: piecesOn(alpha, rgba, MODEL_EDGE, image.width / image.height).length };
   } finally {
     image.close();
   }

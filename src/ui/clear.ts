@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { ClothingItem } from '../engine/model';
 import { getFlag, getImage, isFull, readJsonValue, setFlag, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
+import { rightColours } from './colours';
 import { holdReload } from './reload';
 import { addedHere, askAbout, drawShopPictures, forgetRefusal, isFromHere, olderPieces, setShopOn } from './shop';
 import { changeCutout, hasCutout } from './store';
@@ -125,6 +126,7 @@ async function work(): Promise<Job> {
       remember();
       if (cut && (await getImage(id))) { // the item may be gone by now
         await changeCutout(id, cut);
+        if (isFromHere(id)) await rightColours(id, photo!, cut).catch(() => undefined); // before it is drawn: the picture goes by them
         full = false;
         forgetRefusal(id);
         job!.made++;

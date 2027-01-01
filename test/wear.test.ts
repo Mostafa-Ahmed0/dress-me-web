@@ -67,6 +67,12 @@ describe('wear log rules', () => {
     const [a, b, c] = [items[0], items[1], items[2]].map((i) => makeOutfit([i]));
     expect(wornFirst([a, b, c], [W(1, '2026-12-15', [items[2].id]), W(2, '2026-12-14', [items[1].id])], '2026-12-15')).toEqual([c, a, b]);
   });
+  it('but not where it is out of place: a hoodie worn today is no answer to "formal"', () => {
+    const [suit, hoodie] = (['FORMAL', 'CASUAL'] as const).map((formality, k) => makeOutfit([newItem({ id: 50 + k, category: 'DRESS', formality })]));
+    const worn = [W(1, '2026-12-15', [51])];
+    expect(wornFirst([suit, hoodie], worn, '2026-12-15', 'FORMAL')).toEqual([suit, hoodie]);
+    expect(wornFirst([suit, hoodie], worn, '2026-12-15', 'CASUAL')).toEqual([hoodie, suit]);
+  });
   it('relative wording', () => {
     expect(relativeDay('2026-12-15', '2026-12-15')).toBe('today');
     expect(relativeDay('2026-12-14', '2026-12-15')).toBe('yesterday');

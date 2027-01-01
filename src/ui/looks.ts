@@ -1,8 +1,9 @@
 // What the app makes of its guess at a photo (image/kind.ts). It is only ever offered: the user says what a piece is.
 import { nameOf } from '../engine/analyzer';
-import type { Category, Slot } from '../engine/model';
+import type { Category, ItemColor, Slot } from '../engine/model';
 import { canCutOut, guess } from '../image/cutoutClient';
 import type { Guess, Seen } from '../image/kind';
+import { truer } from '../image/truer';
 import type { DraftColor } from './draft';
 import { kindLabel } from './format';
 
@@ -51,5 +52,12 @@ export function groups(pieces: { id: string; looks?: Look }[]): { name: string; 
 /** The kind, if it may be taken without asking about each piece. */
 export const sureKind = (l: Look | undefined): Category | null => (guessOf(l)?.sure ? guessOf(l)!.kind : null);
 
-/** Looks at a photo on this device. Null if nothing can be said; throws if it could not look, such as offline at first. */
-export const lookAt = async (photo: Blob, colours: DraftColor[]): Promise<Look> => (canCutOut() ? looksLike(await guess(photo), colours) : null);
+/** Looks at a photo on this device. [tell]: gets the colours of the piece, where [colours] are of what it lies on. Null if nothing can be said; throws if it could not look, such as offline at first. */
+export async function lookAt(photo: Blob, colours: DraftColor[], tell?: (better: ItemColor[]) => void): Promise<Look> {
+  const seen = canCutOut() ? await guess(photo) : null;
+  const look = looksLike(seen, colours);
+  const better = look === 'several' ? null : truer(colours, seen?.colours ?? []);
+  if (!better) return look;
+  tell?.(better);
+  return looksLike(seen, better);
+}

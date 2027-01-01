@@ -2,6 +2,7 @@
 // second model: one inner layer is averaged over a 4 x 4 grid on the garment and weighed for each kind. The weights
 // were fitted to the 3,800 photos of "Clothing dataset small" (CC0); of its test photos 87 % come out right, and of
 // those with a chance of at least 0.8 (two in three) 97 %.
+import type { ItemColor } from '../engine/model';
 import weights from './kindWeights.json';
 
 /** The output of the model's layer that is used, and its size. */
@@ -24,7 +25,8 @@ export function withLayer(model: Uint8Array): Uint8Array {
 
 export type Seen = 'dress' | 'hat' | 'longsleeve' | 'outwear' | 'pants' | 'shirt' | 'shoes' | 'shorts' | 'skirt' | 't-shirt';
 /** [pieces]: how many lie next to each other on the photo. */
-export interface Guess { is: Seen; chance: number; pieces?: number }
+/** [colours]: those of the piece itself, without the floor. */
+export interface Guess { is: Seen; chance: number; pieces?: number; colours?: ItemColor[] }
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 let table: { scale: Float32Array; weight: Int8Array } | null = null;

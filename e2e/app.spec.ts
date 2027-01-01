@@ -1259,6 +1259,30 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     }
   });
 
+  test('a tie gets its own colour, not that of the floor it lies on', async () => {
+    const photo = await page.evaluate(() => {
+      const c = Object.assign(document.createElement('canvas'), { width: 900, height: 1200 }), g = c.getContext('2d')!;
+      g.fillStyle = '#e1dcd7';
+      g.fillRect(0, 0, 900, 1200);
+      g.fillStyle = '#28376a';
+      for (const points of [[390, 120, 510, 120, 490, 220, 410, 220], [410, 220, 490, 220, 540, 950, 450, 1060, 360, 950]]) {
+        g.beginPath();
+        for (let i = 0; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
+        g.fill();
+      }
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Add (item|your first item)$/ }).click();
+    await page.getByTestId('gallery-input').setInputFiles({ name: 'tie.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') });
+    await page.getByRole('button', { name: 'Accessory', exact: true }).click();
+    await page.getByRole('button', { name: 'Tie / bow tie', exact: true }).click();
+    await expect(page.getByTestId('draft-colours').getByRole('button', { name: /indigo.*main colour/i })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('draft-colours')).not.toContainText('light grey');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+  });
+
   test('adding on a small phone: one question on each screen, none of them needs scrolling', async () => {
     await page.setViewportSize({ width: 360, height: 640 });
     await nav(page, 'Wardrobe');

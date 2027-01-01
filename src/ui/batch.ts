@@ -108,7 +108,7 @@ export function lookAtPhotos(): Promise<void> {
       const { id, draft } = p;
       done.add(id);
       const photo = await getImage(id);
-      const looks = photo ? await lookAt(photo, draft.colors) : null;
+      const looks = photo ? await lookAt(photo, draft.colors, (better) => changeDraft(id, (d) => Draft.withExtracted(d, better))) : null;
       update((l) => l.map((x) => (x.id === id ? { ...x, looks } : x)));
     }
   })().catch(() => undefined).finally(() => { looking = null; tell(); });

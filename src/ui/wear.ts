@@ -1,7 +1,8 @@
 // Wear log helpers (as Android ui/wear/WearRules.kt, but clothes rest for longer here). Not part of the engine: the engine's
 // scores stay untouched; the UI only re-orders suggestions so that clothes worn in the last two weeks
 // come later, and shows wear counts.
-import { itemSlot, outfitKey, type ClothingItem, type Outfit, type WearEntry } from '../engine/model';
+import { itemSlot, outfitKey, type ClothingItem, type Formality, type Outfit, type WearEntry } from '../engine/model';
+import { outOfPlace } from '../engine/clash';
 import { deleteWear, logWear } from '../data/db';
 import { toast } from './store';
 
@@ -125,9 +126,9 @@ export function idleItems(items: ClothingItem[], wears: WearEntry[], days = 30, 
 export const daysLogged = (wears: { date: string }[], today = localDay()) =>
   new Set(wears.map((w) => w.date).filter((d) => d <= today && daysBetween(d, today) < 7)).size;
 
-/** What is worn today stays in front; the others keep their order. */
-export function wornFirst(outfits: Outfit[], wears: WearEntry[], today = localDay()): Outfit[] {
-  const worn = (o: Outfit) => wornOn(wears, o.items.map((i) => i.id), today) != null;
+/** What is worn today stays in front, unless it is out of place for [occasion]; the others keep their order. */
+export function wornFirst(outfits: Outfit[], wears: WearEntry[], today = localDay(), occasion: Formality | null = null): Outfit[] {
+  const worn = (o: Outfit) => wornOn(wears, o.items.map((i) => i.id), today) != null && !outOfPlace(o.items, occasion);
   return [...outfits.filter(worn), ...outfits.filter((o) => !worn(o))];
 }
 
