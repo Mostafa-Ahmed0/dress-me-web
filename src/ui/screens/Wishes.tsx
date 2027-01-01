@@ -1,7 +1,7 @@
 // The wish list: pieces the user would like to have. They are kept apart from the wardrobe, so they change no number and
 // are never suggested to wear. Each says how many good new outfits it would make with the clothes already owned.
 import { useEffect, useRef, useState } from 'react';
-import { dominantColor, itemSlot, type ClothingItem } from '../../engine/model';
+import { dominantColor, itemSlot, kindOf, type ClothingItem } from '../../engine/model';
 import { compareWhatIf, type WhatIf } from '../../engine/whatif';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, Photo, TopBar } from '../components';
@@ -23,7 +23,7 @@ export function useWorth(items: ClothingItem[], data: AppData): Map<number, What
       for (const i of items) {
         const colour = dominantColor(i);
         if (colour == null || itemSlot(i) === 'ACCESSORY' || !data.items.length) continue;
-        const r = await engine.whatIf(data.items, data.profile, i.category, colour).catch(() => null);
+        const r = await engine.whatIf(data.items, data.profile, kindOf(i), colour).catch(() => null);
         if (!live) return;
         if (r) setFound((m) => new Map(m).set(i.id, r));
       }

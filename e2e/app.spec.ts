@@ -788,6 +788,8 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(panel).toContainText('charcoal trousers');
     await expect(page.getByRole('heading', { name: 'Goes best with' })).toBeVisible();
     await shot(page, '18_what_if');
+    await page.getByRole('button', { name: 'Joggers / tracksuit bottoms', exact: true }).click();
+    await expect(panel).toContainText(/charcoal joggers\s*(At least\s*)?\+\d/);
     await page.goBack(); // trying things out does not fill the history
     await expect(page).toHaveURL(/#\/suggestions$/);
   });

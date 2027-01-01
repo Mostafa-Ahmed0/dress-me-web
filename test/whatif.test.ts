@@ -28,6 +28,16 @@ describe('what if I had one more piece', () => {
     expect(r.goesWith).not.toContain(sneakers.id);
     expect(r.added).toBeLessThanOrEqual(1);
   });
+  it('knows the more exact kinds: joggers make no outfit with a shirt and dress shoes, trousers do', () => {
+    const own = [piece('SHIRT', WHITE), piece('DRESS_SHOES', 0xff101010)];
+    expect(whatIf(own, p, 'TROUSERS', NAVY).added).toBe(1);
+    expect(whatIf(own, p, 'JOGGERS', NAVY).added).toBe(0);
+    expect(whatIf([tee, sneakers], p, 'JOGGERS', NAVY).added).toBe(1);
+  });
+  it('a waistcoat needs a shirt', () => {
+    expect(whatIf([tee, jeans, sneakers], p, 'WAISTCOAT', NAVY).added).toBe(0);
+    expect(whatIf([piece('SHIRT', WHITE), piece('TROUSERS', 0xff808080), piece('LOAFERS', 0xff101010)], p, 'WAISTCOAT', NAVY).added).toBe(1);
+  });
   it('prefers colours that go with the wardrobe', () => {
     const own = [piece('SHIRT', 0xffc8202f), piece('T_SHIRT', 0xffe0457b), piece('BLOUSE', 0xffe87a2a), sneakers];
     expect(whatIf(own, p, 'TROUSERS', NAVY).added).toBeGreaterThanOrEqual(whatIf(own, p, 'TROUSERS', 0xff1e8c5a).added);

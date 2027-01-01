@@ -1,6 +1,7 @@
 // "What if I had a navy blazer?": how many good outfits one more piece would make with the clothes already owned.
 // Uses the engine's own scores over four kinds of day; web only, not part of the Android port.
-import { itemSlot, newItem, usualFormality, wornAlone, type Category, type ClothingItem, type Slot, type UserProfile, type WeatherSnapshot } from './model';
+import { clash } from './clash';
+import { isSpecial, itemSlot, newItem, SPECIAL, usualFormality, wornAlone, type ClothingItem, type Kind, type Slot, type UserProfile, type WeatherSnapshot } from './model';
 import { OutfitScorer } from './scorer';
 
 /** "Good match" and better. */
@@ -30,8 +31,9 @@ const day = (t: number): WeatherSnapshot => ({
   locationName: null, fetchedAt: 0, isManualOverride: true, dailyMinC: null, dailyMaxC: null,
 });
 
-export function whatIf(wardrobe: ClothingItem[], profile: UserProfile, category: Category, argb: number): WhatIf {
-  const piece = newItem({ category, formality: usualFormality(category), id: -1, colors: [{ argb, proportion: 1 }] });
+export function whatIf(wardrobe: ClothingItem[], profile: UserProfile, kind: Kind, argb: number): WhatIf {
+  const usual = isSpecial(kind) ? { kind, category: SPECIAL[kind].category, warmth: SPECIAL[kind].warmth, formality: SPECIAL[kind].formality } : { category: kind, formality: usualFormality(kind) };
+  const piece: ClothingItem = { ...newItem({ ...usual, id: -1, colors: [{ argb, proportion: 1 }] }), ...usual };
   const slot = itemSlot(piece);
   let atLeast = false;
   const own = (s: Slot, most = MOST_PER_SLOT): ClothingItem[] => {
@@ -57,7 +59,7 @@ export function whatIf(wardrobe: ClothingItem[], profile: UserProfile, category:
     for (const shoes of own('SHOES')) {
       for (const layer of layers) {
         const items = [...body, ...layer, shoes];
-        const best = Math.max(...scorers.map((s) => s.evaluate(items).total));
+        const best = Math.max(...scorers.map((s) => s.evaluate(items).total - clash(items, s.context.weather)));
         if (best < GOOD_FROM) continue;
         added++;
         sum += best;

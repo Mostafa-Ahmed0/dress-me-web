@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { distance } from '../../engine/color';
-import { CATEGORIES, CATEGORY, SLOTS, SLOT_NAME, categoriesForSlot, displayName, dominantColor, shortName, slotOf, type Category, type Slot } from '../../engine/model';
+import { SLOTS, SLOT_NAME, categoryOf, displayName, dominantColor, kindName, kindOf, kindsForSlot, shortName, slotOf, type Kind, type Slot } from '../../engine/model';
 import { GOOD_FROM, compareWhatIf, type WhatIf } from '../../engine/whatif';
 import { engine } from '../../worker/client';
 import { Chip, EmptyState, ItemThumb, Loading, Swatch, TopBar } from '../components';
@@ -17,14 +17,14 @@ const COLOURS = ['white', 'ivory', 'beige', 'camel', 'light grey', 'charcoal', '
 const SAME_COLOUR = 0.08;
 
 export function WhatIfScreen({ data, category, hex }: { data: AppData; category?: string; hex?: string }) {
-  const kind = CATEGORIES.find((c) => c === category && slotOf(c) !== 'ACCESSORY') ?? 'BLAZER';
+  const kind = PIECE_SLOTS.flatMap(kindsForSlot).find((k) => k === category) ?? 'BLAZER';
   const asked = /^[0-9a-f]{6}$/i.test(hex ?? '') ? (0xff000000 | parseInt(hex!, 16)) >>> 0 : null;
-  const [slot, setSlot] = useState<Slot>(slotOf(kind));
+  const [slot, setSlot] = useState<Slot>(slotOf(categoryOf(kind)));
   const [results, setResults] = useState<Map<number, WhatIf>>(new Map());
   const [failed, setFailed] = useState(false);
   const latest = useRef(data);
   latest.current = data;
-  useEffect(() => setSlot(slotOf(kind)), [kind]);
+  useEffect(() => setSlot(slotOf(categoryOf(kind))), [kind]);
   // The chosen slot is in full view, in the middle where the row allows it.
   const slots = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -62,7 +62,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.loaded, data.rev, kind, key]);
 
-  const pick = (c: Category, argb = colour) => {
+  const pick = (c: Kind, argb = colour) => {
     // Trying things out should not fill the Back history.
     history.replaceState(null, '', `#/whatif/${c}/${cssColor(argb).slice(1)}`);
     dispatchEvent(new HashChangeEvent('hashchange'));
@@ -75,7 +75,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
   // Bars compare the outfits' worth: how many, and how far above "good" they are.
   const worth = (r: WhatIf | undefined) => (r ? r.added * (r.average - GOOD_FROM + 5) : 0);
   const most = Math.max(1, ...[...results.values()].map(worth));
-  const owned = data.owned.find((i) => i.category === kind && dominantColor(i) != null && distance(dominantColor(i)!, colour) < SAME_COLOUR);
+  const owned = data.owned.find((i) => kindOf(i) === kind && dominantColor(i) != null && distance(dominantColor(i)!, colour) < SAME_COLOUR);
   const partners = (now?.goesWith ?? []).map((id) => data.items.find((i) => i.id === id)).filter((i) => i != null);
 
   if (data.loaded && data.items.length === 0)
@@ -94,7 +94,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
             {PIECE_SLOTS.map((s) => <Chip key={s} selected={s === slot} onClick={() => setSlot(s)}>{SLOT_NAME[s]}</Chip>)}
           </div>
           <div className="row wrap gap8" role="group" aria-label="Kind">
-            {categoriesForSlot(slot).map((c) => <Chip key={c} selected={c === kind} onClick={() => pick(c)}>{CATEGORY[c].displayName}</Chip>)}
+            {kindsForSlot(slot).map((c) => <Chip key={c} selected={c === kind} onClick={() => pick(c)}>{kindName(c)}</Chip>)}
           </div>
         </div>
 
