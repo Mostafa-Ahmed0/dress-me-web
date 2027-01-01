@@ -9,12 +9,12 @@ const stop = () => {
   worker = null;
 };
 let seq = 0;
-const waiting = new Map<number, { resolve: (answer: Blob | Guess | null) => void; reject: (e: Error) => void }>();
+const waiting = new Map<number, { resolve: (answer: Answer) => void; reject: (e: Error) => void }>();
 
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../worker/cutout.worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (e: MessageEvent<{ id: number; answer?: Blob | Guess | null; error?: string }>) => {
+  worker.onmessage = (e: MessageEvent<{ id: number; answer?: Answer; error?: string }>) => {
     const w = waiting.get(e.data.id);
     waiting.delete(e.data.id);
     if (e.data.error != null) w?.reject(new Error(e.data.error));
@@ -34,13 +34,14 @@ export const canCutOut = () => typeof OffscreenCanvas !== 'undefined' && typeof 
 
 /** 'sure': only if it is sure. 'anyway': its best guess. 'drawn': of a picture that an image model drew on plain white. */
 export type How = 'sure' | 'anyway' | 'drawn';
-/** What the worker is asked: the cut-out, or what is on the photo. */
-export type Ask = How | 'guess';
-function ask<T extends Blob | Guess>(photo: Blob, what: Ask): Promise<T | null> {
+/** What the worker is asked: the cut-out, what is on the photo, or a photo of each piece on it. */
+export type Ask = How | 'guess' | 'split';
+export type Answer = Blob | Guess | Blob[] | null;
+function ask<T extends Blob | Guess | Blob[]>(photo: Blob, what: Ask): Promise<T | null> {
   const id = ++seq;
   clearTimeout(rest);
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve: resolve as (answer: Blob | Guess | null) => void, reject });
+    waiting.set(id, { resolve: resolve as (answer: Answer) => void, reject });
     getWorker().postMessage({ id, photo, what });
   });
 }
@@ -48,3 +49,5 @@ function ask<T extends Blob | Guess>(photo: Blob, what: Ask): Promise<T | null> 
 export const cutOut = (photo: Blob, how: How = 'sure') => ask<Blob>(photo, how);
 /** What kind of garment is on the photo; null if none could be made out. Fails offline on first use. */
 export const guess = (photo: Blob) => ask<Guess>(photo, 'guess');
+/** A photo of each piece that lies on [photo] next to others; empty if there are not several. Fails offline on first use. */
+export const splitPhoto = async (photo: Blob) => (await ask<Blob[]>(photo, 'split')) ?? [];

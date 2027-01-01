@@ -2,8 +2,8 @@
 // Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
-import { CUTOUT_EDGE, MODEL_EDGE, agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, tidy, toAlpha, toModelInput } from '../image/cutout';
-import type { Ask, How } from '../image/cutoutClient';
+import { CUTOUT_EDGE, MODEL_EDGE, agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput } from '../image/cutout';
+import type { Answer, Ask, How } from '../image/cutoutClient';
 import { LAYER, guessKind, withLayer, type Guess } from '../image/kind';
 
 const CACHE = 'wm-cutout-1';
@@ -72,8 +72,10 @@ async function seeKind(photo: Blob): Promise<Guess | null> {
   const s = await getSession();
   const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   try {
-    const [raw, layer] = await run(s, shrink(image), [s.outputNames[0], LAYER]);
-    return guessKind(layer, raw, image.width / image.height);
+    const rgba = shrink(image);
+    const [raw, layer] = await run(s, rgba, [s.outputNames[0], LAYER]);
+    const guess = guessKind(layer, raw, image.width / image.height);
+    return guess && { ...guess, pieces: piecesOn(tidy(toAlpha(raw)), rgba).length };
   } finally {
     image.close();
   }
@@ -122,11 +124,59 @@ async function cutOut(photo: Blob, how: How): Promise<Blob | null> {
   }
 }
 
+/** Each piece that lies on the photo as a photo of its own, without its neighbours; empty if there are not several. */
+async function split(photo: Blob): Promise<Blob[]> {
+  const s = await getSession();
+  const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
+  try {
+    const rgba = shrink(image);
+    const look = async (pixels: Uint8ClampedArray) => toAlpha((await run(s, pixels, [s.outputNames[0]]))[0]);
+    const seen = await look(rgba);
+    const again = mirror(await look(mirror(rgba, 4)), 1);
+    const pieces = piecesOn(tidy(seen.map((a, i) => Math.max(a, again[i]))), rgba);
+    if (pieces.length < 2) return [];
+    const out: Blob[] = [];
+    for (const piece of pieces) {
+      const own = new Uint8ClampedArray(MODEL_EDGE * MODEL_EDGE);
+      for (const i of piece) own[i] = 255;
+      const box = garmentBox(own) ?? { left: 0, top: 0, right: 1, bottom: 1 };
+      // Room around it, or the model takes the edge of the picture for its edge.
+      const [mx, my] = [(box.right - box.left) * 0.08, (box.bottom - box.top) * 0.08];
+      const [x0, y0, x1, y1] = [Math.max(0, box.left - mx), Math.max(0, box.top - my), Math.min(1, box.right + mx), Math.min(1, box.bottom + my)];
+      const [w, h] = [(x1 - x0) * image.width, (y1 - y0) * image.height];
+      const scale = Math.min(1, PIECE_EDGE / Math.max(w, h));
+      const canvas = new OffscreenCanvas(Math.round(w * scale), Math.round(h * scale));
+      const c = canvas.getContext('2d')!;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(image, x0 * image.width, y0 * image.height, w, h, 0, 0, canvas.width, canvas.height);
+      cover(c, pieces.filter((p) => p !== piece), rgba, [x0, y0, x1, y1]);
+      out.push(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.9 }));
+    }
+    return out;
+  } finally {
+    image.close();
+  }
+}
+const PIECE_EDGE = 1600;
+/** Paints what reaches into the picture of a piece from its neighbours in the colour next to them. */
+function cover(c: OffscreenCanvasRenderingContext2D, others: number[][], rgba: Uint8ClampedArray, [x0, y0, x1, y1]: number[]) {
+  const E = MODEL_EDGE;
+  const taken = new Set(others.flat());
+  const cell = [c.canvas.width / ((x1 - x0) * E), c.canvas.height / ((y1 - y0) * E)];
+  const shown = [...taken].filter((i) => (i % E) + 1 > x0 * E && i % E < x1 * E && Math.floor(i / E) + 1 > y0 * E && Math.floor(i / E) < y1 * E);
+  if (!shown.length) return;
+  // The floor's colour: the corners of the whole photo are seldom a garment.
+  const floor = [0, E - 1, E * (E - 1), E * E - 1].filter((i) => !taken.has(i));
+  const colour = [0, 1, 2].map((k) => Math.round(floor.reduce((sum, i) => sum + rgba[i * 4 + k], 0) / Math.max(1, floor.length)));
+  c.fillStyle = `rgb(${colour.join(',')})`;
+  for (const i of shown) c.fillRect(((i % E) - 1.5 - x0 * E) * cell[0], (Math.floor(i / E) - 1.5 - y0 * E) * cell[1], cell[0] * 4, cell[1] * 4);
+}
+
 // One photo at a time: several at once would only compete for memory.
 let last: Promise<unknown> = Promise.resolve();
 self.onmessage = (e: MessageEvent<{ id: number; photo: Blob; what: Ask }>) => {
   const { id, photo, what } = e.data;
-  last = last.then((): Promise<Blob | Guess | null> => (what === 'guess' ? seeKind(photo) : cutOut(photo, what))).then(
+  last = last.then((): Promise<Answer> => (what === 'guess' ? seeKind(photo) : what === 'split' ? split(photo) : cutOut(photo, what))).then(
     (answer) => self.postMessage({ id, answer }),
     (err) => self.postMessage({ id, error: String((err as Error)?.message ?? err) }),
   );

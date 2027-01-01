@@ -128,6 +128,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Messages stay clear of the top buttons:** "Saved. Undo" slid in over Back, Sort and the others for some seconds, and a tap begun just before was lost. It now comes below them, and only its button takes taps. Found by the Safari job, which failed on it now and then.
 - **A full device** is named as such (`isFull`, `DEVICE_FULL` in `src/data/db.ts`) when adding, changing a photo, cutting out or syncing; before, it said "try again", "couldn't open that photo" or "no connection". No shop picture is asked for that could not be kept (`checkRoom`): each cost one of the day's.
 - **Copy a look** (`#/look`, `src/ui/copyLook.ts`) on the Ideas tab and for a picture shared from another app: tap the clothes on a picture of someone's outfit, and the nearest own pieces are put together. On the device, the picture is not kept. Cladwell's users save looks from Pinterest for this.
+- **Several pieces on one photo** become an item each (`piecesOn` in `src/image/cutout.ts`, `split` in the cut-out worker): laid next to each other on the bed, one photo instead of four. The background model finds them on the device; a pair of shoes stays one. Offered by itself when it sees several. Of 40 photos of single pieces none was split; of 15 pieces on four put-together photos 14 were found. Adding clothes one by one is what reviews of every wardrobe app complain about.
 
 ## Next
 

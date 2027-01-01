@@ -3,12 +3,12 @@ import { flushSync } from 'react-dom';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, type Category, type Slot } from '../../engine/model';
 import { DEVICE_FULL, getImage, isFull } from '../../data/db';
-import { changeDraft, removePieces, savePieces, setKind, setKinds, sortable, useLooking, type Arriving, type Piece } from '../batch';
+import { changeDraft, removePieces, savePieces, setKind, setKinds, sortable, splitPieces, useLooking, type Arriving, type Piece } from '../batch';
 import { noteAdded } from '../added';
 import { clearByItself } from '../clear';
 import { Chip, Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
 import { Draft } from '../draft';
-import { groups, looksLabel } from '../looks';
+import { guessOf, groups, looksLabel } from '../looks';
 import { kindLabel } from '../format';
 import { back, go, toast, usePhotoUrl, useUnsavedWork } from '../store';
 import { PhotoInputs } from './AddItem';
@@ -16,6 +16,8 @@ import { AddSteps, KindChoices, SlotChoices, StepsFooter, useSteps, whichKind } 
 import { colourAt } from './ReviewForm';
 
 const photos = (n: number) => (n === 1 ? '1 photo' : `${n} photos`);
+
+export const SPLIT_FAILED = "Couldn't look at the photo. The first time, this needs an internet connection.";
 
 /** All new photos together: tap those of one kind, say what they are, and save the lot. */
 export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; arriving: Arriving | null; onAdd: (files: File[]) => void }) {
@@ -32,6 +34,19 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
   const looking = useLooking();
   const known = sortable(open);
   const alike = groups(open);
+  const crowded = open.filter((p) => p.looks === 'several').map((p) => p.id);
+  const [splitting, setSplitting] = useState(false);
+  const split = async () => {
+    setSplitting(true);
+    setTapped([]);
+    try {
+      const whole = await splitPieces(crowded);
+      if (whole) toast(`Couldn't tell the pieces on ${photos(whole)} apart. It works best with some space between them.`);
+    } catch (e) {
+      toast(isFull(e) ? DEVICE_FULL : SPLIT_FAILED);
+    }
+    setSplitting(false);
+  };
   const allOpen = open.length > 0 && open.every((p) => picked.includes(p.id));
 
   // One that is gone or sorted meanwhile is not asked about.
@@ -72,7 +87,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
         const on = picked.includes(p.id);
         const main = p.draft.colors[0];
         const kind = p.draft.category && (p.draft.name.trim() || kindLabel(p.draft.category));
-        const guess = !kind && p.looks ? looksLabel(p.looks) : null;
+        const guess = kind || !p.looks ? null : p.looks === 'several' ? 'Several?' : looksLabel(p.looks);
         const colour = main ? nameOf(main.argb) : 'no colour found';
         return (
           <li key={p.id}>
@@ -106,6 +121,8 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
               </div>
               <button className="btn text small" onClick={() => setTapped(allOpen ? [] : open.map((p) => p.id))}>{allOpen ? 'Select none' : 'Select all'}</button>
             </div>
+            {splitting ? <p className="row center-v gap8 body-s muted" role="status"><span className="spinner small" aria-hidden="true" /> Finding the pieces…</p>
+              : crowded.length > 0 && <button className="btn tonal wide" onClick={() => void split()}><Icon name="sparkle" size={18} /> {crowded.length === 1 ? 'Split the photo with several pieces' : `Split ${crowded.length} photos with several pieces`}</button>}
             {known.size > 0
               ? <button className="btn tonal wide" onClick={sort}><Icon name="sparkle" size={18} /> Sort {photos(known.size)} for me</button>
               : looking && <p className="row center-v gap8 body-s muted" role="status"><span className="spinner small" aria-hidden="true" /> Looking at the photos…</p>}
@@ -166,7 +183,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
 
 /** The part of the wardrobe all of these look like, if the app is sure of each. */
 function sameSlot(chosen: Piece[]): Slot | null {
-  const slots = new Set(chosen.map((p) => (!p.draft.category && p.looks?.sure ? p.looks.slot : null)));
+  const slots = new Set(chosen.map((p) => (!p.draft.category && guessOf(p.looks)?.sure ? guessOf(p.looks)!.slot : null)));
   return slots.size === 1 ? [...slots][0] : null;
 }
 

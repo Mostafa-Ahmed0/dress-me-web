@@ -23,7 +23,8 @@ export function withLayer(model: Uint8Array): Uint8Array {
 }
 
 export type Seen = 'dress' | 'hat' | 'longsleeve' | 'outwear' | 'pants' | 'shirt' | 'shoes' | 'shorts' | 'skirt' | 't-shirt';
-export interface Guess { is: Seen; chance: number }
+/** [pieces]: how many lie next to each other on the photo. */
+export interface Guess { is: Seen; chance: number; pieces?: number }
 
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 let table: { scale: Float32Array; weight: Int8Array } | null = null;

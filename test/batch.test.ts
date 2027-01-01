@@ -27,10 +27,13 @@ vi.mock('../src/ui/looks', async (original) => ({
   },
 }));
 
+const apart: Record<string, string[]> = { heap: ['left', 'right'] };
+vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, splitPhoto: async (photo: Blob) => (apart[await photo.text()] ?? []).map((n) => new Blob([n])) }));
+
 import { addItem, allItems, clearAll, db, getImage } from '../src/data/db';
 import { exportBackup, importBackup } from '../src/data/backup';
 import { newItem } from '../src/engine/model';
-import { addPhotos, changeDraft, lookAtPhotos, missedText, pieces, removePieces, savePieces, setKind, setKinds, sortable, tidy } from '../src/ui/batch';
+import { addPhotos, changeDraft, lookAtPhotos, missedText, pieces, removePieces, savePieces, setKind, setKinds, sortable, splitPieces, tidy } from '../src/ui/batch';
 import { photoUrl, prunePhotoUrls } from '../src/ui/store';
 
 const files = (...names: string[]) => names.map((n) => new File(['x'], n));
@@ -46,6 +49,19 @@ describe('many photos at once', () => {
     expect(await Promise.all(pieces().map((p) => text(p.id)))).toEqual(['a', 'b']);
     expect(pieces()[0].draft).toMatchObject({ category: null, colors: [{ argb: 0xff1b2a4a }] });
     expect(await allItems()).toEqual([]);
+  });
+
+  it('a photo of several pieces makes way for one of each; one that shows a single piece stays', async () => {
+    seen.heap = seen.alone = 'several';
+    await addPhotos(files('a', 'heap', 'alone'));
+    await lookAtPhotos();
+    const several = () => pieces().filter((p) => p.looks === 'several').map((p) => p.id);
+    expect(several()).toHaveLength(2);
+    const heap = pieces()[1].id;
+    expect(await splitPieces(several())).toBe(1);
+    expect(pieces()).toHaveLength(4);
+    expect(await getImage(heap)).toBeUndefined();
+    expect(several()).toEqual([]);
   });
 
   it('photos chosen while others are still arriving join them', async () => {

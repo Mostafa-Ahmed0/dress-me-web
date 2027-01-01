@@ -4,24 +4,24 @@ import type { ClothingItem } from '../../engine/model';
 import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { forgetShared, readShared } from '../arrive';
-import { addPhotos, lookAtPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
+import { addEach, addPhotos, lookAtPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
 import { noteAdded } from '../added';
 import { clearByItself } from '../clear';
 import { Confirm, Icon, Loading, TopBar } from '../components';
 import { Draft, emptyDraft, type ItemDraft } from '../draft';
 import { titleOf } from '../format';
-import { lookAt, type Looks } from '../looks';
+import { lookAt, type Look } from '../looks';
 import { shopOn } from '../shop';
 import { useAccount } from '../../sync/account';
 import { back, goInstead, toast, useUnsavedWork, type AppData } from '../store';
-import { AddManyScreen, PieceScreen } from './AddMany';
+import { AddManyScreen, PieceScreen, SPLIT_FAILED } from './AddMany';
 import { AddSteps, StepsFooter, useSteps } from './AddSteps';
 import { CopyLookScreen } from './CopyLook';
 import { colourAt } from './ReviewForm';
 
 export const IMPORT_FAILED = "Couldn't open that photo. It may be unavailable or not an image.";
 
-type Stage = 'choose' | 'importing' | 'review' | 'saving';
+type Stage = 'choose' | 'importing' | 'splitting' | 'review' | 'saving';
 
 /** Several photos wait in a grid until they are sorted; [photo] is the one of them that is open. */
 /** [like]: the piece of which there is another one to add, in another colour. */
@@ -76,7 +76,7 @@ function Shared({ onMany, data }: { data: AppData; onMany: (files: File[]) => vo
   const choose = (w: boolean | 'look') => void (forgetShared(), setWish(w));
 
   if (files && wish === 'look') return <CopyLookScreen data={data} given={files[0]} />;
-  if (files && wish != null) return <AddOne onMany={() => undefined} wish={wish === true} photo={files[0]} />;
+  if (files && wish != null) return <AddOne onMany={() => undefined} onSplit={() => goInstead('add')} wish={wish === true} photo={files[0]} />;
   return (
     <div className="screen">
       <TopBar title="Shared picture" onBack={leave} />
@@ -96,20 +96,21 @@ function Shared({ onMany, data }: { data: AppData; onMany: (files: File[]) => vo
 }
 
 /** [wish]: for the wish list, one at a time. [photo]: there is one already. */
-function AddOne({ onMany, wish = false, photo: given, like }: { onMany: (files: File[]) => void; wish?: boolean; photo?: File; like?: ClothingItem }) {
+function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany: (files: File[]) => void; onSplit?: () => void; wish?: boolean; photo?: File; like?: ClothingItem }) {
   const [stage, setStage] = useState<Stage>(given ? 'importing' : 'choose');
   const [photo, setPhoto] = useState<ImportedPhoto | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<ItemDraft>(like ? Draft.like(like) : emptyDraft());
   const [colorsLoading, setColorsLoading] = useState(false);
   const [colorsFailed, setColorsFailed] = useState(false);
-  const [looks, setLooks] = useState<Looks | null>();
+  const [looks, setLooks] = useState<Look>();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const at = useSteps(draft, like ? 3 : 1);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const gone = useRef(false);
   const latest = useRef<ImportedPhoto>(undefined);
+  const original = useRef<File>(undefined); // larger than what is kept of it
 
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);
@@ -123,7 +124,7 @@ function AddOne({ onMany, wish = false, photo: given, like }: { onMany: (files: 
   const leave = () => back(like ? `item/${like.id}` : wish ? 'wishes' : 'wardrobe');
   // Until the photo is saved, Back leads to the question before, and asks before it drops the photo.
   const goBack = () => {
-    if (stage === 'saving') return; // finishes in a moment and moves on by itself
+    if (stage === 'saving' || stage === 'splitting') return; // finishes in a moment and moves on by itself
     if (stage === 'choose') leave();
     else if (at.step > at.first) at.previous();
     else setConfirmDiscard(true);
@@ -145,6 +146,7 @@ function AddOne({ onMany, wish = false, photo: given, like }: { onMany: (files: 
     }
     if (gone.current) return;
     latest.current = p;
+    original.current = files[0];
     setPhoto(p);
     setUrl(URL.createObjectURL(p.jpeg));
     setStage('review');
@@ -169,6 +171,18 @@ function AddOne({ onMany, wish = false, photo: given, like }: { onMany: (files: 
   const pickAt = async (x: number, y: number) => {
     const c = await colourAt(photo?.jpeg, x, y);
     if (c != null) setDraft((d) => Draft.addColor(d, c));
+  };
+
+  const split = async () => {
+    setStage('splitting');
+    try {
+      if (await addEach(original.current!)) return onSplit?.(); // the grid of new photos takes over
+      toast("Couldn't tell the pieces apart. Leave some space between them, or take a photo of each.");
+      setLooks(null);
+    } catch (e) {
+      toast(isFull(e) ? DEVICE_FULL : SPLIT_FAILED);
+    }
+    if (!gone.current) setStage('review');
   };
 
   const save = async () => {
@@ -204,12 +218,13 @@ function AddOne({ onMany, wish = false, photo: given, like }: { onMany: (files: 
             <p className="body-m muted">{like ? `Everything but the colour is filled in from ${titleOf(like)}. Just add a photo of the other one.` : wish ? 'Take a photo in the shop, or choose a picture you saved from an online shop. You then see what it would go with.' : 'One piece per photo, laid flat or hung up against a plain background, in good light. The app then takes the background away, right on this device.' + (drawn ? ' An AI then redraws the piece, and only that, as in an online shop.' : '')}</p>
             <button className="btn filled wide" onClick={() => cameraRef.current?.click()}><Icon name="camera" /> Take photo</button>
             <button className="btn tonal wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
-            {!wish && !like && <p className="body-s muted">Choose as many photos as you like. You then sort them together: all T-shirts at once, all jeans at once.</p>}
+            {!wish && !like && <p className="body-s muted">Choose as many photos as you like. You then sort them together: all T-shirts at once, all jeans at once. Quicker still: lay several pieces next to each other on one photo, with some space between them.</p>}
             {!wish && !like && <button className="btn text" onClick={() => goInstead('add/wish')}>Not yours yet? Put it on your wish list</button>}
           </div>
         )}
         {stage === 'importing' && <Loading text="Preparing photo…" />}
-        {reviewing && <AddSteps at={at} looks={looks} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
+        {stage === 'splitting' && <Loading text="Finding the pieces…" />}
+        {reviewing && <AddSteps at={at} looks={looks} onSplit={wish || like ? undefined : () => void split()} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
       </main>
       {reviewing && <StepsFooter at={at} stop={wish ? 'Save to wish list' : 'Save to wardrobe'} onStop={() => void save()} busy={stage === 'saving'} />}
       {confirmDiscard && (

@@ -247,3 +247,60 @@ export function tidy(alpha: Uint8ClampedArray, edge = MODEL_EDGE): Uint8ClampedA
   for (let i = 0; i < n; i++) if (out[i] < NONE) out[i] = 0;
   return out;
 }
+
+/** A part of the picture smaller than this, or than this share of the biggest piece, is no piece of its own. */
+const LEAST_PIECE = 0.006;
+const LEAST_SHARE = 0.12;
+/** More on one photo would each be too small. */
+export const MOST_PIECES = 12;
+
+interface Area { at: number[]; box: [number, number, number, number]; colour: number[] }
+
+/**
+ * The pieces that lie next to each other on one photo, each as its pixels, in reading order. A pair of shoes is one:
+ * two of about the same size, height and colour with little between them.
+ */
+export function piecesOn(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edge = MODEL_EDGE): number[][] {
+  const seen = (at: number[]): Area => {
+    const box: Area['box'] = [edge, edge, 0, 0];
+    const sum = [0, 0, 0];
+    for (const i of at) {
+      const [x, y] = [i % edge, Math.floor(i / edge)];
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x + 1); box[3] = Math.max(box[3], y + 1);
+      for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c];
+    }
+    const lab = new Float32Array(3);
+    const [r, g, b] = sum.map((v) => Math.round(v / at.length));
+    fromArgb(((255 << 24) | (r << 16) | (g << 8) | b) >>> 0, lab, 0);
+    return { at, box, colour: [...lab] };
+  };
+  const between = (a: Area, b: Area) => [Math.max(a.box[0], b.box[0]) - Math.min(a.box[2], b.box[2]), Math.max(a.box[1], b.box[1]) - Math.min(a.box[3], b.box[3])];
+  const isPair = (a: Area, b: Area) => {
+    const [dx, dy] = between(a, b);
+    const [small, big] = [Math.min(a.at.length, b.at.length), Math.max(a.at.length, b.at.length)];
+    const narrow = Math.min(a.box[2] - a.box[0], b.box[2] - b.box[0]);
+    const high = Math.min(a.box[3] - a.box[1], b.box[3] - b.box[1]);
+    return small > big * 0.6 && dx < narrow * 0.5 && -dy > high * 0.7 && Math.hypot(...a.colour.map((v, k) => v - b.colour[k])) < 12;
+  };
+  let found = areas((i) => alpha[i] > 127, edge).map(seen);
+  const biggest = Math.max(0, ...found.map((a) => a.at.length));
+  found = found.filter((a) => a.at.length >= Math.max(edge * edge * LEAST_PIECE, biggest * LEAST_SHARE));
+  for (let joined = true; joined;) {
+    joined = false;
+    for (let i = 0; i < found.length && !joined; i++) for (let j = i + 1; j < found.length && !joined; j++) {
+      const [dx, dy] = between(found[i], found[j]);
+      if (!(isPair(found[i], found[j]) || (dx < 0 && dy < 0 && inside(found[i], found[j])))) continue;
+      found[i] = seen([...found[i].at, ...found[j].at]);
+      found.splice(j, 1);
+      joined = true;
+    }
+  }
+  const row = edge / 4;
+  return found.sort((a, b) => Math.round((a.box[1] - b.box[1]) / row) || a.box[0] - b.box[0]).slice(0, MOST_PIECES).map((a) => a.at);
+}
+/** One lies mostly within the frame of the other, such as a belt or a part of it that the model saw apart. */
+function inside(a: Area, b: Area): boolean {
+  const size = ({ box: [x0, y0, x1, y1] }: Area) => (x1 - x0) * (y1 - y0);
+  const w = Math.min(a.box[2], b.box[2]) - Math.max(a.box[0], b.box[0]), h = Math.min(a.box[3], b.box[3]) - Math.max(a.box[1], b.box[1]);
+  return w * h > Math.min(size(a), size(b)) * 0.6;
+}

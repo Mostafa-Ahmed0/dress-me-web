@@ -1,7 +1,7 @@
 // The guess what is on a photo, from what the background remover sees (image/kind.ts), and what is made of it.
 import { describe, expect, it } from 'vitest';
 import { guessKind } from '../src/image/kind';
-import { groups, looksLabel, looksLike, looksText, sureKind, type Looks } from '../src/ui/looks';
+import { guessOf, groups, looksLabel, looksLike, looksText, sureKind, type Looks } from '../src/ui/looks';
 
 const layer = (f: (c: number, y: number, x: number) => number) => Float32Array.from({ length: 64 * 20 * 20 }, (_, i) => f(Math.floor(i / 400), Math.floor(i / 20) % 20, i % 20));
 const box = (top: number, bottom: number, left: number, right: number) =>
@@ -28,11 +28,15 @@ describe('what is made of it', () => {
     expect(looksLike({ is: 'pants', chance: 0.9 }, tan)).toEqual({ slot: 'BOTTOM', kind: null, sure: true });
   });
   it('takes trousers in denim blue for jeans', () => {
-    expect(looksLike({ is: 'pants', chance: 0.9 }, denim)?.kind).toBe('JEANS');
+    expect(guessOf(looksLike({ is: 'pants', chance: 0.9 }, denim))?.kind).toBe('JEANS');
+  });
+  it('is no guess where several pieces lie on the photo', () => {
+    expect(looksLike({ is: 'shoes', chance: 0.9, pieces: 4 }, tan)).toBe('several');
+    expect(looksLike({ is: 'shoes', chance: 0.9, pieces: 1 }, tan)).toMatchObject({ slot: 'SHOES' });
   });
   it('is kept to itself when it would often be wrong', () => {
     expect(looksLike({ is: 'skirt', chance: 0.5 }, tan)).toBeNull();
-    expect(looksLike({ is: 'skirt', chance: 0.7 }, tan)?.sure).toBe(false);
+    expect(guessOf(looksLike({ is: 'skirt', chance: 0.7 }, tan))?.sure).toBe(false);
     expect(looksLike(null, tan)).toBeNull();
   });
   it('sorts by itself only what it is sure of', () => {

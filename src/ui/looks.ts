@@ -9,6 +9,11 @@ import { kindLabel } from './format';
 /** [kind] is null where the photo only tells that it is, say, a pair of shoes. */
 export interface Looks { slot: Slot; kind: Category | null; sure: boolean }
 
+/** What the app makes of a photo: a guess, that several pieces lie on it, or nothing. */
+export type Look = Looks | 'several' | null;
+/** The guess, if there is one. */
+export const guessOf = (l: Look | undefined): Looks | null => (l && l !== 'several' ? l : null);
+
 const MEANS: Record<Seen, [Slot, Category | null]> = {
   dress: ['ONE_PIECE', 'DRESS'], hat: ['ACCESSORY', 'HAT'], longsleeve: ['TOP', null], outwear: ['OUTERWEAR', null], pants: ['BOTTOM', null],
   shirt: ['TOP', 'SHIRT'], shoes: ['SHOES', null], shorts: ['BOTTOM', 'SHORTS'], skirt: ['BOTTOM', 'SKIRT'], 't-shirt': ['TOP', 'T_SHIRT'],
@@ -17,7 +22,8 @@ const MEANS: Record<Seen, [Slot, Category | null]> = {
 const WORTH_SAYING = 0.6;
 const SURE = 0.8;
 
-export function looksLike(g: Guess | null, colours: DraftColor[]): Looks | null {
+export function looksLike(g: Guess | null, colours: DraftColor[]): Look {
+  if (g && (g.pieces ?? 1) > 1) return 'several';
   if (!g || g.chance < WORTH_SAYING) return null;
   const [slot, kind] = MEANS[g.is];
   const jeans = g.is === 'pants' && colours.length > 0 && nameOf(colours[0].argb).includes('denim');
@@ -35,14 +41,14 @@ export const looksLabel = (l: Looks) => `${l.kind ? kindLabel(l.kind) : SHORT[l.
 
 const MANY: Partial<Record<Slot, string>> = { TOP: 'Long sleeves', BOTTOM: 'Trousers', OUTERWEAR: 'Jackets', SHOES: 'Shoes' };
 /** Two or more that are surely, say, shoes, of which the user still has to say the kind. */
-export function groups(pieces: { id: string; looks?: Looks | null }[]): { name: string; ids: string[] }[] {
+export function groups(pieces: { id: string; looks?: Look }[]): { name: string; ids: string[] }[] {
   const by = new Map<Slot, string[]>();
-  for (const { id, looks } of pieces) if (looks?.sure && !looks.kind) by.set(looks.slot, [...(by.get(looks.slot) ?? []), id]);
+  for (const { id, looks: l } of pieces) for (const looks of [guessOf(l)]) if (looks?.sure && !looks.kind) by.set(looks.slot, [...(by.get(looks.slot) ?? []), id]);
   return [...by].filter(([, ids]) => ids.length > 1).map(([slot, ids]) => ({ name: MANY[slot]!, ids }));
 }
 
 /** The kind, if it may be taken without asking about each piece. */
-export const sureKind = (l: Looks | null | undefined): Category | null => (l?.sure ? l.kind : null);
+export const sureKind = (l: Look | undefined): Category | null => (guessOf(l)?.sure ? guessOf(l)!.kind : null);
 
 /** Looks at a photo on this device. Null if nothing can be said; throws if it could not look, such as offline at first. */
-export const lookAt = async (photo: Blob, colours: DraftColor[]): Promise<Looks | null> => (canCutOut() ? looksLike(await guess(photo), colours) : null);
+export const lookAt = async (photo: Blob, colours: DraftColor[]): Promise<Look> => (canCutOut() ? looksLike(await guess(photo), colours) : null);

@@ -3,14 +3,15 @@
 import { useSyncExternalStore } from 'react';
 import type { Category, ClothingItem } from '../engine/model';
 import { WAITING_KEY, addItems, dropPhotos, getImage, keepPhoto, onChange, photoSizes, readJsonValue, samePhoto, storedAlready, writeJsonValue } from '../data/db';
+import { splitPhoto } from '../image/cutoutClient';
 import { importPhoto } from '../image/photo';
 import { engine } from '../worker/client';
 import { Draft, emptyDraft, type ItemDraft } from './draft';
-import { lookAt, sureKind, type Looks } from './looks';
+import { lookAt, sureKind, type Look } from './looks';
 import { holdReload } from './reload';
 
 /** A photo waiting to become an item. [id] is the photo's, and stays so in the wardrobe. [looks]: the app's guess; null if it has none, missing until it has looked. */
-export interface Piece { id: string; draft: ItemDraft; looks?: Looks | null }
+export interface Piece { id: string; draft: ItemDraft; looks?: Look }
 export interface Arriving { done: number; of: number }
 
 let list: Piece[] = readJsonValue<Piece[]>(WAITING_KEY) ?? [];
@@ -128,6 +129,28 @@ export const setKinds = (kinds: Map<string, Category | null>) => update((l) => l
 
 export const changeDraft = (id: string, change: (d: ItemDraft) => ItemDraft) => update((l) => l.map((p) => (p.id === id ? { ...p, draft: change(p.draft) } : p)));
 export const setKind = (ids: string[], kind: Category) => update((l) => l.map((p) => (ids.includes(p.id) ? { ...p, draft: Draft.withCategory(p.draft, kind) } : p)));
+
+/** Makes a photo of its own of each piece on [photo], and adds them. False if they can't be told apart. Throws if it could not look. */
+export async function addEach(photo: Blob): Promise<boolean> {
+  const each = await splitPhoto(photo);
+  if (each.length < 2) return false;
+  const missed = await addPhotos(each.map((b, i) => new File([b], `piece-${i + 1}.jpg`, { type: 'image/jpeg' })));
+  if (missed.noRoom) throw new DOMException('', 'QuotaExceededError');
+  return true;
+}
+/** The same for photos that wait: their pieces take their place. Returns how many were left whole. */
+export async function splitPieces(ids: string[]): Promise<number> {
+  let whole = 0;
+  for (const id of ids) {
+    const photo = await getImage(id);
+    if (photo && (await addEach(photo))) await removePieces([id]);
+    else {
+      whole++;
+      update((l) => l.map((p) => (p.id === id ? { ...p, looks: null } : p)));
+    }
+  }
+  return whole;
+}
 
 export async function removePieces(ids: string[]) {
   update((l) => l.filter((p) => !ids.includes(p.id)));

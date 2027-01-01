@@ -1369,6 +1369,27 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.setViewportSize({ width: 360, height: 780 });
   });
 
+  test('several pieces on one photo become an item each', async () => {
+    // Put together from photos of "Clothing dataset small" (CC0): a top, trousers, shorts and a pair of shoes.
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByTestId('gallery-input').setInputFiles(QA('09_four_pieces.jpg'));
+    await page.getByRole('button', { name: 'Several pieces? Make an item of each' }).click({ timeout: 60_000 });
+    const toSort = page.getByRole('list', { name: 'Photos to sort' }).getByRole('button');
+    await expect(toSort).toHaveCount(4, { timeout: 60_000 });
+    await expect(page.getByText('Looking at the photos…')).toHaveCount(0, { timeout: 60_000 });
+    await shot(page, '59_one_photo_four_pieces');
+    // Among others it is found too.
+    await page.getByTestId('gallery-input').setInputFiles([QA('08_grey_tee_light.png'), QA('09_four_pieces.jpg')]);
+    await page.getByRole('button', { name: 'Split the photo with several pieces' }).click({ timeout: 60_000 });
+    await expect(page.getByText(/^1 photo was left out|photos were left out/)).toHaveCount(0);
+    await expect(toSort).toHaveCount(5, { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Select all' }).click();
+    await page.getByRole('button', { name: 'Remove 5 photos' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    await nav(page, 'Wardrobe');
+  });
+
   test('on a trip, Today knows the place and what is in the bag', async ({ browser }) => {
     const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
     const phone = await context.newPage();
