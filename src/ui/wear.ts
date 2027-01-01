@@ -68,6 +68,18 @@ export function recencyPenalty(items: ClothingItem[], stats: Map<number, WearSta
   return Math.min(MAX_PENALTY, p);
 }
 
+/** The same clothes as one day of the last week: two outfits worn lately may cost the same by piece, and then the better one came every day. */
+const SAME_OUTFIT_POINTS = 12;
+const SAME_OUTFIT_DAYS = 6;
+const clothes = (items: ClothingItem[]) => items.filter((i) => COUNTED_SLOTS.has(itemSlot(i))).map((i) => i.id);
+
+export function repeatPenalty(items: ClothingItem[], wears: WearEntry[], today: string): number {
+  const ids = clothes(items);
+  const days = wears.filter((w) => ids.length && ids.every((id) => w.itemIds.includes(id))).map((w) => daysBetween(w.date, today)).filter((d) => d >= 0);
+  const left = SAME_OUTFIT_DAYS + 1 - Math.max(1, Math.min(...days));
+  return left > 0 ? (SAME_OUTFIT_POINTS * left) / SAME_OUTFIT_DAYS : 0;
+}
+
 /**
  * [items] without those worn lately, so that a search finds outfits with the others too. Of each kind (tops, bottoms, …)
  * at least half stays, those that rested longest. What is worn today counts from tomorrow on.

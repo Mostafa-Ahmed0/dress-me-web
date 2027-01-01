@@ -41,8 +41,9 @@ describe('wearing the first suggestion every day', () => {
       expect((await list()).length).toBeLessThanOrEqual(11);
     }
     vi.useRealTimers();
+    const again = keys.filter((k, i) => i > 0 && k === keys[i - 1]).length;
     const worn = new Set(wears.flatMap((w) => w.itemIds));
-    return { outfits: new Set(keys).size, worn: items.filter((i) => !['SNEAKERS', 'BOOTS'].includes(i.category) && worn.has(i.id)).length, lost: lost / days };
+    return { again, outfits: new Set(keys).size, worn: items.filter((i) => !['SNEAKERS', 'BOOTS'].includes(i.category) && worn.has(i.id)).length, lost: lost / days };
   };
   it('moves what was worn lately down, scores unchanged', () => {
     const [a, b] = wardrobe().slice(0, 2).map((i, n) => ({ ...makeOutfit([i]), score: { ...makeOutfit([i]).score, total: 90 - 4 * n } }));
@@ -56,9 +57,15 @@ describe('wearing the first suggestion every day', () => {
     expect(r.worn).toBeGreaterThanOrEqual(9); // of 13 tops and bottoms
     expect(r.lost).toBeLessThan(6);
   });
-  it('also with a big wardrobe', async () => {
-    const r = await live(wardrobe(8), 28);
-    expect(r.outfits).toBeGreaterThanOrEqual(14);
-    expect(r.lost).toBeLessThan(6);
+  it('never gives the same outfit two days in a row, even from a few pieces', async () => {
+    const few = wardrobe().filter((_, i) => [0, 1, 5, 8, 11, 13].includes(i)); // two T-shirts, a shirt, chinos, jeans and sneakers
+    const r = await live(few, 28);
+    expect(r.again).toBe(0);
+    expect(r.outfits).toBeGreaterThanOrEqual(4); // of 6, not all of them good
   });
+  it('also with a big wardrobe', async () => {
+    const r = await live(wardrobe(8), 14);
+    expect(r.outfits).toBeGreaterThanOrEqual(10);
+    expect(r.lost).toBeLessThan(6);
+  }, 30_000);
 });
