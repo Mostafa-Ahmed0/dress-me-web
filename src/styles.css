@@ -501,6 +501,10 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .sort-label { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 2px 4px; }
 .sort-label > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
 .sort-label .swatch { flex: none; }
+.ask-photo { width: 120px; flex: none; }
+.ask-photo ~ .btn.small { align-self: center; margin: 0 -8px 0 0; }
+@media (max-height: 700px) { .ask-photo { width: 84px; } }
+.ask-photo .photo { aspect-ratio: 1; border-radius: var(--r-m); }
 .pick-item.on { background: var(--accent-soft); color: var(--on-accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .pick-check { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .pick-outfit { display: flex; gap: 4px; flex: none; min-height: 48px; padding: 4px; border: 1px solid var(--line); border-radius: 16px; background: none; cursor: pointer; }

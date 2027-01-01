@@ -1210,8 +1210,20 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByTestId('gallery-input').setInputFiles([grey, blue, await photo('#111111')]); // of which one is saved and one waits already
     await expect(page.locator('.snackbar')).toHaveText('2 photos were left out: you added them before.');
     await expect(toSort).toHaveCount(2);
+    // One after the other, each with its photo, and the next comes by itself.
+    await page.getByRole('button', { name: 'One by one' }).click();
+    const asked = page.getByRole('dialog');
+    await expect(asked).toContainText('1 of 2');
+    await expect(asked.locator('.ask-photo img')).toBeVisible();
+    await otherwise(page);
+    for (const answer of ['Bottom', 'Jeans']) await asked.getByRole('button', { name: answer, exact: true }).click();
+    await expect(asked).toContainText('2 of 2');
+    await shot(page, '56_one_by_one');
+    await asked.getByRole('button', { name: 'Skip' }).click();
+    await expect(asked).toHaveCount(0);
+    await expect(toSort).toHaveCount(1);
     await page.getByRole('button', { name: 'Select all' }).click();
-    await page.getByRole('button', { name: 'Choose kind (2)' }).click();
+    await page.getByRole('button', { name: 'Choose kind (1)' }).click();
     await otherwise(page);
     for (const answer of ['Bottom', 'Jeans']) await page.getByRole('dialog').getByRole('button', { name: answer, exact: true }).click();
     await page.getByRole('button', { name: 'Save 2 items' }).click();

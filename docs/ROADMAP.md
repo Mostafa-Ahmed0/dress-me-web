@@ -113,6 +113,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   Web only, behind `jumperAlone` in the search; what the Android app suggests is scored as before (parity tests). A cardigan or blazer still needs something under it.
 - **What is missing for a first outfit** is named from what there is ("Add a bottom, for example jeans or a skirt."), not always as the whole list (`stillNeeded`).
 - **New trousers start as smart casual** (`usualFormality`), not as part of a suit: with a T-shirt and trainers they were "much more casual" than each other. Those one has keep what they say.
+- **Many photos, one by one:** a button goes through the unsorted ones, each large above the question, and the next comes by itself: 11 taps for six pieces instead of 24.
 
 ## Next
 

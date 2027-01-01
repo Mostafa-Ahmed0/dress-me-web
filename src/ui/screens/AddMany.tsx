@@ -22,6 +22,8 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
   const [tapped, setTapped] = useState<string[]>([]);
   const [asking, setAsking] = useState<'kind' | 'remove' | null>(null);
   const [saving, setSaving] = useState(false);
+  /** The photos gone through one by one, and how many of them are done. */
+  const [round, setRound] = useState<{ ids: string[]; at: number } | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const picked = tapped.filter((id) => pieces.some((p) => p.id === id));
@@ -31,6 +33,15 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
   const known = sortable(open);
   const alike = groups(open);
   const allOpen = open.length > 0 && open.every((p) => picked.includes(p.id));
+
+  // One that is gone or sorted meanwhile is not asked about.
+  const from = (r: { ids: string[]; at: number }) => {
+    const at = r.ids.findIndex((id, k) => k >= r.at && open.some((p) => p.id === id));
+    return at < 0 ? null : { ids: r.ids, at };
+  };
+  const turn = round && from(round);
+  const onTurn = turn && open.find((p) => p.id === turn.ids[turn.at])!;
+  const nextTurn = () => setRound(turn && from({ ...turn, at: turn.at + 1 }));
 
   const save = async () => {
     setSaving(true);
@@ -91,7 +102,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
             <div className="row gap12 center-v">
               <div className="grow">
                 <h2 id="open-h" className="title-m">What are these? ({open.length})</h2>
-                <p className="body-s muted">Tap everything of one kind, then choose the kind.</p>
+                <p className="body-s muted">Tap everything of one kind and choose it, or go one by one.</p>
               </div>
               <button className="btn text small" onClick={() => setTapped(allOpen ? [] : open.map((p) => p.id))}>{allOpen ? 'Select none' : 'Select all'}</button>
             </div>
@@ -119,7 +130,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
           </section>
         )}
       </main>
-      {(picked.length > 0 || ready.length > 0) && (
+      {(picked.length > 0 || ready.length > 0 || open.length > 1) && (
         <footer className="bottom-bar">
           {picked.length > 0 ? (
             <div className="row gap8 center-v">
@@ -128,15 +139,22 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
               <button className="btn filled grow" onClick={() => setAsking('kind')}>Choose kind ({picked.length})</button>
             </div>
           ) : (
-            <button className="btn filled wide" onClick={() => void save()} disabled={saving}>
-              {saving && <span className="spinner small" aria-label="Saving" />} Save {ready.length === 1 ? '1 item' : `${ready.length} items`}
-            </button>
+            <div className="row gap8">
+              {open.length > 1 && <button className={'btn grow ' + (ready.length ? 'tonal' : 'filled')} disabled={saving} onClick={() => setRound({ ids: open.map((p) => p.id), at: 0 })}>One by one</button>}
+              {ready.length > 0 && <button className="btn filled grow" onClick={() => void save()} disabled={saving}>
+                {saving && <span className="spinner small" aria-label="Saving" />} Save {ready.length === 1 ? '1 item' : `${ready.length} items`}
+              </button>}
+            </div>
           )}
         </footer>
       )}
       {asking === 'kind' && (
         <KindSheet count={picked.length} now={pieces.find((p) => p.id === picked[0])?.draft.category ?? null} guessed={sameSlot(pieces.filter((p) => picked.includes(p.id)))} onClose={() => setAsking(null)}
           onChoose={(c) => (setKind(picked, c), setTapped([]), setAsking(null))} />
+      )}
+      {turn && onTurn && (
+        <KindSheet count={1} now={null} guessed={sameSlot([onTurn])} turn={{ id: onTurn.id, text: `${turn.at + 1} of ${turn.ids.length}`, skip: nextTurn }} onClose={() => setRound(null)}
+          onChoose={(c) => (setKind([onTurn.id], c), nextTurn())} />
       )}
       {asking === 'remove' && (
         <Confirm title={`Remove ${photos(picked.length)}?`} message="They won't be added to your wardrobe. Your phone's own photos stay as they are." confirmLabel="Remove" cancelLabel="Keep"
@@ -152,18 +170,24 @@ function sameSlot(chosen: Piece[]): Slot | null {
   return slots.size === 1 ? [...slots][0] : null;
 }
 
-/** What the chosen photos show, in the same two questions as for a single piece. [now]: what the first of them was said to be. [guessed]: the first question need not be asked. */
-function KindSheet({ count, now, guessed, onClose, onChoose }: { count: number; now: Category | null; guessed: Slot | null; onClose: () => void; onChoose: (c: Category) => void }) {
-  const [slot, setSlot] = useState<Slot | null>(guessed);
+/** What the chosen photos show, in the same two questions as for a single piece. [now]: what the first of them was said to be. [guessed]: the first question need not be asked. [turn]: one of several that are gone through. */
+function KindSheet({ count, now, guessed, turn: by, onClose, onChoose }: { count: number; now: Category | null; guessed: Slot | null; turn?: { id: string; text: string; skip: () => void }; onClose: () => void; onChoose: (c: Category) => void }) {
+  const [said, setSaid] = useState<{ of?: string; slot: Slot | null }>({ of: by?.id, slot: guessed });
+  const slot = said.of === by?.id ? said.slot : guessed; // the next photo starts anew
   const answers = useRef<HTMLDivElement>(null);
   const turn = (s: Slot | null) => {
-    flushSync(() => setSlot(s));
+    flushSync(() => setSaid({ of: by?.id, slot: s }));
     answers.current?.focus({ preventScroll: true }); // the button that had the focus is gone
   };
   const title = slot ? whichKind(slot) : count === 1 ? 'What is this?' : `What are these ${count}?`;
   return (
     <Sheet title={title} onClose={onClose}>
-      <div key={slot} ref={answers} tabIndex={-1} role="group" aria-label={title} className={'question' + (slot ? '' : ' back')}>
+      {by && <div className="row gap12 center-v">
+        <div className="ask-photo"><Photo key={by.id} imageId={by.id} alt="The photo" /></div>
+        <p className="grow muted" role="status">{by.text}</p>
+        <button className="btn text small" onClick={by.skip}>Skip</button>
+      </div>}
+      <div key={`${by?.id}-${slot}`} ref={answers} tabIndex={-1} role="group" aria-label={title} className={'question' + (slot ? '' : ' back')}>
         {slot ? <KindChoices slot={slot} chosen={now} onChoose={onChoose} /> : <SlotChoices chosen={now && CATEGORY[now].slot} onChoose={turn} />}
         {slot && <button className="btn text self-start" onClick={() => turn(null)}>Something else</button>}
       </div>
