@@ -4,17 +4,20 @@ import type { Formality, Outfit } from '../engine/model';
 import { rateOutfit } from '../data/db';
 import { toast, type AppData } from './store';
 import { byTaste, ratingOf } from './taste';
+import { seasonAt, seasonPenalty } from './season';
 import { localDay, preferFresh, recencyPenalty, wearStats } from './wear';
 
 const SHOWN = 10;
-/** With thumbs given, more outfits are fetched, so that good ones can move up and others drop off the list. */
-export const poolSize = (data: AppData) => (data.ratings.length ? 4 * SHOWN : SHOWN);
+/** With thumbs given or the season to go by, more outfits are fetched, so that good ones can move up and others drop off. */
+export const poolSize = (data: AppData, seasonal = false) => (data.ratings.length || seasonal ? 4 * SHOWN : SHOWN);
 
-export function rank(outfits: Outfit[], data: AppData, occasion: Formality | null): Outfit[] {
-  if (!data.ratings.length) return preferFresh(outfits, data.wears);
+/** [seasonal]: there is no weather to go by, so the time of year counts. */
+export function rank(outfits: Outfit[], data: AppData, occasion: Formality | null, seasonal = false): Outfit[] {
+  const season = seasonal ? seasonAt(new Date()) : null;
+  if (!data.ratings.length && !seasonal) return preferFresh(outfits, data.wears);
   const stats = wearStats(data.wears);
   const today = localDay();
-  return byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today)).slice(0, SHOWN);
+  return byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + seasonPenalty(o.items, season)).slice(0, SHOWN);
 }
 
 /** The thumbs of an outfit card. */
