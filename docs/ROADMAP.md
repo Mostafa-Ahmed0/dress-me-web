@@ -124,6 +124,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **The trip on every device** of an account, ticks included, and in the backup: in the profile as `trip`, with a time of its own so that the newest change of it wins (`applyTrip`). No migration.
 - **Another outfit for a day of the trip** (`another` in `src/engine/trip.ts`), which prefers what is packed already, or one chosen by hand; the packing list follows. Once under way, only from the bag.
 - **The trip follows the forecast** (`withForecast`, `turnedDays`): opening it fetches the weather again, and the days it no longer suits are planned again with one button. Planning again while away stays with the bag. Found by walking through a whole trip.
+- **Large text** of the phone settings (checked at one and a half times): the names of the screens are no longer cut, in the bar below and in the heading. The suitcase icon looked like a dustbin and is drawn anew.
 
 ## Next
 

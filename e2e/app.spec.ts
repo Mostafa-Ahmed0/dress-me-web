@@ -1108,6 +1108,23 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Save outfit' }).click();
   });
 
+  test('with the large text of the phone settings, the names of the screens are whole', async () => {
+    // As the phone does: every text half as large again, the boxes as they are.
+    const cut = () => page.evaluate(() => {
+      const texts = [...document.querySelectorAll<HTMLElement>('.nav-label, .topbar h1')];
+      const sizes = texts.map((e) => [parseFloat(getComputedStyle(e).fontSize), parseFloat(getComputedStyle(e).lineHeight)]);
+      texts.forEach((e, i) => { e.style.fontSize = `${sizes[i][0] * 1.5}px`; e.style.lineHeight = `${sizes[i][1] * 1.5}px`; });
+      const found = texts.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
+      if (document.documentElement.scrollWidth > innerWidth) found.push('the page is wider than the screen');
+      texts.forEach((e) => { e.style.fontSize = ''; e.style.lineHeight = ''; });
+      return found;
+    });
+    for (const tab of ['Today', 'Wardrobe', 'Plan', 'Profile']) {
+      await nav(page, tab);
+      expect(await cut(), tab).toEqual([]);
+    }
+  });
+
   test('adding on a small phone: one question on each screen, none of them needs scrolling', async () => {
     await page.setViewportSize({ width: 360, height: 640 });
     await nav(page, 'Wardrobe');
