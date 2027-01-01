@@ -60,7 +60,7 @@ const CATS = [
   ['LEGGINGS', 'Leggings', 'BOTTOM', 2, 'CASUAL'],
   ['DRESS', 'Dress', 'ONE_PIECE', 2, 'SMART_CASUAL'],
   ['JUMPSUIT', 'Jumpsuit', 'ONE_PIECE', 2, 'SMART_CASUAL'],
-  ['SWEATER', 'Jumper / sweater', 'MID_LAYER', 4, 'SMART_CASUAL'],
+  ['SWEATER', 'Jumper / pullover / sweater', 'MID_LAYER', 4, 'SMART_CASUAL'],
   ['CARDIGAN', 'Cardigan', 'MID_LAYER', 3, 'SMART_CASUAL'],
   ['HOODIE', 'Hoodie / sweatshirt', 'MID_LAYER', 3, 'CASUAL'],
   ['BLAZER', 'Blazer', 'MID_LAYER', 2, 'FORMAL'],

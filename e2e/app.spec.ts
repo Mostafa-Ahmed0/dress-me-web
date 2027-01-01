@@ -136,7 +136,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('button', { name: 'Take photo' })).toBeVisible();
     await shot(page, '05_add_item_source');
     const batch: [string, string, string, string][] = [
-      ['01_navy_jumper_light.png', 'navy', 'Mid layer', 'Jumper / sweater'],
+      ['01_navy_jumper_light.png', 'navy', 'Top', 'Jumper / pullover / sweater'],
       ['02_white_shirt_dark.png', 'white', 'Top', 'Shirt (button-up)'],
       ['03_tan_chinos_light.png', 'tan', 'Bottom', 'Chinos'],
       ['04_jeans_wood.png', 'denim blue', 'Bottom', 'Jeans'],

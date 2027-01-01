@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import {
-  CATEGORY, FORMALITIES, FORMALITY_NAME, PATTERNS, PATTERN_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoriesForSlot,
+  CATEGORY, FORMALITIES, FORMALITY_NAME, PATTERNS, PATTERN_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME,
   type Formality, type Slot,
 } from '../../engine/model';
 import { fitImage, toNormalized } from '../../image/skin';
 import { Chip, Segmented, Swatch, useDismiss } from '../components';
 import { Draft, MAX_COLORS, MAX_NAME, touch, type ItemDraft } from '../draft';
-import { warmthLabel } from '../format';
+import { kindsIn, warmthLabel } from '../format';
 import { calm } from '../motion';
 import { toast } from '../store';
 import { photoPixels } from '../../image/photo';
@@ -159,7 +159,7 @@ export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFai
         </div>
         {slot && (
           <div className="row wrap gap8" role="group" aria-label="Category">
-            {categoriesForSlot(slot).map((c) => (
+            {kindsIn(slot).map((c) => (
               <Chip key={c} selected={draft.category === c} onClick={() => onChange((d) => Draft.withCategory(d, c))}>{CATEGORY[c].displayName}</Chip>
             ))}
           </div>

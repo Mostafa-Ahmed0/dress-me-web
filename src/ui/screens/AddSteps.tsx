@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CATEGORY, PATTERNS, PATTERN_NAME, SLOTS, SLOT_NAME, categoriesForSlot, type Category, type Slot } from '../../engine/model';
+import { CATEGORY, PATTERNS, PATTERN_NAME, SLOTS, SLOT_NAME, type Category, type Slot } from '../../engine/model';
 import { Draft, type ItemDraft } from '../draft';
+import { kindsIn } from '../format';
 import { ColoursPart, FormalityPart, GarmentPhoto, NamePart, SeasonsPart, WarmthPart, WaterPart, type FormProps } from './ReviewForm';
 
 export const STEPS = 7;
 const EXAMPLES: Record<Slot, string> = {
-  TOP: 'T-shirt, shirt', BOTTOM: 'Jeans, skirt', ONE_PIECE: 'All in one', MID_LAYER: 'Jumper, hoodie', OUTERWEAR: 'Coat, jacket', SHOES: 'Sneakers, boots', ACCESSORY: 'Bag, hat, scarf',
+  TOP: 'T-shirt, pullover', BOTTOM: 'Jeans, skirt', ONE_PIECE: 'All in one', MID_LAYER: 'Pullover, blazer', OUTERWEAR: 'Coat, jacket', SHOES: 'Sneakers, boots', ACCESSORY: 'Bag, hat, scarf',
 };
 const WHICH: Record<Slot, string> = {
   TOP: 'top', BOTTOM: 'bottoms', ONE_PIECE: 'one-piece', MID_LAYER: 'mid layer', OUTERWEAR: 'outerwear', SHOES: 'shoes', ACCESSORY: 'accessory',
@@ -15,7 +16,7 @@ const WHICH: Record<Slot, string> = {
 export function useSteps(draft: ItemDraft) {
   const [step, setStep] = useState(1);
   const [slot, setSlot] = useState<Slot | null>(draft.category ? CATEGORY[draft.category].slot : null);
-  const known = !!draft.category && CATEGORY[draft.category].slot === slot;
+  const known = !!draft.category && slot != null && kindsIn(slot).includes(draft.category);
   return {
     step, slot,
     next: () => setStep((s) => Math.min(STEPS, s + 1)),
@@ -40,7 +41,7 @@ export const SlotChoices = ({ chosen, onChoose }: { chosen: Slot | null; onChoos
   <div className="choices">{SLOTS.map((s) => <Choice key={s} on={s === chosen} hint={EXAMPLES[s]} onClick={() => onChoose(s)}>{SLOT_NAME[s]}</Choice>)}</div>
 );
 export const KindChoices = ({ slot, chosen, onChoose }: { slot: Slot; chosen: Category | null; onChoose: (c: Category) => void }) => (
-  <div className="choices">{categoriesForSlot(slot).map((c) => <Choice key={c} on={c === chosen} onClick={() => onChoose(c)}>{CATEGORY[c].displayName}</Choice>)}</div>
+  <div className="choices">{kindsIn(slot).map((c) => <Choice key={c} on={c === chosen} onClick={() => onChoose(c)}>{CATEGORY[c].displayName}</Choice>)}</div>
 );
 
 /** One question about a new piece on each screen. A tap on an answer goes on by itself where there is only one to give. */

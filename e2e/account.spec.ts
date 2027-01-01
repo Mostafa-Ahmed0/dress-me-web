@@ -227,6 +227,23 @@ test.describe.serial('Accounts and sync', () => {
     await expect(one.getByRole('button', { name: 'Undo shop picture' })).toBeVisible({ timeout: 30_000 });
     await go(one, 'profile');
     await on.uncheck();
+
+    // With the switch off, and even with the whole photo on show, the piece itself offers it: what is sent is shown first.
+    await go(one, 'wardrobe');
+    await one.locator('.grid .thumb').first().click();
+    await one.getByRole('button', { name: 'Show the photo again' }).click();
+    const before = server.shop.asked.length;
+    await one.waitForTimeout(600);
+    await again.click();
+    const sheet = one.getByRole('dialog', { name: 'Make a shop picture?' });
+    await expect(sheet.getByText(/sent to Cloudflare/)).toBeVisible();
+    await expect(sheet.locator('img')).toBeVisible({ timeout: 30_000 });
+    expect(server.shop.asked).toHaveLength(before);
+    await sheet.getByRole('button', { name: 'Make it' }).click();
+    await expect(one.getByRole('button', { name: 'Undo shop picture' })).toBeVisible({ timeout: 30_000 });
+    await go(one, 'profile');
+    await expect(on).toBeChecked(); // new pieces are redrawn from now on
+    await on.uncheck();
   });
 
   test('a change made offline is uploaded by itself when back online', async () => {

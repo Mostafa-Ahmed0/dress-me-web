@@ -9,10 +9,10 @@ export type Marks = Record<string, Mark | undefined>;
 /** The next piece to draw: one without its background that has neither been drawn nor left alone. */
 export const nextToDraw = (items: ClothingItem[], hasCutout: (imageId: string) => boolean, marks: Marks) => items.find((i) => hasCutout(i.imageId) && !marks[i.imageId]);
 
-/** The piece in a few plain words. Colours drift without them. */
+/** The piece in a few plain words. Colours drift without them. (A jumper is a dress to American models.) */
 export function lookOf(item: ClothingItem): { kind: string; colour: string } {
   const names = [...new Set(item.colors.filter((c, i) => i === 0 || c.proportion >= 0.15).map((c) => nameOf(c.argb)))].slice(0, 2);
-  return { kind: shortName(item.category), colour: names.join(' and ') || 'multicoloured' };
+  return { kind: item.category === 'SWEATER' ? 'sweater' : shortName(item.category), colour: names.join(' and ') || 'multicoloured' };
 }
 
 export interface Look { l: number; a: number; b: number }

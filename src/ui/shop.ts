@@ -75,6 +75,14 @@ async function averageLook(cut: Blob) {
   return { l: sum.l / n, a: sum.a / n, b: sum.b / n };
 }
 
+/** The piece without its background, as it would be sent: to be looked at first if the app was not sure of it. */
+export async function whatIsSent(item: ClothingItem): Promise<Blob | null> {
+  const own = await getImage(cutoutId(item.imageId));
+  if (own) return own;
+  const photo = await getImage(item.imageId);
+  return photo ? cutOut(photo, true) : null;
+}
+
 type Outcome = 'made' | 'refused' | 'today' | 'gone';
 /** Throws when the service cannot be reached. */
 async function draw(item: ClothingItem): Promise<Outcome> {
