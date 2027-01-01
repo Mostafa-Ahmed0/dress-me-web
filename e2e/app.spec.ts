@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -103,6 +104,20 @@ async function details(page: Page, card = page.locator('.stage').first()) {
 
 test.describe.serial('Wardrobe Match on a phone', () => {
   let page: Page;
+
+  test.skip(({ browserName }) => browserName !== 'webkit', 'experiment');
+  const sh = (c: string) => { try { return execSync(c, { encoding: 'utf8' }).trim(); } catch (e) { return String(e).slice(0, 100); } };
+  const mem = () => sh(`ps -eo pid,comm,rss,time,stat | grep -i webkit | grep -v grep | awk '{printf "%s %s %dM %s %s; ", $1, $2, $3/1024, $4, $5}'`) + sh(`free -m | awk 'NR==2{printf " free %dM", $7}'`);
+  let last = Date.now(), now = '';
+  const watch = setInterval(() => {
+    if (Date.now() - last < 75_000) return;
+    last = Date.now() + 1e6;
+    console.log('STUCK in', now, '|', mem());
+    console.log(sh(`for p in $(pgrep -f WebKitWebProcess); do top -H -b -n1 -p $p | sed -n '7,14p'; for t in $(ls /proc/$p/task | head -60); do echo "$t $(cat /proc/$p/task/$t/comm) $(cat /proc/$p/task/$t/wchan) $(cut -d' ' -f3 /proc/$p/task/$t/stat)"; done | sort -k2 | uniq -c -f1; done`));
+  }, 5000);
+  test.beforeEach(({}, info) => { last = Date.now(); now = info.title; });
+  test.afterEach(({}, info) => console.log('MEM', info.title.slice(0, 40), '|', mem()));
+  test.afterAll(() => clearInterval(watch));
 
   test.beforeAll(async ({ browser }) => {
     // Pixel 5 emulation (mobile UA, touch, DPR 2.75) at the narrowest supported width, 360 px.

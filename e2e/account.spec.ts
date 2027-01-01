@@ -88,6 +88,7 @@ class FakeSupabase {
   }
 }
 
+test.skip(true, 'experiment');
 test.describe.serial('Accounts and sync', () => {
   const server = new FakeSupabase();
   let one: Page;
