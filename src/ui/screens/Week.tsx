@@ -9,6 +9,7 @@ import { useAccount } from '../../sync/account';
 import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
 import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit } from '../week';
+import { tripNow } from '../../data/trip';
 import { loadWeek, onlyMine, saveWeek, type StoredWeek } from '../../data/week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
@@ -208,9 +209,11 @@ export function WeekScreen({ data }: { data: AppData }) {
 export function PlannedToday({ data, weather }: { data: AppData; weather: WeatherSnapshot | null }) {
   const today = localDay();
   const week = loadWeek();
-  const items = own(week.days[today]?.itemIds, wearable(data.items));
-  const occasion = week.occasions[parseDay(today).getDay()] ?? null;
-  const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, week.days[today].itemIds, occasion]) : null,
+  const trip = tripNow(today); // what was packed for today then counts, not the week at home
+  const ids = trip ? trip.days.find((d) => d.date === today)?.itemIds : week.days[today]?.itemIds;
+  const items = ids?.length ? own(ids, wearable(data.items)) : null;
+  const occasion = trip ? trip.occasion : week.occasions[parseDay(today).getDay()] ?? null;
+  const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, ids, occasion]) : null,
     async () => makeOutfit(items!, await engine.scoreOutfit(makeOutfit(items!), { profile: data.profile, weather, targetFormality: occasion })), '');
   if (!items || outfit.state !== 'ready') return null;
   const worn = wornOutfit(data.wears, data.owned, today);
@@ -219,6 +222,6 @@ export function PlannedToday({ data, weather }: { data: AppData; weather: Weathe
   return (
     <OutfitCard outfit={o} title="Planned for today" maxCollapsed={1} rating={thumbs(o, data, occasion)}
       wornToday={wornOn(data.wears, o.items.map((i) => i.id), today) != null} onToggleWorn={() => void toggleWornToday(o, data.wears)}
-      footer={<button className="btn text small" onClick={() => go('week')}>See my week</button>} />
+      footer={<button className="btn text small" onClick={() => go(trip ? 'trip' : 'week')}>{trip ? 'See my trip' : 'See my week'}</button>} />
   );
 }

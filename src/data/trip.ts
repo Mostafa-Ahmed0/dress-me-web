@@ -10,12 +10,27 @@ export interface StoredTrip {
   days: { date: string; weather: WeatherSnapshot; itemIds: number[]; score: OutfitScore }[];
   /** Ticked off on the packing list. */
   packed: number[];
+  /** The day on which the user said not to be there (yet): everything is as at home. */
+  home?: string;
+  /** The user chose another place for the weather since. */
+  elsewhere?: boolean;
 }
 
 export function loadTrip(today: string): StoredTrip | null {
   const t = readJsonValue<StoredTrip>(TRIP_KEY);
   return t && Array.isArray(t.days) && t.days.length && t.days[t.days.length - 1].date >= today ? t : null;
 }
+/** The trip the user is on. */
+export function tripNow(today: string): StoredTrip | null {
+  const t = loadTrip(today);
+  return t && t.home !== today && t.days[0].date <= today ? t : null;
+}
+export const inBag = (t: StoredTrip, items: ClothingItem[]) => items.filter((i) => t.days.some((d) => d.itemIds.includes(i.id)));
+/** Where the weather is wanted for: where the user is on a trip, or else the saved place. Without one the device says where it is. */
+export const placeNow = (saved: GeoLocation | null | undefined, today: string): GeoLocation | null => {
+  const t = saved ? tripNow(today) : null;
+  return t && !t.elsewhere ? t.place : saved ?? null;
+};
 export const saveTrip = (t: StoredTrip) => writeJsonValue(TRIP_KEY, t);
 export const dropTrip = () => writeJsonValue(TRIP_KEY, null);
 

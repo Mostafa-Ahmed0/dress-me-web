@@ -1,8 +1,8 @@
 // A planned trip stays until it is over: what is ticked off, and what to wear each day.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { makeOutfit } from '../src/engine/model';
-import { dropTrip, loadTrip, restoreTrip, saveTrip, type StoredTrip } from '../src/data/trip';
-import { dressShoes, navyTee, jeans, weather, whiteTee } from './fixtures';
+import { dropTrip, inBag, loadTrip, tripNow, restoreTrip, saveTrip, type StoredTrip } from '../src/data/trip';
+import { dressShoes, loafers, navyTee, jeans, weather, whiteTee } from './fixtures';
 
 beforeEach(() => {
   const mem = new Map<string, string>();
@@ -38,4 +38,14 @@ it('leaves out a piece that was deleted since, and the score it had a part in', 
 it('is not broken by what cannot be read', () => {
   localStorage.setItem('wm.trip', '{"days":3}');
   expect(loadTrip('2027-01-01')).toBeNull();
+});
+it('knows when one is there, and what is in the suitcase then', () => {
+  saveTrip(trip);
+  expect(tripNow('2027-01-02')).toBeNull();
+  expect(tripNow('2027-01-03')).toEqual(trip);
+  expect(tripNow('2027-01-05')).toBeNull();
+  expect(inBag(trip, [whiteTee, navyTee, jeans, dressShoes, loafers])).toEqual([whiteTee, navyTee, jeans, dressShoes]);
+  saveTrip({ ...trip, home: '2027-01-03' }); // leaves in the evening
+  expect(tripNow('2027-01-03')).toBeNull();
+  expect(tripNow('2027-01-04')).not.toBeNull();
 });

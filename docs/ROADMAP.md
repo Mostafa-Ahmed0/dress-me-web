@@ -119,6 +119,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Same in another colour** on the page of a piece (`#/add/like/<id>`, `Draft.like`): who owns a T-shirt in three colours answers the questions once; only the photo is new, and price and note come along.
 - **One question, one device:** what cannot be cut out is asked about only where it was added (`isFromHere`); every device of the account asked the same.
 - **A planned trip stays** (`src/data/trip.ts`) until its last day is over, with what is ticked off; before, leaving the screen lost both. Plan names it, and once it has begun the outfits come before the packing list and today's can be logged as worn. On this device only.
+- **On a trip** (`tripNow`, `inBag`, `placeNow` in `src/data/trip.ts`) Today has the weather of the place, suggests only what was packed, and shows that day's outfit from the trip; "I'm not there" puts that day back to home. Before, it suggested what hung in the wardrobe at home.
 
 ## Next
 

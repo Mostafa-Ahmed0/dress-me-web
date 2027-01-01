@@ -3,6 +3,7 @@ import {
   CONDITIONS, CONDITION_NAME, FORMALITY_NAME, UNIT_SYMBOL, fromCelsius, geoLabel, isComplete, toCelsius, outfitKey, wearable,
   type Formality, type GeoLocation, type Outfit, type WeatherCondition, type WeatherSnapshot,
 } from '../../engine/model';
+import { inBag, placeNow, saveTrip, tripNow } from '../../data/trip';
 import { loadProfile, loadWeather, saveWeather, toggleSavedOutfit } from '../../data/db';
 import { localDay, toggleWornToday, wornFirst, wornOn } from '../wear';
 import { seasonAt } from '../season';
@@ -64,6 +65,9 @@ async function permissionGranted(): Promise<boolean> {
 
 export function TodayScreen({ data }: { data: AppData }) {
   const { profile } = data;
+  const today = localDay();
+  const trip = tripNow(today);
+  const here = placeNow(profile.location, today);
   const snapshot: WeatherSnapshot | null = data.weather.override ?? data.weather.fetched;
   const unit = profile.temperatureUnit;
   const [refreshing, setRefreshing] = useState(false);
@@ -77,15 +81,16 @@ export function TodayScreen({ data }: { data: AppData }) {
     const run = ++session.run;
     const p = loadProfile();
     session.latest = null;
-    session.place = placeKey(p.location);
+    const at = placeNow(p.location, localDay());
+    session.place = placeKey(at);
     setRefreshing(true);
     session.problem = null;
     session.granted = session.granted || (await permissionGranted());
     let problem: Problem | null = null;
     let fetched: WeatherSnapshot | null = null;
     try {
-      if (p.location && !useDevice) {
-        fetched = await fetchCurrent(p.location.latitude, p.location.longitude, p.location.name);
+      if (at && !useDevice) {
+        fetched = await fetchCurrent(at.latitude, at.longitude, at.name);
       } else if (session.granted || useDevice) {
         const pos = await currentPosition();
         session.granted = true;
@@ -117,11 +122,11 @@ export function TodayScreen({ data }: { data: AppData }) {
   useEffect(() => {
     if (session.decided && Date.now() - session.lastRefresh < 60000) return;
     const age = snapshot ? Date.now() - snapshot.fetchedAt : null;
-    const otherPlace = profile.location != null && snapshot?.locationName !== profile.location.name;
+    const otherPlace = here != null && snapshot?.locationName !== here.name;
     if (!snapshot || snapshot.isManualOverride || otherPlace || age == null || age > AUTO_REFRESH_AFTER_MS) refresh();
     else {
       session.decided = true;
-      session.place = placeKey(profile.location);
+      session.place = placeKey(here);
       permissionGranted().then((g) => ((session.granted = session.granted || g), rerender()));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -144,10 +149,10 @@ export function TodayScreen({ data }: { data: AppData }) {
     };
   }, [refresh]);
 
-  // The saved place changed elsewhere (sync from another device, imported backup).
-  const place = placeKey(profile.location);
+  // The saved place changed elsewhere (sync from another device, imported backup), or a trip began or ended.
+  const place = placeKey(here);
   useEffect(() => {
-    if (session.place != null && session.place !== placeKey(loadProfile().location)) refresh();
+    if (session.place != null && session.place !== placeKey(placeNow(loadProfile().location, localDay()))) refresh();
   }, [place, refresh]);
 
   const manual = snapshot?.isManualOverride === true;
@@ -156,17 +161,20 @@ export function TodayScreen({ data }: { data: AppData }) {
       : session.granted ? (session.problem && LOCATION_PROBLEMS.includes(session.problem) ? 'CITY' : 'NONE')
         : session.declined ? 'CITY' : 'ASK';
   // Until a newly chosen place has loaded (or if that failed), the cached weather is still the old place's.
-  const showsSaved = !snapshot || manual || snapshot.locationName == null || snapshot.locationName === profile.location?.name;
-  const placeLabel = profile.location && showsSaved ? geoLabel(profile.location) : snapshot?.locationName ?? null;
+  const showsSaved = !snapshot || manual || snapshot.locationName == null || snapshot.locationName === here?.name;
+  const placeLabel = here && showsSaved ? geoLabel(here) : snapshot?.locationName ?? null;
   const stale = snapshot && !snapshot.isManualOverride && (session.problem != null || now - snapshot.fetchedAt > STALE_AFTER_MS);
 
+  const leaveTripWeather = () => trip && saveTrip({ ...trip, elsewhere: true });
   const useDeviceLocation = async () => {
     setSheet('none');
+    leaveTripWeather();
     await refresh(true);
   };
   const selectCity = async (city: GeoLocation) => {
     setSheet('none');
     if (manual) clearManualOverride();
+    leaveTripWeather();
     updateProfile((x) => ({ ...x, location: city }));
     await refresh();
   };
@@ -177,14 +185,21 @@ export function TodayScreen({ data }: { data: AppData }) {
   };
 
   const ctx = { profile, weather: snapshot, targetFormality: occasion };
+  // On a trip only what is there can be worn, as long as that makes an outfit.
+  const bag = trip ? wearable(inBag(trip, data.items)) : [];
+  const packed = trip != null && stillNeeded(bag) == null;
+  const notThere = () => {
+    saveTrip({ ...trip!, home: today });
+    rerender();
+    toast('Today everything is as at home.', { label: 'Undo', run: () => (saveTrip(trip!), rerender()) });
+  };
   const [outfits, retry] = useAsync<Outfit[]>(
-    data.loaded ? `${data.rev}|${occasion}` : null,
-    () => (data.items.length ? pool(data, wearable(data.items), (from, n) => engine.outfitsForWeather(from, ctx, n), snapshot) : Promise.resolve([])),
+    data.loaded ? `${data.rev}|${occasion}|${packed}` : null,
+    () => (data.items.length ? pool(data, packed ? bag : wearable(data.items), (from, n) => engine.outfitsForWeather(from, ctx, n), snapshot) : Promise.resolve([])),
     "Couldn't build outfits right now.",
   );
   const savedKeys = new Set(data.saved.map((s) => [...s.itemIds].sort((a, b) => a - b).join('-')));
   const toggleSave = (o: Outfit) => toggleSavedOutfit(o.items.map((i) => i.id)).catch(() => toast("Couldn't update saved outfits. Please try again."));
-  const today = localDay();
   const worn = (o: Outfit) => wornOn(data.wears, o.items.map((i) => i.id), today) != null;
   const wear = { worn, toggle: (o: Outfit) => toggleWornToday(o, data.wears) };
 
@@ -258,6 +273,13 @@ export function TodayScreen({ data }: { data: AppData }) {
               </section>
             )}
             <JustAdded data={data} />
+            {trip && (
+              <p className="row center-v gap8 muted" data-testid="on-trip">
+                <Icon name="luggage" size={18} />
+                <span className="grow">{packed ? `In ${trip.place.name}: only what you packed.` : `On your trip to ${trip.place.name}.`}</span>
+                <button className="btn text nowrap" onClick={notThere}>I'm not there</button>
+              </p>
+            )}
             <FilterRow label="Occasion" chosen={occasion}>
               {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}
             </FilterRow>

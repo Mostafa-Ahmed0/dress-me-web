@@ -1266,6 +1266,39 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.setViewportSize({ width: 360, height: 780 });
   });
 
+  test('on a trip, Today knows the place and what is in the bag', async ({ browser }) => {
+    const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
+    const phone = await context.newPage();
+    await mockOpenMeteo(phone);
+    await phone.goto('./#/profile');
+    const items = ['SHIRT', 'JEANS', 'SNEAKERS', 'POLO', 'SKIRT'].map((category, k) => ({ id: k + 1, uid: `u${k}`, imageId: 'none', category, colors: [{ argb: 0xff1f3a93, proportion: 1 }], createdAt: k }));
+    await phone.getByTestId('import-input').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'wardrobe-match-backup', version: 2, exportedAt: '', profile: { onboardingComplete: true, location: { name: 'London', latitude: 51.5, longitude: -0.1 } }, items, images: {}, outfits: [], wears: [], ratings: [] })) });
+    await expect(phone.getByText(/Backup restored/)).toBeVisible();
+    await nav(phone, 'Today');
+    await expect(phone.getByTestId('condition')).toHaveText('Cloudy now');
+    await nav(phone, 'Plan');
+    await phone.getByRole('button', { name: /^Plan a trip/ }).click();
+    await phone.getByRole('button', { name: 'Plan outfits' }).click();
+    await expect(phone.getByRole('region', { name: 'Your trip' })).toBeVisible();
+    await phone.evaluate(() => { // to Rome, with one shirt, the jeans and the shoes
+      const t = JSON.parse(localStorage.getItem('wm.trip')!);
+      localStorage.setItem('wm.trip', JSON.stringify({ ...t, place: { ...t.place, name: 'Rome', latitude: 41.89, longitude: 12.48 }, days: t.days.map((d: object) => ({ ...d, itemIds: [1, 2, 3] })) }));
+    });
+    requests.length = 0;
+    await nav(phone, 'Today');
+    await expect(phone.getByTestId('on-trip')).toContainText('In Rome: only what you packed.');
+    await expect.poll(() => requests.some((u) => /latitude=41\.89/.test(u))).toBe(true);
+    await expect(phone.getByRole('main')).not.toContainText(/polo|skirt/i);
+    await expect(phone.getByRole('button', { name: 'See my trip' })).toBeVisible();
+    await shot(phone, '57_on_a_trip');
+    requests.length = 0;
+    await phone.getByRole('button', { name: "I'm not there" }).click();
+    await expect(phone.getByTestId('on-trip')).toHaveCount(0);
+    await expect.poll(() => requests.some((u) => /latitude=51\.5/.test(u))).toBe(true);
+    await expect(phone.getByRole('main')).toContainText(/polo|skirt/i);
+    await context.close();
+  });
+
   test('opened again the next morning, every screen knows the new day', async ({ browser }) => {
     const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
     const phone = await context.newPage();
