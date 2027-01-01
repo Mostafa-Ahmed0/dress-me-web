@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { FORMALITIES, FORMALITY_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
 import { PROMPT_KEY, changeItems, deleteItems, getFlag, setAway, setStored, setFavorite, setFlag, type Change } from '../../data/db';
-import { Chip, Confirm, EmptyState, Icon, ItemThumb, Loading, Sheet, TopBar, useDismiss } from '../components';
+import { Chip, Confirm, EmptyState, FilterRow, Icon, ItemThumb, Loading, Sheet, TopBar, useDismiss } from '../components';
 import { CUT_FAILED } from './ItemDetail';
 import { colorSortKey, matchesSearch, warmthLabel } from '../format';
 import { go, toast, useUnsavedWork, type AppData } from '../store';
@@ -38,6 +38,10 @@ export const showWash = () => writeUi('wm.wash', true);
 
 export function filterAndSort(all: ClothingItem[], slot: Slot | null, fav: boolean, sort: Sort): ClothingItem[] {
   const f = all.filter((i) => (slot == null || itemSlot(i) === slot) && (!fav || i.favorite));
+  return inOrder(f, sort).sort((a, b) => Number(!!a.stored) - Number(!!b.stored)); // what is put away comes last
+}
+
+function inOrder(f: ClothingItem[], sort: Sort): ClothingItem[] {
   if (sort === 'NEWEST') return f.sort((a, b) => b.createdAt - a.createdAt);
   if (sort === 'CATEGORY')
     return f.sort((a, b) => slotOrdinal(itemSlot(a)) - slotOrdinal(itemSlot(b)) || categoryOrdinal(a.category) - categoryOrdinal(b.category) || b.createdAt - a.createdAt);
@@ -74,9 +78,9 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const putAway = data.owned.filter((i) => i.stored);
   // If everything is put away, that is what there is to see.
   const put = putAway.length > 0 && (putS || !data.items.length);
-  const total = data.items.length;
   const searchable = data.owned.length >= SEARCH_FROM;
   const search = searchable ? query.trim() : '';
+  const total = (search ? data.owned : data.items).length;
   const inWash = data.items.filter((i) => i.away);
   const wash = washS && !put && inWash.length > 0;
   // A list that ran empty is left for good: the next piece to go there must not open it again.
@@ -194,7 +198,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
                 <input type="search" autoFocus={!query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your wardrobe" aria-label="Search your wardrobe" enterKeyHint="search" autoComplete="off" />
               </label>
             )}
-            <div className="tabs-row scroll-x" role="group" aria-label="Filters">
+            <FilterRow label="Filters" chosen={`${slot}|${wash}|${fav}|${put}`}>
               <Chip selected={slot == null && !wash && !fav && !put} onClick={() => (setSlot(null), setWash(false), setFav(false), setPut(false))}>All</Chip>
               {inWash.length > 0 && <Chip selected={wash} onClick={() => (setWash(!wash), setPut(false))}>In the wash ({inWash.length})</Chip>}
               {SLOTS.filter((s) => present.has(s) || s === slot).map((s) => (
@@ -202,7 +206,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
               ))}
               <Chip selected={fav} onClick={() => setFav(!fav)} >Favourites</Chip>
               {putAway.length > 0 && <Chip selected={put} onClick={() => (setPut(!put), setWash(false), setSlot(null))}>Put away ({putAway.length})</Chip>}
-            </div>
+            </FilterRow>
             {wash && !picked && <button className="btn outlined" onClick={() => void setAway(inWash.map((i) => i.id), false)}><Icon name="check" size={18} /> Everything is back from the wash</button>}
             {items.length === 0 ? (
               <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setWash(false), setPut(false), setQuery(''), setSearching(false))} />

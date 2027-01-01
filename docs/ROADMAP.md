@@ -95,6 +95,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Several pieces at once** in the wardrobe: hold one, or "Select several" in the menu, then the wash, favourites, delete, or seasons, dressiness and warmth for all of them.
 - **Put away** (`stored` on an item): clothes in storage, lent or no longer worn keep their history and saved outfits but are not counted or suggested. On the page of a piece,
   or for several under "Change". `data.items` is what is in use, `data.owned` also what is put away. Before, the only way was to delete them and lose what was worn.
+- **The filter in use stays in sight** (`FilterRow`), also after coming back; a search lists what is put away last.
 - **"Wear this" says what it is for** the first three times (asked by the user).
 
 ## Next

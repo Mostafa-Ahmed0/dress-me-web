@@ -360,6 +360,21 @@ export function Chip({ selected, onClick, children, icon }: { selected?: boolean
   );
 }
 
+/** Filters in a row that scrolls. The one chosen is moved into view, or a list could look short without a reason. */
+export function FilterRow({ label, chosen, children }: { label: string; chosen: unknown; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = row.current!;
+    const chip = [...el.querySelectorAll<HTMLElement>('.chip.selected')].at(-1);
+    if (!chip) return;
+    const [r, c] = [el.getBoundingClientRect(), chip.getBoundingClientRect()];
+    const edge = 20; // as at the sides of the page
+    if (c.left < r.left + edge) el.scrollLeft += c.left - r.left - edge;
+    else if (c.right > r.right - edge) el.scrollLeft += c.right - r.right + edge;
+  }, [chosen]);
+  return <div ref={row} className="tabs-row scroll-x" role="group" aria-label={label}>{children}</div>;
+}
+
 export function Segmented<T extends string>({ options, value, onChange, label }: { options: [T, string][]; value: T | null; onChange: (v: T) => void; label: string }) {
   // As in any radio group: Tab reaches one option, the arrow keys move between them.
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

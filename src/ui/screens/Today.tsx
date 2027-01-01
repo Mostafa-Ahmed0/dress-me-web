@@ -14,7 +14,7 @@ import {
   rainLabel, searchCities, setManualOverride,
 } from '../../data/weather';
 import { engine } from '../../worker/client';
-import { Chip, Icon, InfoCard, InstallCard, Loading, OutfitStage, Sheet, Skeleton, TopBar } from '../components';
+import { Chip, FilterRow, Icon, InfoCard, InstallCard, Loading, OutfitStage, Sheet, Skeleton, TopBar } from '../components';
 import { freshness, temperature } from '../format';
 import { roomColour, useTint } from '../motion';
 import { go, toast, updateProfile, useAsync, type AppData } from '../store';
@@ -256,9 +256,9 @@ export function TodayScreen({ data }: { data: AppData }) {
                 </div>
               </section>
             )}
-            <div className="tabs-row scroll-x" role="group" aria-label="Occasion">
+            <FilterRow label="Occasion" chosen={occasion}>
               {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}
-            </div>
+            </FilterRow>
             <OutfitsSection data={data} state={outfits} retry={retry} savedKeys={savedKeys} toggleSave={toggleSave} wear={wear} occasion={occasion} />
             {noWeather}
             <PlannedToday data={data} weather={snapshot} />

@@ -985,12 +985,26 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByTestId('import-input').setInputFiles({ name: 'big.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'wardrobe-match-backup', version: 2, exportedAt: '', profile: { onboardingComplete: true }, items, images: {}, outfits: [], wears: [], ratings: [] })) });
     await page.getByRole('alertdialog').getByRole('button', { name: 'Replace' }).click();
     await expect(page.getByText(/Backup restored: 48 items/)).toBeVisible();
+    const phone = page.viewportSize()!;
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page.getByRole('searchbox', { name: 'Search your wardrobe' }).fill('red jeans');
     await expect(page.getByText('1 of 48 items')).toBeVisible();
     await page.getByRole('button', { name: 'Search', exact: true }).click(); // closing it shows everything again
     await expect(page.getByText('48 items', { exact: true })).toBeVisible();
+    // The filter in use can be seen, also after coming back: the row has more than fits.
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await filters.getByRole('button', { name: 'Shoes' }).click();
+    await nav(page, 'Plan');
+    await nav(page, 'Wardrobe');
+    await expect(filters.getByRole('button', { name: 'Shoes' })).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 320, height: 700 });
+    await filters.getByRole('button', { name: 'Favourites' }).click();
+    await nav(page, 'Plan');
+    await nav(page, 'Wardrobe');
+    await expect(filters.getByRole('button', { name: 'Favourites' })).toBeInViewport({ ratio: 1 });
+    await filters.getByRole('button', { name: 'All' }).click();
+    await page.setViewportSize(phone);
     await nav(page, 'Plan');
     await page.getByRole('button', { name: 'Put your own outfit together' }).click();
     const pieces = page.locator('.pick-item');
