@@ -1029,8 +1029,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByLabel('What is it for? (optional)')).toHaveValue("Anna's wedding");
     // It is moved to next week: then it is in the week, with its name.
     await page.getByLabel('Which day?').fill(await day(3));
+    await page.evaluate(() => { // what shows between saving and leaving the screen
+      const seen = ((window as never as { seen: string[] }).seen = []) as string[];
+      new MutationObserver(() => { if (document.querySelector('.screen[role=alert]')) seen.push('error'); }).observe(document.body, { childList: true, subtree: true });
+    });
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(row).toBeVisible();
+    expect(await page.evaluate(() => (window as never as { seen: string[] }).seen)).toEqual([]);
     await page.getByRole('button', { name: /^(See|Plan) my week$/ }).click();
     const fourth = page.getByTestId('week-day').nth(3);
     await expect(fourth).toContainText("Anna's wedding");

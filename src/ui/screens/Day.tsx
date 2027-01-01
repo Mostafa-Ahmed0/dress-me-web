@@ -17,13 +17,17 @@ export const longDay = (date: string) => parseDay(date).toLocaleDateString(undef
 export function DayScreen({ data, given }: { data: AppData; given?: string }) {
   const today = localDay();
   const [first, last] = [addDays(today, 1), addDays(today, YEAR)];
-  const [was] = useState(() => (given && given >= today && loadWeek().days[given]?.mine ? given : null));
+  // As it was when this opened: it may be moved, removed or taken back on another device while this is still on the screen.
+  const [[was, planIds, wasCalled]] = useState((): [string | null, number[], string] => {
+    const w = loadWeek(), d = given && given >= today ? w.days[given] : undefined;
+    return d?.mine ? [given!, d.itemIds, w.names?.[given!] ?? ''] : [null, [], ''];
+  });
   const [date, setDate] = useState(was ?? addDays(today, 14));
-  const [name, setName] = useState((was && loadWeek().names?.[was]) || '');
+  const [name, setName] = useState(wasCalled);
   const [occasion, setOccasion] = useState<Formality | null>(null);
   const [choosing, setChoosing] = useState(false);
   const items = data.items;
-  const now = was ? loadWeek().days[was].itemIds.map((id) => items.find((i) => i.id === id)).filter((i) => i != null) : [];
+  const now = planIds.map((id) => items.find((i) => i.id === id)).filter((i) => i != null);
   const ctx = { profile: data.profile, weather: null, targetFormality: occasion };
   const [planned] = useAsync<Outfit>(now.length ? JSON.stringify([data.rev, was]) : null, async () => makeOutfit(now, await engine.scoreOutfit(makeOutfit(now), ctx)), '');
   // What was worn lately does not matter by then, but the time of year does.
@@ -34,20 +38,19 @@ export function DayScreen({ data, given }: { data: AppData; given?: string }) {
 
   const keep = (itemIds: number[] | null) => {
     let w = loadWeek();
-    const ids = itemIds ?? (was ? w.days[was]?.itemIds : null);
-    if (!ids?.length) return;
+    const ids = itemIds ?? planIds;
+    if (!ids.length) return;
     if (was && was !== date) w = unplanDay(w, was);
     saveWeek(planDay(w, date, ids, name), today);
     back('plan'); // where it is listed
   };
   const remove = () => {
-    const before = loadWeek();
-    saveWeek(unplanDay(before, was!), today);
-    const undo = () => saveWeek(planDay(loadWeek(), was!, before.days[was!].itemIds, before.names?.[was!]), today);
+    saveWeek(unplanDay(loadWeek(), was!), today);
+    const undo = () => saveWeek(planDay(loadWeek(), was!, planIds, wasCalled), today);
     addEventListener('hashchange', () => toast('Removed from your plan.', { label: 'Undo', run: undo }), { once: true }); // a message belongs to the screen it is raised on
     back('plan');
   };
-  const changed = was != null && (was !== date || name.trim() !== (loadWeek().names?.[was] ?? ''));
+  const changed = was != null && (was !== date || name.trim() !== wasCalled);
 
   return (
     <div className="screen">
