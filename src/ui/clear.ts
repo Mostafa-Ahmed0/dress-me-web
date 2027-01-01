@@ -5,7 +5,7 @@ import type { ClothingItem } from '../engine/model';
 import { getFlag, getImage, readJsonValue, setFlag, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { holdReload } from './reload';
-import { addedHere, askAbout, drawShopPictures, forgetRefusal, olderPieces, setShopOn } from './shop';
+import { addedHere, askAbout, drawShopPictures, forgetRefusal, isFromHere, olderPieces, setShopOn } from './shop';
 import { changeCutout, hasCutout } from './store';
 
 const KEPT_KEY = 'wm.photosAsTheyAre';
@@ -114,7 +114,7 @@ async function work(): Promise<Job> {
         job!.made++;
       } else if (photo && !cut) {
         keepPhotos([id]);
-        askAbout(id);
+        if (isFromHere(id)) askAbout(id); // the other devices of the account would ask the same
       }
       job!.done++;
       tell();
@@ -149,6 +149,7 @@ export function olderOnes(items: ClothingItem[]): ClothingItem[] {
 export async function drawOlder(items: ClothingItem[]): Promise<void> {
   setShopOn(true);
   const open = items.filter((i) => !hasCutout(i.imageId));
+  addedHere(open.map((i) => i.imageId)); // as good as: it was wanted here
   if (open.length) await clearBackgrounds(open);
 }
 export const setByItself = (on: boolean) => setFlag(OFF_KEY, !on);

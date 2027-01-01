@@ -39,6 +39,7 @@ export function shopSince(): number {
 /** Pieces whose photo was taken with this device. The others are left to the device they came from, or both would draw them. */
 const here = () => readJsonValue<string[]>(HERE_KEY) ?? [];
 export const addedHere = (imageIds: string[]) => writeJsonValue(HERE_KEY, [...new Set([...here(), ...imageIds])]);
+export const isFromHere = (imageId: string) => here().includes(imageId);
 /** That device may have been closed in the middle of it. */
 const LEAVE_MS = 60 * 60_000;
 const ours = (i: ClothingItem, mine = here()) => mine.includes(i.imageId) || Date.now() - i.createdAt > LEAVE_MS;
