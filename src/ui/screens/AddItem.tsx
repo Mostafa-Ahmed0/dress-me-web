@@ -4,11 +4,14 @@ import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { forgetShared, readShared } from '../arrive';
 import { addPhotos, lookAtPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
+import { noteAdded } from '../added';
 import { clearByItself } from '../clear';
 import { Confirm, Icon, Loading, TopBar } from '../components';
 import { Draft, emptyDraft, type ItemDraft } from '../draft';
 import { lookAt, type Looks } from '../looks';
-import { back, go, goInstead, toast, useUnsavedWork } from '../store';
+import { shopOn } from '../shop';
+import { useAccount } from '../../sync/account';
+import { back, goInstead, toast, useUnsavedWork } from '../store';
 import { AddManyScreen, PieceScreen } from './AddMany';
 import { AddSteps, StepsFooter, useSteps } from './AddSteps';
 import { colourAt } from './ReviewForm';
@@ -168,14 +171,15 @@ function AddOne({ onMany, wish = false, photo: given }: { onMany: (files: File[]
       if (gone.current) return;
       setStage('choose');
       if (wish) return goInstead(`item/${id}`); // Back leads to the wish list
-      history.replaceState(null, '', '#/wardrobe');
-      go(`item/${id}`);
+      noteAdded([id]);
+      goInstead('today');
     } catch {
       setStage('review');
       toast("Couldn't save the item. Please try again.");
     }
   };
 
+  const drawn = useAccount().user != null && shopOn(); // said before, not after
   const reviewing = stage === 'review' || stage === 'saving';
 
   return (
@@ -188,7 +192,7 @@ function AddOne({ onMany, wish = false, photo: given }: { onMany: (files: File[]
           <div className="source-chooser">
             <Icon name="camera" size={64} className="primary" />
             <h2 className="headline-s">{wish ? 'Add to your wish list' : 'Add clothes'}</h2>
-            <p className="body-m muted">{wish ? 'Take a photo in the shop, or choose a picture you saved from an online shop. You then see what it would go with.' : 'One piece per photo, laid flat or hung up against a plain background, in good light. The app then takes the background away, right on this device.'}</p>
+            <p className="body-m muted">{wish ? 'Take a photo in the shop, or choose a picture you saved from an online shop. You then see what it would go with.' : 'One piece per photo, laid flat or hung up against a plain background, in good light. The app then takes the background away, right on this device.' + (drawn ? ' An AI then redraws the piece, and only that, as in an online shop.' : '')}</p>
             <button className="btn filled wide" onClick={() => cameraRef.current?.click()}><Icon name="camera" /> Take photo</button>
             <button className="btn tonal wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
             {!wish && <p className="body-s muted">Choose as many photos as you like. You then sort them together: all T-shirts at once, all jeans at once.</p>}

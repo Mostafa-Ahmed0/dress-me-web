@@ -14,6 +14,7 @@ import {
   rainLabel, searchCities, setManualOverride,
 } from '../../data/weather';
 import { engine } from '../../worker/client';
+import { JustAdded } from './JustAdded';
 import { Chip, FilterRow, Icon, InfoCard, InstallCard, Loading, OutfitStage, Sheet, Skeleton, TopBar } from '../components';
 import { freshness, temperature } from '../format';
 import { roomColour, useTint } from '../motion';
@@ -256,6 +257,7 @@ export function TodayScreen({ data }: { data: AppData }) {
                 </div>
               </section>
             )}
+            <JustAdded data={data} />
             <FilterRow label="Occasion" chosen={occasion}>
               {OCCASIONS.map(([label, f]) => <Chip key={label} selected={occasion === f} onClick={() => setOccasion(f)}>{label}</Chip>)}
             </FilterRow>

@@ -15,7 +15,7 @@ import { noteParts } from '../note';
 import { costPerWear, parsePrice, showMoney } from '../worth';
 import { accountsConfigured, useAccount } from '../../sync/account';
 import { useWorth, worthText } from './Wishes';
-import { backToPhoto, drawOne, drawShopPictures, forgetShopPicture, setShopOn, shopMark, shopOn, useDrawing, whatIsSent, type Sent } from '../shop';
+import { backToPhoto, allowWhole, drawOne, drawShopPictures, forgetShopPicture, setShopOn, shopMark, shopOn, useDrawing, whatIsSent, type Sent } from '../shop';
 import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, type ItemDraft } from '../draft';
 import { ReviewForm, colourAt } from './ReviewForm';
@@ -345,13 +345,14 @@ function ShopPicture({ item }: { item: ClothingItem }) {
   const clearing = useClearing();
   const has = hasCutout(item.imageId);
   if (!accountsConfigured || !canCutOut() || isMade(item)) return null;
-  const make = async (sent: Sent | null) => {
+  const make = async (sent: Sent | null, always = false) => {
     setAsking(false);
+    if (always) allowWhole();
     setBusy(true);
     try {
       const what = sent ?? (await whatIsSent(item));
       const outcome = what ? await drawOne(item, what) : 'gone';
-      if (outcome === 'made') setShopOn(true);
+      if (outcome === 'made' && !shopOn()) setShopOn(true);
       if (outcome === 'refused') toast('The shop picture did not look like your piece. Your own picture stays.');
       if (outcome === 'today') toast('No more shop pictures today. Try again tomorrow.');
     } catch {
@@ -371,14 +372,15 @@ function ShopPicture({ item }: { item: ClothingItem }) {
   return (
     <>
       <button className="btn outlined" onClick={start} disabled={drawing.left > 0}><Icon name="sparkle" size={18} /> Make a shop picture</button>
-      {asking && <AskShopPicture item={item} onMake={(sent) => void make(sent)} onClose={() => setAsking(false)} />}
+      {asking && <AskShopPicture item={item} onMake={(sent, always) => void make(sent, always)} onClose={() => setAsking(false)} />}
     </>
   );
 }
 
 const isMade = (item: ClothingItem) => hasCutout(item.imageId) && shopMark(item) === 'made';
 
-function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; onMake: (sent: Sent) => void; onClose: () => void }) {
+/** [onMake] gets what is sent, and whether whole photos may be sent without asking from now on. */
+export function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; onMake: (sent: Sent, always: boolean) => void; onClose: () => void }) {
   const [sent, setSent] = useState<Sent | null>();
   const [url, setUrl] = useState('');
   useEffect(() => {
@@ -400,9 +402,11 @@ function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; onMake:
         {url ? <img src={url} alt={sent?.whole ? 'Your photo' : 'Your piece without its background'} /> : sent === undefined ? <span className="spinner" aria-hidden="true" /> : <p className="body-m muted">Couldn't get the picture ready. Check your connection and try again.</p>}
       </div>
       <p className="body-m muted">An AI redraws your piece as in an online shop. Only what you see here is sent to Cloudflare. Your own photo is kept.</p>
-      {sent?.whole && <p className="body-m">The app can't cut this piece out cleanly, so this time the whole photo is sent, with what is around the piece.</p>}
-      <p className="body-m muted">Your other pieces and new ones follow by themselves, but only without their background. You can switch this off in your profile.</p>
-      <button className="btn filled" disabled={!sent} onClick={() => onMake(sent!)}>{sent?.whole ? 'Send the photo' : 'Make it'}</button>
+      {sent?.whole && <p className="body-m">The app can't cut this piece out cleanly, so the whole photo is sent, with what is around the piece.</p>}
+      {sent?.whole
+        ? <button className="btn filled" onClick={() => onMake(sent, true)}>Send it, and don't ask again</button>
+        : <p className="body-m muted">New pieces follow by themselves, but only without their background. You can switch this off in your profile.</p>}
+      <button className={'btn ' + (sent?.whole ? 'outlined' : 'filled')} disabled={!sent} onClick={() => onMake(sent!, false)}>{sent?.whole ? 'Send only this one' : 'Make it'}</button>
     </Sheet>
   );
 }

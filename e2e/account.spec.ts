@@ -111,7 +111,7 @@ test.describe.serial('Accounts and sync', () => {
     for (const _ of [4, 5, 6, 7]) await p.getByRole('button', { name: 'Next' }).click();
     await p.getByLabel('Name (optional)').fill(name);
     await p.getByRole('button', { name: 'Save to wardrobe' }).click();
-    await expect(p.getByRole('button', { name: 'Edit item' })).toBeVisible();
+    await expect(p.getByRole('region', { name: 'Just added' })).toContainText(`${name} added`);
   }
   async function signIn(p: Page, password = PASSWORD) {
     await go(p, 'account');
@@ -187,19 +187,24 @@ test.describe.serial('Accounts and sync', () => {
     for (const p of [one, two]) await expect(p.locator('.thumb .cutout img')).toHaveCount(2, { timeout: 60_000 });
   });
 
-  test('shop-style pictures: only when asked for, of the piece without the room, and with a way back', async () => {
+  test('shop-style pictures: by themselves for what is added, of the piece without the room, and with a way back', async () => {
     test.slow();
     await go(one, 'wardrobe');
     await expect.poll(() => one.locator('.grid .cutout img').count(), { timeout: 60_000 }).toBeGreaterThan(0);
-    expect(server.shop.asked).toHaveLength(0);
+    // Nobody has to look for a switch: a piece is added, and its picture follows.
+    await expect.poll(() => one.evaluate(() => document.querySelectorAll('.spinner').length), { timeout: 60_000 }).toBe(0);
+    await go(one, 'add');
+    await expect(one.getByText(/An AI then redraws the piece, and only that/)).toBeVisible(); // said before, not after
+    const first = server.shop.asked.length;
+    await add(one, 'Shop tee');
+    await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Making the shop picture', { timeout: 60_000 });
+    await expect.poll(() => server.shop.asked.length, { timeout: 30_000 }).toBeGreaterThan(first);
+    await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Your outfits below', { timeout: 60_000 });
     await go(one, 'profile');
     const on = one.getByRole('switch', { name: /Shop-style pictures/ });
-    await expect(one.getByText(/sent to Cloudflare/)).toBeVisible(); // said before, not after
-    await on.check();
-    await expect(one.getByText(/Drawing, \d/)).toBeVisible();
-    await expect.poll(() => server.shop.asked.length, { timeout: 30_000 }).toBeGreaterThan(0);
-    await expect(one.getByText(/Drawing, \d/)).toHaveCount(0, { timeout: 60_000 });
-    const sent = server.shop.asked[0];
+    await expect(on).toBeChecked();
+    await expect(one.getByText(/sent to Cloudflare/)).toBeVisible();
+    const sent = server.shop.asked[first];
     expect(sent.startsWith('Bearer ')).toBe(true);
     expect(sent).toContain('t-shirt');
     expect(sent.length).toBeLessThan(600_000);
@@ -254,6 +259,27 @@ test.describe.serial('Accounts and sync', () => {
     await expect(one.getByRole('button', { name: 'Undo shop picture' })).toBeVisible({ timeout: 30_000 });
     await go(one, 'profile');
     await expect(on).toBeChecked(); // new pieces are redrawn from now on
+
+    // A piece that cannot be cut out: the home page asks for its whole photo, and sends nothing before.
+    const whole = server.shop.asked.length;
+    await one.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open('wardrobe-match'); q.onsuccess = () => r(q.result); });
+      const items = await new Promise<{ imageId: string; id: number }[]>((r) => { const q = db.transaction('items').objectStore('items').getAll(); q.onsuccess = () => r(q.result); });
+      localStorage.setItem('wm.shopAsk', JSON.stringify([items[0].imageId]));
+      const tx = db.transaction(['images', 'items'], 'readwrite');
+      tx.objectStore('images').delete('cut:' + items[0].imageId);
+      tx.objectStore('items').put({ ...items[0], shopAt: 0 });
+      await new Promise((r) => (tx.oncomplete = r));
+      localStorage.setItem('wm.photosAsTheyAre', JSON.stringify([items[0].imageId]));
+    });
+    await one.reload();
+    await go(one, 'today');
+    const card = one.getByRole('region', { name: 'Just added' });
+    await expect(card).toContainText('A shop picture needs the whole photo');
+    expect(server.shop.asked).toHaveLength(whole);
+    await card.getByRole('button', { name: 'Close' }).click();
+    await expect(card).toHaveCount(0);
+    await go(one, 'profile');
     await on.uncheck();
   });
 
@@ -263,9 +289,9 @@ test.describe.serial('Accounts and sync', () => {
     await go(one, 'account');
     await expect(one.getByTestId('sync-status')).toContainText('Offline', { timeout: 10_000 });
     await one.context().setOffline(false);
-    await expect.poll(() => server.tables.get('items')!.size).toBe(3);
+    await expect.poll(() => server.tables.get('items')!.size).toBe(4);
     await sync(two);
-    await expect(two.getByText('3 items', { exact: true })).toBeVisible();
+    await expect(two.getByText('4 items', { exact: true })).toBeVisible();
   });
 
   test('signing out warns before it loses changes that could not be uploaded', async () => {
@@ -278,7 +304,7 @@ test.describe.serial('Accounts and sync', () => {
     await expect(two.getByTestId('account-email')).toBeVisible();
     server.down = false;
     await sync(two);
-    expect(server.tables.get('items')!.size).toBe(4);
+    expect(server.tables.get('items')!.size).toBe(5);
   });
 
   test('signing out can empty this device, and signing in brings everything back', async () => {
@@ -291,7 +317,7 @@ test.describe.serial('Accounts and sync', () => {
     await signIn(two);
     await expect(two.getByTestId('sync-status')).toContainText(/Synced \d/);
     await go(two, 'wardrobe');
-    await expect(two.getByText('4 items', { exact: true })).toBeVisible();
+    await expect(two.getByText('5 items', { exact: true })).toBeVisible();
   });
 
   test('deleting the account empties the server; the other device says so and keeps its wardrobe', async () => {
@@ -307,7 +333,7 @@ test.describe.serial('Accounts and sync', () => {
     await two.getByRole('button', { name: 'Sync now' }).click();
     await expect(two.getByTestId('account-deleted')).toBeVisible();
     await go(two, 'wardrobe');
-    await expect(two.getByText('4 items', { exact: true })).toBeVisible();
+    await expect(two.getByText('5 items', { exact: true })).toBeVisible();
   });
 
   test('an expired email link is explained', async () => {

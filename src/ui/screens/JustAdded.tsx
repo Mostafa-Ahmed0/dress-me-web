@@ -1,0 +1,82 @@
+// On the home page after adding clothes: that they are there, that outfits with them are ready, and how their picture is doing.
+import { useState } from 'react';
+import { itemSlot, type ClothingItem } from '../../engine/model';
+import { canCutOut } from '../../image/cutoutClient';
+import { accountsConfigured, useAccount } from '../../sync/account';
+import { forgetAdded, useAdded } from '../added';
+import { useClearing } from '../clear';
+import { Icon, Photo } from '../components';
+import { titleOf } from '../format';
+import { allowWhole, drawOne, drawShopPictures, shopMark, shopOn, stopAsking, toAsk, useDrawing, type Sent } from '../shop';
+import { go, hasCutout, toast, type AppData } from '../store';
+import { AskShopPicture } from './ItemDetail';
+
+export function JustAdded({ data }: { data: AppData }) {
+  const ids = useAdded();
+  const acct = useAccount();
+  const clearing = useClearing();
+  const drawing = useDrawing();
+  const [asking, setAsking] = useState<ClothingItem | null>(null);
+  const [busy, setBusy] = useState(false);
+  const added = data.items.filter((i) => ids.includes(i.id));
+  const wanted = accountsConfigured && canCutOut() && shopOn();
+  const open = wanted && acct.user ? toAsk(data.items).filter((i) => !hasCutout(i.imageId)) : [];
+  // Those that wait for an answer are shown again after the app was closed.
+  const shown = added.length ? added : open;
+  if (!shown.length) return null;
+
+  const ask = open.find((i) => shown.includes(i));
+  const waiting = added.some((i) => !hasCutout(i.imageId) && !open.includes(i));
+  const one = shown.length === 1 ? shown[0] : null;
+  let status: string, working = false;
+  if (busy || (drawing.left > 0 && added.some((i) => !shopMark(i)))) [status, working] = ['Making the shop picture. Only the piece is sent to Cloudflare; you can switch it off in your profile.', true];
+  else if (clearing && waiting) [status, working] = ['Taking the background away…', true];
+  else if (ask) status = `The app couldn't cut ${one ? 'it' : `${open.length === 1 ? 'one piece' : `${open.length} pieces`}`} out. A shop picture needs the whole photo.`;
+  else if (wanted && !acct.user) status = 'Sign in, and your clothes get pictures as in a shop by themselves.';
+  else if (drawing.stopped === 'today') status = 'No more shop pictures today. The rest follow when you open the app tomorrow.';
+  else if (drawing.stopped === 'failed') status = "Couldn't reach the service for shop pictures. It goes on the next time you open the app.";
+  else if (added.some((i) => shopMark(i) === 'refused')) status = "The shop picture didn't look like your piece, so your own picture stays.";
+  else status = 'Your outfits below already count with what is new.';
+
+  const signIn = !ask && wanted && !acct.user;
+  const matched = added.length > 0 && one != null && itemSlot(one) !== 'ACCESSORY';
+  const buttons = signIn || matched || (ask && !busy);
+  const close = () => {
+    stopAsking(open.map((i) => i.imageId));
+    forgetAdded();
+  };
+  const make = async (item: ClothingItem, sent: Sent, always: boolean) => {
+    setAsking(null);
+    setBusy(true);
+    try {
+      if (always) allowWhole();
+      const outcome = await drawOne(item, sent);
+      if (outcome === 'refused') toast('The shop picture did not look like your piece. Your own picture stays.');
+      if (outcome === 'today') toast('No more shop pictures today. Try again tomorrow.');
+      if (always) void drawShopPictures();
+    } catch {
+      toast("Couldn't reach the service for shop pictures. Try again later.");
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="card tonal just-added" aria-label="Just added">
+      <div className="row gap12">
+        {one
+          ? <button className="plain" aria-label={`Open ${titleOf(one)}`} onClick={() => go(`item/${one.id}`)}><Photo imageId={one.imageId} alt="" className="mini-thumb" /></button>
+          : <Photo imageId={shown[0].imageId} alt="" className="mini-thumb" />}
+        <div className="grow col gap4">
+          <h2 className="title-m">{one ? titleOf(one) : `${shown.length} pieces`}{added.length ? ' added' : ''}</h2>
+          <p className="body-s muted row gap8" role="status">{working && <span className="spinner small" aria-hidden="true" />}<span>{status}</span></p>
+        </div>
+        <button className="icon-btn" aria-label="Close" onClick={close}><Icon name="close" /></button>
+      </div>
+      {buttons && <div className="row wrap">
+        {ask && !busy && <button className="btn text small" onClick={() => setAsking(ask)}>Look at the photo</button>}
+        {signIn && <button className="btn text small" onClick={() => go('account')}>Sign in</button>}
+        {matched && <button className="btn text small" onClick={() => go(`match/${one.id}`)}>See its outfits</button>}
+      </div>}
+      {asking && <AskShopPicture item={asking} onMake={(sent, always) => void make(asking, sent, always)} onClose={() => setAsking(null)} />}
+    </section>
+  );
+}

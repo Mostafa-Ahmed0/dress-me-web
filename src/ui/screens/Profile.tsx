@@ -12,7 +12,8 @@ import { Confirm, Icon, InstallCard, Loading, Segmented, Sheet, Swatch, TopBar }
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
 import { appVersion, here, inApp } from '../phone';
-import { setShopOn, shopOn, useDrawing } from '../shop';
+import type { ClothingItem } from '../../engine/model';
+import { olderPieces, setShopOn, shopOn, useDrawing } from '../shop';
 import { clearBackgrounds, keepPhotos, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
@@ -416,21 +417,22 @@ function PicturesCard({ data }: { data: AppData }) {
         </div>
       )}
       <p className="body-s muted">The first time, about 8 MB are downloaded. Clothes laid flat on a plain background work best.</p>
-      {accountsConfigured && <ShopPictures />}
+      {accountsConfigured && <ShopPictures items={data.owned} />}
     </Section>
   );
 }
 
-function ShopPictures() {
+function ShopPictures({ items }: { items: ClothingItem[] }) {
   const acct = useAccount();
   const drawing = useDrawing();
   const on = shopOn();
+  const older = acct.user ? olderPieces(items, hasCutout).length : 0;
   return (
     <div className="col gap8 shop-pictures">
       <label className="switch-row">
         <span className="col grow">
           <span className="title-s">Shop-style pictures</span>
-          <span className="body-s muted">An AI redraws each piece as in an online shop. Only the piece is sent to Cloudflare, without the room around it. Where that can't be separated, the app asks first. Small details can come out wrong. Your own photo is kept.</span>
+          <span className="body-s muted">An AI redraws each piece you add as in an online shop, by itself once you are signed in. Only the piece is sent to Cloudflare, without the room around it. Where that can't be separated, the app asks first. Small details can come out wrong. Your own photo is kept.</span>
         </span>
         <input type="checkbox" role="switch" checked={on} disabled={!acct.user && !on} onChange={(e) => setShopOn(e.target.checked)} />
       </label>
@@ -438,6 +440,7 @@ function ShopPictures() {
       {on && acct.user && (drawing.left > 0
         ? <p className="row center-v gap12 body-m" role="status"><span className="spinner small" aria-hidden="true" /> Drawing, {drawing.left} to go</p>
         : drawing.stopped && <p className="body-s muted" role="status">{drawing.stopped === 'today' ? 'That was all for today. The others follow when you open the app tomorrow.' : "Couldn't reach the service. It goes on the next time you open the app."}</p>)}
+      {older > 0 && <button className="btn outlined self-start" onClick={() => setShopOn(true)}><Icon name="sparkle" size={18} /> {older === 1 ? 'Also for the piece you had before' : `Also for the ${older} pieces you had before`}</button>}
     </div>
   );
 }

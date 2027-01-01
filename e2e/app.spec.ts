@@ -204,10 +204,16 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
     await page.goBack();
     await page.getByRole('button', { name: 'Save 6 items' }).click();
-    await expect(page).toHaveURL(/#\/wardrobe$/);
+    // Home again, where the new clothes are in the outfits already.
+    await expect(page).toHaveURL(/#\/today$/);
+    const added = page.getByRole('region', { name: 'Just added' });
+    await expect(added).toContainText('6 pieces added');
+    await expect(page.locator('.outfit-card').first()).toBeVisible();
+    await shot(page, '54_just_added');
+    await added.getByRole('button', { name: 'Close' }).click();
+    await expect(added).toHaveCount(0);
+    await nav(page, 'Wardrobe');
     await expect(page.getByText('6 items', { exact: true })).toBeVisible();
-    // The message survives the navigation back to the wardrobe.
-    await expect(page.locator('.snackbar')).toHaveText('Saved 6 items.');
     // The backgrounds go by themselves, while one does something else.
     await expect(page.locator('.grid .cutout img')).toHaveCount(6, { timeout: 90_000 });
     await shot(page, '07_wardrobe_six_items');
@@ -1090,6 +1096,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByLabel('Name (optional)').fill('Striped tee');
     await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
     await save.click();
+    await page.getByRole('region', { name: 'Just added' }).getByRole('button', { name: 'Open Striped tee' }).click();
     await expect(page.getByRole('heading', { name: 'Striped tee' })).toBeVisible();
     await expect(page.locator('main')).toContainText('Striped');
     await expect(page.locator('main')).toContainText('Summer');
@@ -1185,7 +1192,8 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await otherwise(page);
     for (const answer of ['Bottom', 'Jeans']) await page.getByRole('dialog').getByRole('button', { name: answer, exact: true }).click();
     await page.getByRole('button', { name: 'Save 2 items' }).click();
-    await expect(page.locator('.snackbar')).toHaveText('Saved 2 items.');
+    await expect(page.getByRole('region', { name: 'Just added' })).toContainText('2 pieces added');
+    await nav(page, 'Wardrobe');
     await expect(page.getByRole('region', { name: 'New photos' })).toHaveCount(0);
     await page.setViewportSize({ width: 360, height: 780 });
   });

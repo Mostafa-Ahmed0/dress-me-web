@@ -9,8 +9,13 @@ export type Marks = Record<string, Mark | undefined>;
 /** What became of a piece's shop picture: written in the piece, so that all devices know; that it was refused only here. */
 export const markOf = (i: Pick<ClothingItem, 'imageId' | 'shopAt'>, marks: Marks): Mark | undefined => (i.shopAt ? (i.shopAt > 0 ? 'made' : 'own') : marks[i.imageId]);
 
-/** The next piece to draw: one without its background that has neither been drawn nor left alone. */
-export const nextToDraw = (items: ClothingItem[], hasCutout: (imageId: string) => boolean, marks: Marks) => items.find((i) => hasCutout(i.imageId) && !markOf(i, marks));
+/** Pieces added from this moment on are drawn. [choice]: '1' all there are, '0' none, null nothing was chosen: what is added since the app could ([since]). */
+export const drawnFrom = (choice: string | null, since: number) => (choice === '1' ? -Infinity : choice === '0' ? Infinity : since);
+
+/** What is still to be drawn: without its background, and neither drawn nor left alone. */
+export const leftToDraw = (items: ClothingItem[], hasCutout: (imageId: string) => boolean, marks: Marks, from = -Infinity) =>
+  items.filter((i) => i.createdAt >= from && hasCutout(i.imageId) && !markOf(i, marks));
+export const nextToDraw = (...of: Parameters<typeof leftToDraw>): ClothingItem | undefined => leftToDraw(...of)[0];
 
 const rgb = (argb: number) => cielab((argb >> 16) & 255, (argb >> 8) & 255, argb & 255);
 /** Another colour, not the same one in the shade. */

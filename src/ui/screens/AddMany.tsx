@@ -4,6 +4,7 @@ import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, type Category, type Slot } from '../../engine/model';
 import { getImage } from '../../data/db';
 import { changeDraft, removePieces, savePieces, setKind, setKinds, sortable, useLooking, type Arriving, type Piece } from '../batch';
+import { noteAdded } from '../added';
 import { clearByItself } from '../clear';
 import { Chip, Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
 import { Draft } from '../draft';
@@ -39,8 +40,8 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
       const saved = `Saved ${items.length === 1 ? '1 item' : `${items.length} items`}.`;
       if (open.length || arriving) toast(open.length ? `${saved} ${photos(open.length)} left to sort.` : saved);
       else {
-        go('wardrobe'); // first, so that the message belongs to the wardrobe
-        toast(saved);
+        noteAdded(items.map((i) => i.id));
+        go('today');
       }
     } catch {
       toast("Couldn't save the items. Please try again.");

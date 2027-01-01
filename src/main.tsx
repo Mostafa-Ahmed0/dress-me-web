@@ -7,7 +7,7 @@ import { reloadWhenSafe, updateOnReturn } from './ui/reload';
 import { startAccount } from './sync/account';
 import { whenPhotosArrive } from './sync/local';
 import { clearByItself } from './ui/clear';
-import { drawShopPictures, shareOldMarks } from './ui/shop';
+import { drawShopPictures, shareOldMarks, shopSince } from './ui/shop';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -21,4 +21,5 @@ if ('serviceWorker' in navigator) registerSW({ immediate: true, onNeedReload: ()
 void requestPersistence();
 whenPhotosArrive(clearByItself); // the account keeps the photos as they were taken
 // Optional account: restores a signed-in session and starts background sync (no-op when signed out).
+shopSince(); // what is added from here on gets a shop picture by itself
 void shareOldMarks().catch(() => undefined).then(startAccount).then(drawShopPictures);

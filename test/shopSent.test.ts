@@ -30,3 +30,18 @@ describe('what is sent for a shop-style picture', () => {
     expect(cutter.asked).toEqual([false]); // no guessing
   });
 });
+
+describe('a piece that cannot be cut out', () => {
+  it('waits for a yes to its whole photo, and stops waiting once there is an answer', async () => {
+    const mem = new Map([['wm.shopPictures', '1']]);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, String(v)), removeItem: (k: string) => void mem.delete(k) });
+    const { askAbout, toAsk, stopAsking } = await import('../src/ui/shop');
+    const items = [{ ...newItem({ category: 'SWEATER' }), imageId: 'a' }, { ...newItem({ category: 'SWEATER' }), imageId: 'b' }];
+    askAbout('a');
+    askAbout('a');
+    askAbout('gone');
+    expect(toAsk(items).map((i) => i.imageId)).toEqual(['a']);
+    stopAsking(['a']);
+    expect(toAsk(items)).toEqual([]);
+  });
+});

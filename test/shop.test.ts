@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, CATEGORY, itemColor, newItem, shortName } from '../src/engine/model';
 import { kindsIn } from '../src/ui/format';
-import { cielab, lookOf, lookOfColours, nextToDraw, sameLook } from '../src/ui/shopRules';
+import { cielab, drawnFrom, lookOf, lookOfColours, nextToDraw, sameLook } from '../src/ui/shopRules';
 import { prompt, words } from '../supabase/functions/shop-photo/prompt';
 
 const item = (imageId: string, colours: [number, number][] = [[0xff1b2a4a, 0.8]]) => ({ ...newItem({ category: 'T_SHIRT', colors: colours.map(([c, p]) => itemColor(c, p)) }), imageId });
@@ -70,5 +70,10 @@ describe('shop-style pictures', () => {
     const half = lookOfColours(item('a', [[0xffffffff, 0.3], [0xff000000, 0.3]]))!;
     expect(half.l).toBeCloseTo(50, 0);
     expect(lookOfColours(item('a', []))).toBeNull();
+  });
+
+  it('come by themselves for what is added from now on, for the rest once it was asked for, and never if switched off', () => {
+    const [old, fresh] = [{ ...item('old'), createdAt: 5 }, { ...item('fresh'), createdAt: 20 }];
+    expect([null, '1', '0'].map((v) => nextToDraw([old, fresh], () => true, {}, drawnFrom(v, 10))?.imageId)).toEqual(['fresh', 'old', undefined]);
   });
 });

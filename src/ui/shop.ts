@@ -1,6 +1,8 @@
-// Shop-style pictures: an image model redraws a piece as in an online shop (supabase/functions/shop-photo). Only for
-// those who ask for it and have an account. By itself only the piece that was cut out on the device is sent. Where the app
-// cannot cut it out cleanly the model does better with the photo, but that is sent only after showing it and asking.
+// Shop-style pictures: an image model redraws a piece as in an online shop (supabase/functions/shop-photo). For those with
+// an account it happens by itself to every piece they add, unless they switch it off (asked for by the user; before, one
+// had to find the switch). By itself only the piece that was cut out on the device is sent. Where the app cannot cut it
+// out cleanly the model does better with the photo, but that is sent only after showing it and asking, or once the user
+// said so for all.
 // The drawn picture takes the place of the cut-out; the photo is kept, and the cut-out can be made again from it.
 import { useSyncExternalStore } from 'react';
 import type { ClothingItem } from '../engine/model';
@@ -8,15 +10,49 @@ import { allCutouts, allItems, cutoutId, getFlag, getImage, readJsonValue, setFl
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { accountState, callFunction } from '../sync/account';
 import { holdReload } from './reload';
-import { cielab, lookOf, lookOfColours, markOf, nextToDraw, sameLook, type Mark, type Marks } from './shopRules';
+import { cielab, drawnFrom, leftToDraw, lookOf, lookOfColours, markOf, sameLook, type Mark, type Marks } from './shopRules';
 import { changeCutout } from './store';
 
 const ON_KEY = 'wm.shopPictures';
 const MARKS_KEY = 'wm.shopMarks';
+const SINCE_KEY = 'wm.shopSince';
+const ASK_KEY = 'wm.shopAsk';
+const WHOLE_KEY = 'wm.shopWhole';
 /** Longest edge of what is sent: the service takes no more. */
 const SENT_EDGE = 500;
 
-export const shopOn = () => getFlag(ON_KEY);
+const choice = () => {
+  try {
+    return localStorage.getItem(ON_KEY);
+  } catch {
+    return null;
+  }
+};
+export const shopOn = () => choice() !== '0';
+/** Since when pieces are drawn by themselves: the first time this version was open. Older ones wait until they are asked for. */
+export function shopSince(): number {
+  const known = readJsonValue<number>(SINCE_KEY);
+  if (known == null) writeJsonValue(SINCE_KEY, Date.now());
+  return known ?? Date.now();
+}
+const from = () => drawnFrom(choice(), shopSince());
+/** The older pieces that stay as they are until asked for. */
+export const olderPieces = (items: ClothingItem[], hasCutout: (imageId: string) => boolean) => (choice() == null ? leftToDraw(items, hasCutout, marks()).filter((i) => i.createdAt < from()) : []);
+
+/** Pieces that could not be cut out: their whole photo is sent only if the user agrees. */
+const asks = () => readJsonValue<string[]>(ASK_KEY) ?? [];
+export function askAbout(imageId: string) {
+  if (!asks().includes(imageId)) writeJsonValue(ASK_KEY, [...asks(), imageId]);
+  tell();
+}
+export function stopAsking(imageIds: string[]) {
+  writeJsonValue(ASK_KEY, asks().filter((id) => !imageIds.includes(id)));
+  tell();
+}
+export const toAsk = (items: ClothingItem[]) => items.filter((i) => i.createdAt >= from() && asks().includes(i.imageId) && !shopMark(i));
+/** The user agreed to whole photos being sent without asking each time. */
+export const wholeAllowed = () => getFlag(WHOLE_KEY);
+export const allowWhole = () => setFlag(WHOLE_KEY, true);
 const marks = () => readJsonValue<Marks>(MARKS_KEY) ?? {};
 export const shopMark = (item: ClothingItem) => markOf(item, marks());
 async function setMark(imageId: string, mark?: Mark) {
@@ -125,7 +161,7 @@ async function draw(item: ClothingItem, { picture, whole }: Sent): Promise<Outco
 
 const ready = () => canCutOut() && navigator.onLine && accountState().user != null;
 let running = false;
-/** Draws what is still to be drawn, one after the other, if the user wants that. Goes on the next time the app opens. */
+/** Draws what is still to be drawn, one after the other, unless the user does not want that. Goes on the next time the app opens. */
 export async function drawShopPictures(): Promise<void> {
   if (running || !shopOn() || !ready()) return;
   running = true;
@@ -136,18 +172,22 @@ export async function drawShopPictures(): Promise<void> {
       const [items, cuts] = [await allItems(), await allCutouts()];
       const has = (id: string) => cuts.has(cutoutId(id));
       const known = marks();
-      const item = nextToDraw(items, has, known);
-      tell({ left: items.filter((i) => has(i.imageId) && !markOf(i, known)).length, stopped: null });
+      const whole = wholeAllowed() ? toAsk(items).filter((i) => !has(i.imageId)) : [];
+      const left = [...leftToDraw(items, has, known, from()), ...whole];
+      const item = left[0];
+      tell({ left: left.length, stopped: null });
       if (!item) {
         writeJsonValue(MARKS_KEY, Object.fromEntries(Object.entries(known).filter(([id]) => items.some((i) => i.imageId === id)))); // not of pieces that are gone
         break;
       }
-      const own = await getImage(cutoutId(item.imageId));
-      const outcome = own ? await draw(item, { picture: own, whole: false }) : 'gone';
+      const asked = whole.includes(item);
+      const picture = await getImage(asked ? item.imageId : cutoutId(item.imageId));
+      const outcome = picture ? await draw(item, { picture, whole: asked }) : 'gone';
       if (outcome === 'today') {
         stopped = 'today';
         break;
       }
+      if (asked) stopAsking([item.imageId]);
       if (outcome !== 'gone') await setMark(item.imageId, outcome);
     }
   } catch {
@@ -168,7 +208,10 @@ export function setShopOn(on: boolean) {
 /** Draws one piece because the user asks for it, whatever was decided about it before. */
 export async function drawOne(item: ClothingItem, sent: Sent): Promise<Outcome> {
   const outcome = await draw(item, sent);
-  if (outcome === 'made' || outcome === 'refused') await setMark(item.imageId, outcome);
+  if (outcome === 'made' || outcome === 'refused') {
+    stopAsking([item.imageId]);
+    await setMark(item.imageId, outcome);
+  }
   return outcome;
 }
 /** Back to the user's own photo, without its background if that can be done cleanly. */
