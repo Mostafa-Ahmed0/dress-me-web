@@ -1,7 +1,6 @@
 // The week plan: which outfit for which day. Unlike the trip planner, which packs as little as it can, this one
-// varies: pieces rest between days. The plan and the weekday occasions are kept on this device only.
-import { isComplete, itemSlot, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry, type WeatherSnapshot } from '../engine/model';
-import { WEEK_KEY, readJsonValue, writeJsonValue } from '../data/db';
+// varies: pieces rest between days. What is kept of it: src/data/week.ts.
+import { isComplete, itemSlot, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry } from '../engine/model';
 import { tasteRanker } from './taste';
 import { daysBetween } from './wear';
 
@@ -78,32 +77,4 @@ export function chooseWeek(days: WeekDay[], own: { items: ClothingItem[]; rating
     worn.push({ date: d.date, ids: best.items.map((i) => i.id) });
     return best;
   });
-}
-
-// ---------------------------------------------------------------- what is remembered
-
-export interface PlannedDay {
-  itemIds: number[];
-  skipped: string[];
-  /** How well it fitted the forecast when it was planned. */
-  fit?: number | null;
-  /** Chosen by hand: planning again leaves it. */
-  mine?: boolean;
-}
-export interface StoredWeek {
-  days: Record<string, PlannedDay>;
-  /** By weekday, 0 = Sunday. */
-  occasions: Partial<Record<number, Formality>>;
-  /** The last forecast and the place it is for, for when there is no connection. */
-  forecast?: { place: string; days: { date: string; weather: WeatherSnapshot }[] };
-}
-
-/** The plan without what the app chose. */
-export const onlyMine = (days: StoredWeek['days']): StoredWeek['days'] => Object.fromEntries(Object.entries(days).filter(([, d]) => d.mine));
-
-export const loadWeek = (): StoredWeek => ({ days: {}, occasions: {}, ...(readJsonValue<StoredWeek>(WEEK_KEY) ?? {}) });
-
-/** Stores the plan; days before [today] are dropped. */
-export function saveWeek(w: StoredWeek, today: string) {
-  writeJsonValue(WEEK_KEY, { ...w, days: Object.fromEntries(Object.entries(w.days).filter(([d]) => d >= today)) });
 }

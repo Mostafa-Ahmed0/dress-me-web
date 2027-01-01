@@ -797,8 +797,16 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect.poll(async () => (await keys()).length).toBe(7);
     await page.reload();
     await expect(fifth).toHaveAttribute('data-key', mine!);
-    await days.nth(4).getByRole('button', { name: 'Show another' }).click();
+    // Taken back on another device: the sync takes it out of the plan, and this screen must not put it back.
+    await page.evaluate(() => {
+      const week = JSON.parse(localStorage.getItem('wm.week')!);
+      for (const d of Object.keys(week.days)) if (week.days[d].mine) delete week.days[d];
+      localStorage.setItem('wm.week', JSON.stringify(week));
+    });
+    const thumb = days.nth(0).getByRole('button', { name: 'Not for me' });
+    await thumb.click(); // anything that changes the data
     await expect(fifth).not.toHaveAttribute('data-key', mine!);
+    await days.nth(0).getByRole('button', { name: 'Not for me' }).click();
     await expect.poll(async () => (await keys()).length).toBe(7);
     after = await keys();
     const weekday = days.nth(2).getByRole('combobox');

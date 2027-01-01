@@ -5,15 +5,19 @@ import { OfflineError, fetchTripForecast } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Skeleton, TopBar } from '../components';
 import { temperature } from '../format';
+import { useAccount } from '../../sync/account';
 import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
-import { WEEK_DAYS, chooseWeek, loadWeek, onlyMine, saveWeek, weatherTurned, wornOutfit, type StoredWeek } from '../week';
+import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit } from '../week';
+import { loadWeek, onlyMine, saveWeek, type StoredWeek } from '../../data/week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
 
 const POOL = 40;
 
 interface Planned {
+  /** The stored days it was made from. */
+  from: string;
   date: string;
   weather: WeatherSnapshot;
   outfit: Outfit | null;
@@ -33,6 +37,7 @@ const availableOn = (date: string, today: string, items: ClothingItem[]) => (dat
 export function WeekScreen({ data }: { data: AppData }) {
   const { profile } = data;
   const today = localDay();
+  const { user } = useAccount();
   const [week, setWeek] = useState<StoredWeek>(loadWeek);
   const [note, setNote] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -44,6 +49,8 @@ export function WeekScreen({ data }: { data: AppData }) {
     saveWeek(next, localDay());
     setWeek(loadWeek());
   }, []);
+
+  useEffect(() => setWeek(loadWeek()), [data.rev]); // a sync may have brought another device's choices
 
   const place = profile.location;
   const placeKey = place ? `${place.latitude},${place.longitude}` : null;
@@ -67,19 +74,20 @@ export function WeekScreen({ data }: { data: AppData }) {
   const forecast = week.forecast && week.forecast.place === placeKey ? week.forecast.days.filter((d) => d.date >= today) : [];
   const key = data.loaded && forecast.length ? JSON.stringify([data.rev, week]) : null;
   const [plan, retry] = useAsync<Planned[]>(key, async () => {
+    const from = JSON.stringify(week.days);
     const days = await Promise.all(forecast.map(async ({ date, weather }) => {
       const occasion = week.occasions[parseDay(date).getDay()] ?? null;
       const ctx = { profile, weather, targetFormality: occasion };
       const there = availableOn(date, today, data.items);
-      const candidates = (await engine.outfitsForWeather(there, ctx, POOL)).filter(isComplete);
       const worn = wornOutfit(data.wears, data.items, date);
       const kept = worn ?? own(week.days[date]?.itemIds, there);
+      const candidates = kept ? [] : (await engine.outfitsForWeather(there, ctx, POOL)).filter(isComplete); // the long part
       const fixed = kept ? makeOutfit(kept, await engine.scoreOutfit(makeOutfit(kept), ctx)) : null;
       return { date, weather, occasion, candidates, fixed, worn: worn != null, skipped: week.days[date]?.skipped ?? [] };
     }));
     const chosen = chooseWeek(days, data);
     return days.map((d, i) => ({
-      date: d.date, weather: d.weather, occasion: d.occasion, outfit: chosen[i],
+      from, date: d.date, weather: d.weather, occasion: d.occasion, outfit: chosen[i],
       worn: d.worn,
       weatherChanged: d.fixed != null && !d.worn && weatherTurned(week.days[d.date]?.fit, d.fixed.score.weatherFit),
     }));
@@ -89,6 +97,7 @@ export function WeekScreen({ data }: { data: AppData }) {
   useEffect(() => {
     if (plan.state !== 'ready' || plan.updating) return;
     const now = loadWeek();
+    if (plan.value[0]?.from !== JSON.stringify(now.days)) return; // on its way out: a sync or a choice has changed the days since
     const fresh = plan.value.filter((d) => d.outfit && !d.worn && !own(now.days[d.date]?.itemIds, availableOn(d.date, today, data.items)));
     if (!fresh.length) return;
     store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(fresh.map((d) => [d.date, { itemIds: d.outfit!.items.map((i) => i.id), skipped: w.days[d.date]?.skipped ?? [], fit: d.outfit!.score.weatherFit }])) } }));
@@ -164,7 +173,7 @@ export function WeekScreen({ data }: { data: AppData }) {
           </section>
         ))}
         <button className="btn outlined" onClick={again}><Icon name="refresh" size={18} /> Plan the whole week again</button>
-        <p className="body-s muted">{Object.values(week.days).some((d) => d.mine) ? 'What you chose yourself stays. ' : ''}The plan and the occasions are kept on this device.</p>
+        <p className="body-s muted">{Object.values(week.days).some((d) => d.mine) ? 'What you chose yourself stays. ' : ''}{user ? 'Your own choices and the occasions are the same on all your devices.' : 'The plan and the occasions are kept on this device.'}</p>
       </>
     );
   return (

@@ -1,12 +1,13 @@
 // Plan: everything that looks further than today. The week, a trip, the user's own outfits, and what was worn.
 import { isComplete, makeOutfit, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
+import { loadWeek } from '../../data/week';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, OutfitCard, Photo, Skeleton, Tile, TopBar } from '../components';
 import { titleOf } from '../format';
 import { go, toast, useAsync, type AppData } from '../store';
 import { addDays, daysLogged, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
-import { WEEK_DAYS, atAGlance, loadWeek, onDay } from '../week';
+import { WEEK_DAYS, atAGlance, onDay } from '../week';
 
 export function PlanScreen({ data }: { data: AppData }) {
   const weather = data.weather.override ?? data.weather.fetched;

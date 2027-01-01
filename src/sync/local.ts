@@ -19,6 +19,7 @@ import {
   type SyncTable,
 } from '../data/db';
 import type { ClothingItem, Rating, SavedOutfit, WearEntry } from '../engine/model';
+import { applyWeek, encodeWeek } from '../data/week';
 import { editClock, nextEditTime, setClockOffset } from '../data/clock';
 import { forEachPhoto, shopPath, type LocalSync, type RemoteRow, type RemoteTable } from './engine';
 import {
@@ -197,15 +198,19 @@ export const browserLocalSync: LocalSync = {
     if (arrived.length) photosArrived(arrived);
   },
 
-  profile() {
-    const s = profileSyncState();
-    return { data: encodeProfile(loadProfile()), modifiedAt: s.modifiedAt, dirty: s.dirty };
+  async profile() {
+    const { uidOf } = await uidMaps();
+    const s = profileSyncState(); // after the wait, so that it belongs to what is read here
+    return { data: { ...encodeProfile(loadProfile()), week: encodeWeek(uidOf) } satisfies ProfileData, modifiedAt: s.modifiedAt, dirty: s.dirty };
   },
-  applyProfile(row: RemoteRow) {
+  async applyProfile(row: RemoteRow) {
+    const { idOf } = await uidMaps();
     const s = profileSyncState();
     const remoteAt = Date.parse(row.modified_at);
     if (s.dirty && s.modifiedAt > remoteAt) return;
     if (!s.dirty && s.modifiedAt >= remoteAt) return;
+    const { week } = row.data as ProfileData;
+    if (week) applyWeek(week, idOf);
     storePulledProfile(decodeProfile(row.data as ProfileData, loadProfile()), remoteAt);
   },
   profilePushed(modifiedAt) {

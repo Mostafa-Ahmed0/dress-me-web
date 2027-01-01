@@ -1,7 +1,8 @@
 // Planning a week: variety between days, choices that stay, and what the user turned down.
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
-import { atAGlance, onDay, onlyMine, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
+import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
+import { onlyMine } from '../src/data/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });

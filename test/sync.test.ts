@@ -451,6 +451,39 @@ describe('sync format', () => {
     expect((await D.getItem(id))!.price).toBe(0);
   });
 
+  it("what the user chose for the week reaches the other devices, the app's own suggestions do not", async () => {
+    const W = await import('../src/data/week');
+    const user = crypto.randomUUID();
+    await D.clearAll();
+    local.setState({ userId: null, cursors: {} });
+    const ids = [await D.addItem(item('tee', 0x111111), photo('1')), await D.addItem(item('jeans', 0x222222), photo('2'))];
+    const uids = await Promise.all(ids.map(async (id) => (await D.getItem(id))!.uid!));
+    await runSync(local, server.remote(user), user);
+    const today = '2027-01-04'; // a Monday
+    const week = () => (server.all(user, 'profiles')[0].data as { week: unknown }).week;
+
+    // The app's own plan is not worth a sync; a choice is.
+    W.saveWeek({ days: { '2027-01-05': { itemIds: ids, skipped: [] } }, occasions: {} }, today);
+    expect(D.profileSyncState().dirty).toBe(false);
+    W.saveWeek({ days: { ...W.loadWeek().days, '2027-01-06': { itemIds: ids, skipped: [], mine: true } }, occasions: { 5: 'FORMAL' } }, today);
+    expect(D.profileSyncState().dirty).toBe(true);
+    await runSync(local, server.remote(user), user);
+    expect(week()).toEqual({ days: { '2027-01-06': uids }, occasions: { 5: 'FORMAL' } });
+
+    const elsewhere = (data: object, ms: number) => server.remote(user).push('profiles', [{ id: user, data, deleted: false, modified_at: later(ms) }]);
+    const base = encodeProfile(D.loadProfile());
+    // A device that does not know the week leaves it alone.
+    await elsewhere({ ...base, undertone: 'COOL' }, 60_000);
+    await runSync(local, server.remote(user), user);
+    expect(D.loadProfile().undertone).toBe('COOL');
+    expect(W.loadWeek().days['2027-01-06']).toMatchObject({ itemIds: ids, mine: true });
+    // Another choice, another occasion on Tuesdays, and the old choice taken back; a day with an unknown piece is left out.
+    await elsewhere({ ...base, week: { days: { '2027-01-07': [uids[1]], '2027-01-08': ['nobody'], nonsense: uids }, occasions: { 2: 'CASUAL', 5: 'FORMAL', 3: 'PYJAMAS' } } }, 120_000);
+    await runSync(local, server.remote(user), user);
+    expect(W.loadWeek()).toEqual({ days: { '2027-01-07': { itemIds: [ids[1]], skipped: [], mine: true } }, occasions: { 2: 'CASUAL', 5: 'FORMAL' } });
+    expect(D.profileSyncState().dirty).toBe(false);
+  });
+
   it('the note syncs both ways, and a device that does not know notes does not lose it', async () => {
     const user = crypto.randomUUID();
     await D.clearAll();

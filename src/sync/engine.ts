@@ -46,8 +46,8 @@ export interface LocalSync {
    * [photo] downloads an item's photo; it returns null if the photo is missing.
    */
   apply(table: SyncTable, rows: RemoteRow[], photo: (path: string) => Promise<Blob | null>): Promise<void>;
-  profile(): { data: unknown; modifiedAt: number; dirty: boolean };
-  applyProfile(row: RemoteRow): void;
+  profile(): Promise<{ data: unknown; modifiedAt: number; dirty: boolean }>;
+  applyProfile(row: RemoteRow): Promise<void>;
   profilePushed(modifiedAt: number): void;
   /** Stores the difference between the server's clock and this device's, used to stamp later edits. */
   setClockOffset?(ms: number): void;
@@ -128,7 +128,7 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
     const size = table === 'items' ? ITEM_BATCH : rows.length;
     for (let i = 0; i < rows.length; i += size) {
       const batch = rows.slice(i, i + size);
-      if (table === 'profiles') local.applyProfile(batch[batch.length - 1]);
+      if (table === 'profiles') await local.applyProfile(batch[batch.length - 1]);
       else await local.apply(table, batch, (path) => remote.downloadPhoto(path));
       const newest = batch.reduce((m, r) => (Date.parse(r.server_updated_at) > Date.parse(m) ? r.server_updated_at : m), batch[0].server_updated_at);
       state = { ...state, cursors: { ...state.cursors, [table]: newest } };
@@ -163,7 +163,7 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
       pushed += rows.length;
     }
   }
-  const prof = local.profile();
+  const prof = await local.profile();
   if (prof.dirty) {
     await remote.push('profiles', [{ id: userId, data: prof.data, deleted: false, modified_at: iso(prof.modifiedAt) }]);
     local.profilePushed(prof.modifiedAt);
