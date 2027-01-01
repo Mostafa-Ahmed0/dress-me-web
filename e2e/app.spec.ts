@@ -788,6 +788,44 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.locator('main')).toContainText('Summer');
   });
 
+  test('the wish list: kept apart, says what a piece would add, and becomes part of the wardrobe once bought', async () => {
+    await nav(page, 'Wardrobe');
+    const count = page.locator('main').getByText(/^\d+ items?$/);
+    const before = parseInt((await count.textContent())!);
+    await nav(page, 'Ideas');
+    await page.getByRole('button', { name: /^Wish list/ }).click();
+    await page.getByRole('button', { name: 'Add a wish' }).click();
+    await page.getByTestId('gallery-input').setInputFiles(QA('07_burgundy_jumper_wood.png'));
+    await page.getByRole('button', { name: 'Top', exact: true }).click();
+    await page.getByRole('button', { name: /^Jumper/ }).click();
+    await page.getByRole('button', { name: 'Save to wish list' }).click();
+    await expect(page.getByText('On your wish list')).toBeVisible();
+    await expect(page.getByTestId('worth')).toContainText('with your clothes');
+    await expect(page.getByText('In the wash')).toHaveCount(0);
+    await shot(page, '41_wish');
+    await page.getByRole('button', { name: 'Match this' }).click();
+    await expect(page.locator('.outfit-card').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Wear this|Save outfit)$/ })).toHaveCount(0);
+    await page.goBack();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Wish list' })).toBeVisible();
+    await expect(page.locator('.list-row')).toContainText('with your clothes');
+    await shot(page, '42_wish_list');
+    await nav(page, 'Wardrobe');
+    await expect(count).toHaveText(`${before} ${before === 1 ? 'item' : 'items'}`);
+    await nav(page, 'Ideas');
+    await page.getByRole('button', { name: /^Wish list/ }).click();
+    await page.locator('.list-row').click();
+    await page.getByRole('button', { name: 'I bought it' }).click();
+    await expect(page.getByText('Not worn yet')).toBeVisible();
+    await nav(page, 'Wardrobe');
+    await expect(count).toHaveText(`${before + 1} items`);
+    await page.getByRole('button', { name: /jumper/i }).first().click();
+    await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(count).toHaveText(`${before} ${before === 1 ? 'item' : 'items'}`);
+  });
+
   test('many photos: sorted later, removed, and saved a part at a time', async () => {
     const photo = async (colour: string) => ({ name: `${colour}.png`, mimeType: 'image/png', buffer: Buffer.from((await page.evaluate((c) => {
       const canvas = Object.assign(document.createElement('canvas'), { width: 300, height: 400 });

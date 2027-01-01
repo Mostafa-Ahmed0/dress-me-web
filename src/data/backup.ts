@@ -96,6 +96,7 @@ function repairItem(i: ClothingItem): ClothingItem {
     uid: i.uid,
     ...(isNumber(i.photoAt) ? { photoAt: i.photoAt } : {}),
     ...(i.away === true ? { away: true } : {}),
+    ...(i.wanted === true ? { wanted: true } : {}),
     ...(isPrice(i.price) ? { price: i.price } : {}),
   };
 }

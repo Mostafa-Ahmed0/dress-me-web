@@ -18,6 +18,7 @@ import { TodayScreen } from './ui/screens/Today';
 import { TripScreen } from './ui/screens/Trip';
 import { WeekScreen } from './ui/screens/Week';
 import { WhatIfScreen } from './ui/screens/WhatIf';
+import { WishesScreen } from './ui/screens/Wishes';
 import { WardrobeScreen } from './ui/screens/Wardrobe';
 
 const TABS = [
@@ -73,7 +74,7 @@ export function App() {
   const started = data.loaded && !data.error;
   useEffect(() => {
     if (!started) return;
-    resumeClearing(data.items);
+    resumeClearing([...data.items, ...data.wanted]);
     void tidy();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with what there is when the app opens
   }, [started]);
@@ -109,6 +110,7 @@ export function App() {
     case 'taste': screen = <TasteScreen data={data} />; tab = null; break;
     case 'week': screen = <WeekScreen data={data} />; tab = null; break;
     case 'whatif': screen = <WhatIfScreen data={data} category={arg} hex={arg2} />; tab = null; break;
+    case 'wishes': screen = <WishesScreen data={data} />; tab = null; break;
     case 'trip': screen = <TripScreen data={data} />; tab = null; break;
     case 'history': screen = <HistoryScreen data={data} />; tab = null; break;
     case 'account': screen = <AccountScreen />; tab = null; break;

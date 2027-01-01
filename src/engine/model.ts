@@ -146,6 +146,8 @@ export interface ClothingItem {
   away?: boolean;
   /** What it cost, in whatever currency the user thinks in; 0 once it was taken out again. */
   price?: number;
+  /** On the wish list: not owned (yet), so it counts for nothing. False once it was bought. */
+  wanted?: boolean;
   /** Sync id (UUID), the same on every device; set by the storage layer. */
   uid?: string;
   /** When the user last changed this record (epoch ms); set by the storage layer. */

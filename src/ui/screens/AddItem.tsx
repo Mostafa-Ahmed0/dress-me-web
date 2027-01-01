@@ -24,13 +24,15 @@ export function AddItemScreen({ photo }: { photo?: string }) {
     const missed = missedText(await addPhotos(files));
     if (missed) toast(missed);
   };
+  if (photo === 'wish') return <AddOne wish onMany={() => undefined} />;
   const open = pieces.find((p) => p.id === photo);
   if (open) return <PieceScreen piece={open} />;
   if (pieces.length || arriving) return <AddManyScreen pieces={pieces} arriving={arriving} onAdd={(f) => void add(f)} />;
   return <AddOne onMany={(f) => void add(f)} />;
 }
 
-function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
+/** [wish]: for the wish list, one at a time. */
+function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wish?: boolean }) {
   const [stage, setStage] = useState<Stage>('choose');
   const [photo, setPhoto] = useState<ImportedPhoto | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -55,7 +57,7 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
   // Until the photo is saved, Back leads to the question before, and asks before it drops the photo.
   const goBack = () => {
     if (stage === 'saving') return; // finishes in a moment and moves on by itself
-    if (stage === 'choose') back('wardrobe');
+    if (stage === 'choose') back(wish ? 'wishes' : 'wardrobe');
     else if (at.step > 1) at.previous();
     else setConfirmDiscard(true);
   };
@@ -94,11 +96,11 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
     if (!photo || !draft.category || stage !== 'review') return;
     setStage('saving');
     try {
-      const id = await addItem(Draft.toItem(draft), photo.jpeg);
+      const id = await addItem({ ...Draft.toItem(draft), ...(wish ? { wanted: true } : {}) }, photo.jpeg);
       void getItem(id).then((i) => i && clearByItself([i]));
       if (gone.current) return;
       setStage('choose');
-      history.replaceState(null, '', '#/wardrobe');
+      history.replaceState(null, '', wish ? '#/wishes' : '#/wardrobe');
       go(`item/${id}`);
     } catch {
       setStage('review');
@@ -110,31 +112,32 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
 
   return (
     <div className="screen">
-      <TopBar title={reviewing ? 'New item' : 'Add item'} onBack={goBack}
+      <TopBar title={wish ? 'New wish' : reviewing ? 'New item' : 'Add item'} onBack={goBack}
         actions={stage === 'review' && <button className="icon-btn" aria-label="Close" onClick={() => setConfirmDiscard(true)}><Icon name="close" /></button>} />
-      <PhotoInputs camera={cameraRef} gallery={galleryRef} onFiles={(f) => void start(f)} />
+      <PhotoInputs one={wish} camera={cameraRef} gallery={galleryRef} onFiles={(f) => void start(f)} />
       <main className="content">
         {stage === 'choose' && (
           <div className="source-chooser">
             <Icon name="camera" size={64} className="primary" />
-            <h2 className="headline-s">Add clothes</h2>
-            <p className="body-m muted">One piece per photo, laid flat or hung up against a plain background, in good light. The app then takes the background away, right on this device.</p>
+            <h2 className="headline-s">{wish ? 'Add to your wish list' : 'Add clothes'}</h2>
+            <p className="body-m muted">{wish ? 'Take a photo in the shop, or choose a picture you saved from an online shop. You then see what it would go with.' : 'One piece per photo, laid flat or hung up against a plain background, in good light. The app then takes the background away, right on this device.'}</p>
             <button className="btn filled wide" onClick={() => cameraRef.current?.click()}><Icon name="camera" /> Take photo</button>
             <button className="btn tonal wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
-            <p className="body-s muted">Choose as many photos as you like. You then sort them together: all T-shirts at once, all jeans at once.</p>
+            {!wish && <p className="body-s muted">Choose as many photos as you like. You then sort them together: all T-shirts at once, all jeans at once.</p>}
+            {!wish && <button className="btn text" onClick={() => go('add/wish')}>Not yours yet? Put it on your wish list</button>}
           </div>
         )}
         {stage === 'importing' && <Loading text="Preparing photo…" />}
         {reviewing && <AddSteps at={at} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
       </main>
-      {reviewing && <StepsFooter at={at} stop="Save to wardrobe" onStop={() => void save()} busy={stage === 'saving'} />}
+      {reviewing && <StepsFooter at={at} stop={wish ? 'Save to wish list' : 'Save to wardrobe'} onStop={() => void save()} busy={stage === 'saving'} />}
       {confirmDiscard && (
         <Confirm
           title="Discard this item?"
-          message="The photo won't be added to your wardrobe."
+          message={`The photo won't be added to your ${wish ? 'wish list' : 'wardrobe'}.`}
           confirmLabel="Discard"
           cancelLabel="Keep editing"
-          onConfirm={() => (setConfirmDiscard(false), setStage('choose'), back('wardrobe'))}
+          onConfirm={() => (setConfirmDiscard(false), setStage('choose'), back(wish ? 'wishes' : 'wardrobe'))}
           onCancel={() => setConfirmDiscard(false)}
         />
       )}
@@ -142,7 +145,7 @@ function AddOne({ onMany }: { onMany: (files: File[]) => void }) {
   );
 }
 
-export function PhotoInputs({ camera, gallery, onFiles }: { camera: React.Ref<HTMLInputElement>; gallery: React.Ref<HTMLInputElement>; onFiles: (files: File[]) => void }) {
+export function PhotoInputs({ camera, gallery, onFiles, one = false }: { one?: boolean;  camera: React.Ref<HTMLInputElement>; gallery: React.Ref<HTMLInputElement>; onFiles: (files: File[]) => void }) {
   const take = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
     e.target.value = '';
@@ -151,7 +154,7 @@ export function PhotoInputs({ camera, gallery, onFiles }: { camera: React.Ref<HT
   return (
     <>
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden data-testid="camera-input" onChange={take} />
-      <input ref={gallery} type="file" accept="image/*" multiple hidden data-testid="gallery-input" onChange={take} />
+      <input ref={gallery} type="file" accept="image/*" multiple={!one} hidden data-testid="gallery-input" onChange={take} />
     </>
   );
 }

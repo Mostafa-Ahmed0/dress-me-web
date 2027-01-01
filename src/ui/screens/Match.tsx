@@ -12,7 +12,8 @@ import { back, go, toast, useAsync, type AppData } from '../store';
 type GapsState = { state: 'loading' } | { state: 'ready'; gaps: GapSuggestion[] } | { state: 'error' };
 
 export function MatchScreen({ id, data }: { id: number; data: AppData }) {
-  const anchor = data.items.find((i) => i.id === id);
+  const anchor = [...data.items, ...data.wanted].find((i) => i.id === id);
+  const owned = !anchor?.wanted; // what is only wished for cannot be worn or saved
   useTint(anchor ? dominantColor(anchor) : null);
   const weather = data.weather.override ?? data.weather.fetched;
   const [choice, setChoice] = useState<boolean | null>(null);
@@ -89,11 +90,11 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
                     key={outfitKey(o)}
                     outfit={o}
                     title={i === 0 ? 'Best match' : `Option ${i + 1}`}
-                    saved={savedKeys.has(outfitKey(o))}
+                    saved={owned ? savedKeys.has(outfitKey(o)) : undefined}
                     onToggleSave={() => toggleSave(o)}
-                    wornToday={isComplete(o) ? wornOn(data.wears, o.items.map((x) => x.id), localDay()) != null : undefined}
+                    wornToday={owned && isComplete(o) ? wornOn(data.wears, o.items.map((x) => x.id), localDay()) != null : undefined}
                     onToggleWorn={() => toggleWornToday(o, data.wears)}
-                    rating={isComplete(o) ? thumbs(o, data, null) : undefined}
+                    rating={owned && isComplete(o) ? thumbs(o, data, null) : undefined}
                     footer={<BetterWith outfit={o} state={gaps[outfitKey(o)]} onLoad={() => loadGaps(o)} />}
                   />
                 ))}

@@ -35,6 +35,11 @@ describe('importing a backup', () => {
     expect((await allItems()).map((i) => i.price).sort()).toEqual([49.95, undefined]);
   });
 
+  it('keeps what is only wished for apart', async () => {
+    await importBackup(file({ items: [{ ...tee(), wanted: true }, { ...tee(), id: 2, uid: undefined, wanted: 'yes' }] }));
+    expect((await allItems()).filter((i) => i.wanted != null).map((i) => i.wanted)).toEqual([true]);
+  });
+
   it('ignores profile values it cannot use', async () => {
     await importBackup(file({ profile: { favoriteColors: null, avoidColors: [0xff000000, 'x'], undertone: 'GREEN', temperatureUnit: 'KELVIN', location: { name: 'X', latitude: '1' }, skinTone: 'pale' } }));
     expect(loadProfile()).toMatchObject({ favoriteColors: [], avoidColors: [0xff000000], undertone: null, temperatureUnit: 'CELSIUS', location: null, skinTone: null });

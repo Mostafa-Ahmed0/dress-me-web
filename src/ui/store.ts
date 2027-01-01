@@ -20,7 +20,10 @@ export interface AppData {
   rev: number;
   loaded: boolean;
   error: string | null;
+  /** What the user owns: everything is counted and suggested from this. */
   items: ClothingItem[];
+  /** The wish list, newest first. */
+  wanted: ClothingItem[];
   saved: SavedOutfit[];
   /** Wear log, newest day first. */
   wears: WearEntry[];
@@ -53,6 +56,7 @@ export function useAppData(): AppData {
     loaded: false,
     error: null,
     items: [],
+    wanted: [],
     saved: [],
     wears: [],
     ratings: [],
@@ -62,11 +66,13 @@ export function useAppData(): AppData {
   useEffect(() => {
     let live = true;
     Promise.all([allItems(), allSavedOutfits(), allWears(), allRatings(), allCutouts()])
-      .then(([items, saved, wears, ratings, cuts]) => {
+      .then(([all, saved, wears, ratings, cuts]) => {
         if (!live) return;
         cutouts = cuts;
-        prunePhotoUrls(new Set(items.flatMap((i) => [i.imageId, cutoutId(i.imageId)])));
-        setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, saved, wears, ratings, profile: loadProfile(), weather: loadWeather() }));
+        prunePhotoUrls(new Set(all.flatMap((i) => [i.imageId, cutoutId(i.imageId)])));
+        const items = all.filter((i) => !i.wanted);
+        const wanted = all.filter((i) => i.wanted).sort((a, b) => b.createdAt - a.createdAt);
+        setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, wanted, saved, wears, ratings, profile: loadProfile(), weather: loadWeather() }));
       })
       .catch(() => live && setData((d) => ({ ...d, loaded: true, error: "Couldn't load your wardrobe." })));
     return () => {

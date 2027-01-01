@@ -42,6 +42,8 @@ export interface ItemData {
   away?: boolean;
   /** Missing if there never was one, or if a device saved the item that does not know prices: then devices keep theirs. */
   price?: number;
+  /** On the wish list. Missing as with [away]. */
+  wanted?: boolean;
 }
 
 export interface OutfitData {
@@ -101,6 +103,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     createdAt: it.createdAt,
     ...(it.photoAt ? { photoAt: it.photoAt } : {}),
     ...(it.away != null ? { away: it.away } : {}),
+    ...(it.wanted != null ? { wanted: it.wanted } : {}),
     ...(it.price != null ? { price: it.price } : {}),
   };
 }
@@ -126,6 +129,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       createdAt: d.createdAt ?? Date.now(),
       ...(typeof d.photoAt === 'number' ? { photoAt: d.photoAt } : {}),
       ...(typeof d.away === 'boolean' ? { away: d.away } : {}),
+      ...(typeof d.wanted === 'boolean' ? { wanted: d.wanted } : {}),
       ...(isPrice(d.price) ? { price: d.price } : {}),
     };
   } catch {

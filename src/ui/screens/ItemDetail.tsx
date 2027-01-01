@@ -12,13 +12,14 @@ import { clearByItself, keepPhotos, useClearing } from '../clear';
 import { useTint } from '../motion';
 import { costPerWear, parsePrice, showMoney } from '../worth';
 import { accountsConfigured, useAccount } from '../../sync/account';
+import { useWorth, worthText } from './Wishes';
 import { backToPhoto, drawOne, drawShopPictures, forgetShopPicture, setShopOn, shopMark, shopOn, useDrawing, whatIsSent, type Sent } from '../shop';
 import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, type ItemDraft } from '../draft';
 import { ReviewForm, colourAt } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
-  const item = data.items.find((i) => i.id === id);
+  const item = [...data.items, ...data.wanted].find((i) => i.id === id);
   const [edit, setEdit] = useState<ItemDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [pricing, setPricing] = useState(false);
@@ -33,7 +34,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
     return (
       <div className="screen">
         <TopBar title="Item" onBack={() => back()} />
-        <EmptyState icon="search" title="This item is no longer in your wardrobe" actionLabel="Back" onAction={() => go('wardrobe')} />
+        <EmptyState icon="search" title="This item is no longer there" actionLabel="Back" onAction={() => go('wardrobe')} />
       </div>
     );
 
@@ -67,6 +68,14 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
 
   const worn = wearStats(data.wears).get(item.id);
   const each = costPerWear(item, worn?.count ?? 0);
+  const bought = async () => {
+    try {
+      await updateItem({ ...item, wanted: false, createdAt: Date.now() });
+      toast('Now in your wardrobe.', { label: 'Undo', run: () => void updateItem(item).catch(() => toast("Couldn't undo that.")) });
+    } catch {
+      toast("Couldn't save that. Please try again.");
+    }
+  };
   const attr = (label: string, value: string) => (
     <div className="attr" key={label}><span className="muted">{label}</span><span>{value}</span></div>
   );
@@ -98,8 +107,9 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
             <Photo imageId={item.imageId} alt={`Photo of ${titleOf(item)}`} className="detail-photo" fit="contain" />
             <div>
               <h1 className="item-name">{titleOf(item)}</h1>
-              <p className="muted item-worn">{worn ? `Worn ${worn.count === 1 ? 'once' : `${worn.count} times`}, last ${relativeDay(worn.last)}` : 'Not worn yet'}</p>
+              <p className="muted item-worn">{item.wanted ? 'On your wish list' : worn ? `Worn ${worn.count === 1 ? 'once' : `${worn.count} times`}, last ${relativeDay(worn.last)}` : 'Not worn yet'}</p>
             </div>
+            {item.wanted && <Worth item={item} data={data} />}
             <ShopPicture key={item.imageId} item={item} />
             <GoesWith item={item} data={data} />
             <section className="card">
@@ -123,13 +133,13 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 </>
               )}
             </section>
-            <label className="card row switch-row">
+            {!item.wanted && <label className="card row switch-row">
               <span className="col grow">
                 <span className="title-s">In the wash</span>
                 <span className="body-s muted">Not suggested until it's back.</span>
               </span>
               <input type="checkbox" role="switch" checked={!!item.away} onChange={(e) => setAway([item.id], e.target.checked).catch(() => toast("Couldn't save that. Please try again."))} />
-            </label>
+            </label>}
             <section className="card">
               <h2>Details</h2>
               <div>
@@ -144,7 +154,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 <span className="muted">Price</span>
                 <button className="attr-btn" onClick={() => setPricing(true)}>{item.price ? showMoney(item.price) : 'Add'}<Icon name="edit" size={16} /></button>
               </div>
-              {item.price ? attr('Cost per wear', each != null ? showMoney(each) : 'Once you have worn it') : null}
+              {item.price && !item.wanted ? attr('Cost per wear', each != null ? showMoney(each) : 'Once you have worn it') : null}
               {attr('Added', new Date(item.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }))}
               </div>
             </section>
@@ -165,7 +175,10 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               <button className="btn filled grow" onClick={saveEdit} disabled={!edit.category || saving}>{saving ? 'Saving…' : 'Save changes'}</button>
             </>
           ) : (
-            <button className="btn filled grow" onClick={() => go(`match/${item.id}`)}>Match this</button>
+            <>
+              {item.wanted && <button className="btn tonal grow" onClick={() => void bought()}>I bought it</button>}
+              <button className="btn filled grow" onClick={() => go(`match/${item.id}`)}>Match this</button>
+            </>
           )}
         </div>
       </footer>
@@ -173,7 +186,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
       {confirmDelete && (
         <Confirm
           title={`Delete ${titleOf(item)}?`}
-          message="It will be removed from your wardrobe and from any saved outfits. This can't be undone."
+          message={item.wanted ? "It will be removed from your wish list. This can't be undone." : "It will be removed from your wardrobe and from any saved outfits. This can't be undone."}
           confirmLabel="Delete"
           onConfirm={doDelete}
           onCancel={() => setConfirmDelete(false)}
@@ -185,6 +198,13 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
       )}
     </div>
   );
+}
+
+/** Whether it is worth buying. */
+function Worth({ item, data }: { item: ClothingItem; data: AppData }) {
+  const added = useWorth([item], data).get(item.id);
+  const text = added && worthText(added);
+  return text ? <p className="card tonal title-s" data-testid="worth">{text}</p> : null;
 }
 
 /** What the app would wear with it, one of a kind each, best first. */

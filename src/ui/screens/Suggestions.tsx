@@ -1,6 +1,6 @@
 import { PRIORITIES, gapKey, type GapSuggestion } from '../../engine/model';
 import { engine } from '../../worker/client';
-import { EmptyState, GapCard, InfoCard, Loading, Skeleton, Tile, TopBar } from '../components';
+import { EmptyState, GapCard, Icon, InfoCard, Loading, Skeleton, Tile, TopBar } from '../components';
 import { priorityLabel } from '../format';
 import { go, useAsync, type AppData } from '../store';
 import { learned } from '../taste';
@@ -19,6 +19,12 @@ export function SuggestionsScreen({ data }: { data: AppData }) {
         <Tile accent icon="sparkle" title="What if I bought…" text="Count the new outfits before you buy" onClick={() => go('whatif')} />
         <Tile icon="thumbUp" title="Teach it your taste" text={data.ratings.length ? 'Swipe through some more outfits' : 'Swipe yes or no on a few outfits'} onClick={() => go('taste')} />
       </div>
+      <button className="row gap12 center-v list-row" onClick={() => go('wishes')}>
+        <Icon name="bookmarkOutline" />
+        <span className="grow title-s">Wish list</span>
+        {data.wanted.length > 0 && <span className="label-l muted">{data.wanted.length}</span>}
+        <Icon name="next" size={20} />
+      </button>
       <Taught {...learned(data.items, data.ratings)} />
     </>
   );

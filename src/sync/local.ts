@@ -153,6 +153,7 @@ export const browserLocalSync: LocalSync = {
         // Android and older versions leave these out when they save an item.
         if (local?.photoAt && !it.photoAt) it.photoAt = local.photoAt;
         if (local?.away != null && it.away == null) it.away = local.away;
+        if (local?.wanted != null && it.wanted == null) it.wanted = local.wanted;
         if (local?.price != null && it.price == null) it.price = local.price;
         if (b) {
           await tx.objectStore('images').put({ ...b, id: imageId });
