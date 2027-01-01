@@ -1,7 +1,7 @@
 // A planned trip stays until it is over: what is ticked off, and what to wear each day.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { makeOutfit } from '../src/engine/model';
-import { dropTrip, inBag, loadTrip, outfitThere, tripNow, restoreTrip, saveTrip, type StoredTrip } from '../src/data/trip';
+import { changeDay, dropTrip, inBag, loadTrip, outfitThere, tripNow, turnedDays, withForecast, restoreTrip, saveTrip, type StoredTrip } from '../src/data/trip';
 import { dressShoes, loafers, navyTee, jeans, weather, whiteTee } from './fixtures';
 
 beforeEach(() => {
@@ -53,4 +53,19 @@ it('knows when one is there, and what is in the suitcase then', () => {
   expect(outfitThere(there, '2027-01-02', all)).toBeUndefined();
   expect(outfitThere(there, '2027-01-03', all), 'that day at home').toBeUndefined();
   expect(outfitThere(there, '2027-01-04', all)?.outfit?.items).toEqual([navyTee, jeans, dressShoes]);
+});
+it('takes over a new forecast, and knows which days it no longer suits', () => {
+  const fits = (n: number) => ({ ...score, weatherFit: n });
+  const t = { ...trip, days: trip.days.map((d) => ({ ...d, score: fits(0.9), fit: 0.9 })) };
+  const [one, two] = t.days;
+  expect(withForecast(t, [{ date: one.date, weather: one.weather, itemIds: one.itemIds, score: fits(0.9) }]), 'nothing worth keeping').toBe(t);
+  const cold = { ...two.weather, temperatureC: 4, dailyMinC: 1, dailyMaxC: 6 };
+  const now = withForecast(t, [{ date: two.date, weather: cold, itemIds: two.itemIds, score: fits(0.3) }]);
+  expect(now.days[1]).toMatchObject({ weather: cold, fit: 0.9, score: { weatherFit: 0.3 } });
+  expect(turnedDays(now, '2027-01-01')).toEqual([two.date]);
+  expect(turnedDays(now, '2027-01-05')).toEqual([]);
+  expect(turnedDays(trip, '2027-01-01'), 'planned before this was kept').toEqual([]);
+  // For an outfit that was changed meanwhile the score is not right.
+  expect(withForecast(t, [{ date: two.date, weather: cold, itemIds: [1], score: fits(0.3) }])).toBe(t);
+  expect(turnedDays(changeDay(now, two.date, makeOutfit([whiteTee], fits(0.4))), '2027-01-01')).toEqual([]);
 });

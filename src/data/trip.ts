@@ -2,13 +2,16 @@
 // account with the profile; the newest change of the trip wins, whatever else was changed in the profile.
 import { CONDITIONS, FORMALITIES, makeOutfit, UNSCORED, type ClothingItem, type Formality, type GeoLocation, type Outfit, type OutfitScore, type WeatherSnapshot } from '../engine/model';
 import { packingOf, type PackingStyle, type TripPlan } from '../engine/trip';
+import { weatherTurned } from '../ui/week';
 import { loadProfile, readJsonValue, saveProfile, TRIP_KEY, writeJsonValue } from './db';
 
 export interface StoredTrip {
   place: GeoLocation;
   style: PackingStyle;
   occasion: Formality | null;
-  days: { date: string; weather: WeatherSnapshot; itemIds: number[]; score: OutfitScore }[];
+  days: { date: string; weather: WeatherSnapshot; itemIds: number[]; score: OutfitScore;
+    /** How well it fitted the forecast when it was chosen. */
+    fit?: number | null }[];
   /** Ticked off on the packing list. */
   packed: number[];
   /** The day on which the user said not to be there (yet): everything is as at home. */
@@ -50,13 +53,28 @@ export const dropTrip = () => {
 };
 
 export const storedDays = (plan: TripPlan): StoredTrip['days'] =>
-  plan.days.map((d) => ({ date: d.date, weather: d.weather, itemIds: d.outfit?.items.map((i) => i.id) ?? [], score: d.outfit?.score ?? UNSCORED }));
+  plan.days.map((d) => ({ date: d.date, weather: d.weather, itemIds: d.outfit?.items.map((i) => i.id) ?? [], score: d.outfit?.score ?? UNSCORED, fit: d.outfit?.score.weatherFit }));
 
 /** The trip with other clothes on one day. What is no longer needed is no longer ticked off. */
 export function changeDay(t: StoredTrip, date: string, o: Outfit): StoredTrip {
-  const days = t.days.map((d) => (d.date === date ? { ...d, itemIds: o.items.map((i) => i.id), score: o.score } : d));
+  const days = t.days.map((d) => (d.date === date ? { ...d, itemIds: o.items.map((i) => i.id), score: o.score, fit: o.score.weatherFit } : d));
   return { ...t, days, packed: t.packed.filter((id) => days.some((d) => d.itemIds.includes(id))) };
 }
+
+type Fresh = Pick<StoredTrip['days'][number], 'date' | 'weather' | 'itemIds' | 'score'>;
+const differs = (a: WeatherSnapshot, b: WeatherSnapshot) =>
+  a.condition !== b.condition || Math.abs(a.precipitationProbability - b.precipitationProbability) >= 15
+  || ([[a.temperatureC, b.temperatureC], [a.dailyMinC, b.dailyMinC], [a.dailyMaxC, b.dailyMaxC]] as const).some(([x, y]) => Math.abs((x ?? 0) - (y ?? 0)) >= 1);
+/** The trip with the [fresh] forecast, as the plan may be two weeks old; the same one if that says nothing new. */
+export function withForecast(t: StoredTrip, fresh: Fresh[]): StoredTrip {
+  const days = t.days.map((d) => {
+    const f = fresh.find((x) => x.date === d.date);
+    return f && differs(d.weather, f.weather) && String(f.itemIds) === String(d.itemIds) ? { ...d, weather: f.weather, score: f.score } : d;
+  });
+  return days.some((d, i) => d !== t.days[i]) ? { ...t, days } : t;
+}
+/** The days whose outfit no longer suits the forecast. */
+export const turnedDays = (t: StoredTrip, today: string) => t.days.filter((d) => d.date >= today && weatherTurned(d.fit, d.score.weatherFit)).map((d) => d.date);
 
 /** With the clothes as they are now. Without one of its pieces an outfit has no score. */
 export function restoreTrip(trip: StoredTrip, items: ClothingItem[]): TripPlan {

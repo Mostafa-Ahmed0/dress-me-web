@@ -91,7 +91,7 @@ function MyWeek({ data }: { data: AppData }) {
     <section className="card" aria-labelledby="week-h">
       <div>
         <h2 id="week-h">My week</h2>
-        <p className="muted">{planned ? `${planned} of ${WEEK_DAYS} days planned${data.profile.location ? ` for ${data.profile.location.name}` : ''}` : 'An outfit for each day, from the forecast and your occasions.'}</p>
+        <p className="muted">{planned ? `${planned} of ${WEEK_DAYS} days planned${data.profile.location && !week.some((d) => outfitThere(trip, d.date, data.owned)) ? ` for ${data.profile.location.name}` : ''}` : 'An outfit for each day, from the forecast and your occasions.'}</p>
       </div>
       <ul className="week-strip">
         {week.map((d) => (

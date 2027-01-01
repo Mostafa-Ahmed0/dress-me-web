@@ -875,9 +875,18 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.locator('#pack-h ~ ul input').first().check();
     await nav(page, 'Plan');
     await expect(page.getByRole('button', { name: /^Trip to London .*still to pack/ })).toBeVisible();
+    warmer = 15; // by the time one looks again the forecast is another one
     await page.reload();
     await page.getByRole('button', { name: /^Trip to London/ }).click();
     await expect(page.locator('#pack-h ~ ul input').first()).toBeChecked();
+    const turned = page.getByRole('region', { name: 'The forecast has changed' });
+    await expect(turned).toBeVisible();
+    const outfits = () => page.locator('.outfit-card').evaluateAll((l) => l.map((e) => e.getAttribute('data-key')).join());
+    const old = await outfits();
+    await turned.getByRole('button', { name: /^Plan (that|those) days? again$/ }).click();
+    await expect(turned).toHaveCount(0);
+    expect(await outfits()).not.toBe(old);
+    warmer = 0;
     await expect(page.getByRole('region', { name: 'Your trip' })).toContainText('London');
     await page.getByRole('button', { name: 'Change' }).click();
     await expect(page.getByRole('radio', { name: 'Fresh tops' })).toBeChecked();
