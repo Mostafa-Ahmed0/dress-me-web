@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, displayName, dominantColor, itemSlot, wearable, type ClothingItem } from '../../engine/model';
-import { deleteItem, getImage, getItem, replacePhoto, setAway, updateItem } from '../../data/db';
+import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, dominantColor, itemSlot, wearable, type ClothingItem } from '../../engine/model';
+import { deleteItem, getImage, getItem, replacePhoto, setAway, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { relativeDay, wearStats } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
-import { warmthLabel } from '../format';
+import { warmthLabel, titleOf } from '../format';
 import { clearByItself, keepPhotos, useClearing } from '../clear';
 import { useTint } from '../motion';
+import { costPerWear, parsePrice, showMoney } from '../worth';
 import { accountsConfigured, useAccount } from '../../sync/account';
-import { backToPhoto, drawOne, drawShopPictures, forgetShopPicture, setShopOn, shopMark, shopOn, useDrawing, whatIsSent } from '../shop';
+import { backToPhoto, drawOne, drawShopPictures, forgetShopPicture, setShopOn, shopMark, shopOn, useDrawing, whatIsSent, type Sent } from '../shop';
 import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, type ItemDraft } from '../draft';
 import { ReviewForm, colourAt } from './ReviewForm';
@@ -20,6 +21,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const item = data.items.find((i) => i.id === id);
   const [edit, setEdit] = useState<ItemDraft | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pricing, setPricing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const url = usePhotoUrl(item?.imageId);
@@ -64,6 +66,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   };
 
   const worn = wearStats(data.wears).get(item.id);
+  const each = costPerWear(item, worn?.count ?? 0);
   const attr = (label: string, value: string) => (
     <div className="attr" key={label}><span className="muted">{label}</span><span>{value}</span></div>
   );
@@ -75,7 +78,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
       ) : (
         <TopBar
           clear
-          title={displayName(item)}
+          title={titleOf(item)}
           onBack={() => back()}
           actions={
             <>
@@ -92,9 +95,9 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
           <ReviewForm photoUrl={url} draft={edit} onChange={(fn) => setEdit((d) => (d ? fn(d) : d))} colorsLoading={false} colorsFailed={false} onPickAt={pickAt} />
         ) : (
           <div className="col gap16">
-            <Photo imageId={item.imageId} alt={`Photo of ${displayName(item)}`} className="detail-photo" fit="contain" />
+            <Photo imageId={item.imageId} alt={`Photo of ${titleOf(item)}`} className="detail-photo" fit="contain" />
             <div>
-              <h1 className="item-name">{displayName(item)}</h1>
+              <h1 className="item-name">{titleOf(item)}</h1>
               <p className="muted item-worn">{worn ? `Worn ${worn.count === 1 ? 'once' : `${worn.count} times`}, last ${relativeDay(worn.last)}` : 'Not worn yet'}</p>
             </div>
             <ShopPicture key={item.imageId} item={item} />
@@ -137,6 +140,11 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               {attr('Water resistant', item.waterResistant ? 'Yes' : 'No')}
               {attr('Seasons', item.seasons.length === 0 ? 'Any season' : SEASONS.filter((s) => item.seasons.includes(s)).map((s) => SEASON_NAME[s]).join(', '))}
               {attr('Favourite', item.favorite ? 'Yes' : 'No')}
+              <div className="attr">
+                <span className="muted">Price</span>
+                <button className="attr-btn" onClick={() => setPricing(true)}>{item.price ? showMoney(item.price) : 'Add'}<Icon name="edit" size={16} /></button>
+              </div>
+              {item.price ? attr('Cost per wear', each != null ? showMoney(each) : 'Once you have worn it') : null}
               {attr('Added', new Date(item.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }))}
               </div>
             </section>
@@ -161,9 +169,10 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
           )}
         </div>
       </footer>
+      {pricing && <PriceSheet item={item} onClose={() => setPricing(false)} />}
       {confirmDelete && (
         <Confirm
-          title={`Delete ${displayName(item)}?`}
+          title={`Delete ${titleOf(item)}?`}
           message="It will be removed from your wardrobe and from any saved outfits. This can't be undone."
           confirmLabel="Delete"
           onConfirm={doDelete}
@@ -229,6 +238,27 @@ function ChangePhotoButton({ id }: { id: number }) {
   );
 }
 
+function PriceSheet({ item, onClose }: { item: ClothingItem; onClose: () => void }) {
+  const [text, setText] = useState(item.price ? showMoney(item.price).replace(/[^\d.,\u0660-\u0669\u066b\u066c]/g, '') : '');
+  const price = parsePrice(text);
+  const save = () => {
+    if (price == null) return;
+    setPrice(item.id, price).then(onClose, () => toast("Couldn't save that. Please try again."));
+  };
+  return (
+    <Sheet title="What did it cost?" onClose={onClose}>
+      <form className="col gap16" onSubmit={(e) => (e.preventDefault(), save())}>
+        <label className="field">
+          <span className="label-l">Price</span>
+          <input type="text" inputMode="decimal" autoComplete="off" value={text} maxLength={14} placeholder="e.g. 49.95" aria-invalid={price == null} aria-describedby="price-hint" onChange={(e) => setText(e.target.value)} />
+        </label>
+        <p id="price-hint" className="body-s muted" role="status">{price == null ? 'Please write it as a number, like 49.95.' : 'The app then shows what it costs each time you wear it. Leave it empty for no price.'}</p>
+        <button className="btn filled" disabled={price == null}>Save</button>
+      </form>
+    </Sheet>
+  );
+}
+
 /** The picture as in an online shop, for this piece. What is sent is shown first, unless the user has switched it on for all. */
 function ShopPicture({ item }: { item: ClothingItem }) {
   const [busy, setBusy] = useState(false);
@@ -238,12 +268,12 @@ function ShopPicture({ item }: { item: ClothingItem }) {
   const clearing = useClearing();
   const has = hasCutout(item.imageId);
   if (!accountsConfigured || !canCutOut() || isMade(item)) return null;
-  const make = async (cut: Blob | null) => {
+  const make = async (sent: Sent | null) => {
     setAsking(false);
     setBusy(true);
     try {
-      if (!has && cut) await changeCutout(item.imageId, cut);
-      const outcome = await drawOne(item);
+      const what = sent ?? (await whatIsSent(item));
+      const outcome = what ? await drawOne(item, what) : 'gone';
       if (outcome === 'made') setShopOn(true);
       if (outcome === 'refused') toast('The shop picture did not look like your piece. Your own picture stays.');
       if (outcome === 'today') toast('No more shop pictures today. Try again tomorrow.');
@@ -264,23 +294,23 @@ function ShopPicture({ item }: { item: ClothingItem }) {
   return (
     <>
       <button className="btn outlined" onClick={start} disabled={drawing.left > 0}><Icon name="sparkle" size={18} /> Make a shop picture</button>
-      {asking && <AskShopPicture item={item} onMake={(cut) => void make(cut)} onClose={() => setAsking(false)} />}
+      {asking && <AskShopPicture item={item} onMake={(sent) => void make(sent)} onClose={() => setAsking(false)} />}
     </>
   );
 }
 
 const isMade = (item: ClothingItem) => hasCutout(item.imageId) && shopMark(item.imageId) === 'made';
 
-function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; onMake: (cut: Blob) => void; onClose: () => void }) {
-  const [cut, setCut] = useState<Blob | null>();
+function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; onMake: (sent: Sent) => void; onClose: () => void }) {
+  const [sent, setSent] = useState<Sent | null>();
   const [url, setUrl] = useState('');
   useEffect(() => {
     let live = true;
     let made = '';
-    void whatIsSent(item).catch(() => null).then((b) => {
+    void whatIsSent(item).catch(() => null).then((s) => {
       if (!live) return;
-      setCut(b);
-      if (b) setUrl((made = URL.createObjectURL(b)));
+      setSent(s);
+      if (s) setUrl((made = URL.createObjectURL(s.picture)));
     });
     return () => {
       live = false;
@@ -290,11 +320,12 @@ function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; onMake:
   return (
     <Sheet title="Make a shop picture?" onClose={onClose}>
       <div className="photo cutout shop-ask">
-        {url ? <img src={url} alt="Your piece without its background" style={{ objectFit: 'contain' }} /> : cut === undefined ? <span className="spinner" aria-hidden="true" /> : <p className="body-m muted">The app can't tell this piece from its background. Try another photo, laid flat on a plain background.</p>}
+        {url ? <img src={url} alt={sent?.whole ? 'Your photo' : 'Your piece without its background'} /> : sent === undefined ? <span className="spinner" aria-hidden="true" /> : <p className="body-m muted">Couldn't get the picture ready. Check your connection and try again.</p>}
       </div>
       <p className="body-m muted">An AI redraws your piece as in an online shop. Only what you see here is sent to Cloudflare. Your own photo is kept.</p>
-      <p className="body-m muted">Your other pieces and new ones follow by themselves. You can switch this off in your profile.</p>
-      <button className="btn filled" disabled={!cut} onClick={() => onMake(cut!)}>Make it</button>
+      {sent?.whole && <p className="body-m">The app can't cut this piece out cleanly, so this time the whole photo is sent, with what is around the piece.</p>}
+      <p className="body-m muted">Your other pieces and new ones follow by themselves, but only without their background. You can switch this off in your profile.</p>
+      <button className="btn filled" disabled={!sent} onClick={() => onMake(sent!)}>{sent?.whole ? 'Send the photo' : 'Make it'}</button>
     </Sheet>
   );
 }

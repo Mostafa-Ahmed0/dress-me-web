@@ -124,6 +124,8 @@ export function itemColor(argb: number, proportion: number): ItemColor {
   return { argb: argb >>> 0, proportion: fround(p) };
 }
 
+export const MAX_PRICE = 1_000_000;
+
 export interface ClothingItem {
   id: number;
   /** Key of the photo Blob in IndexedDB (web); "" for hypothetical items. */
@@ -142,6 +144,8 @@ export interface ClothingItem {
   photoAt?: number;
   /** In the wash (or lent out): not suggested until it is back. */
   away?: boolean;
+  /** What it cost, in whatever currency the user thinks in; 0 once it was taken out again. */
+  price?: number;
   /** Sync id (UUID), the same on every device; set by the storage layer. */
   uid?: string;
   /** When the user last changed this record (epoch ms); set by the storage layer. */

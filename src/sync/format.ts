@@ -2,7 +2,7 @@
 // supabase/SYNC_FORMAT.md). Colours travel as "#RRGGBB" so that signed (Kotlin Int) and unsigned (JS)
 // ARGB values agree; items are referred to by sync id (uid), never by a device's local numeric id.
 import {
-  CATEGORIES,
+  MAX_PRICE, CATEGORIES,
   CATEGORY,
   FORMALITIES,
   PATTERNS,
@@ -40,6 +40,8 @@ export interface ItemData {
   photoAt?: number;
   /** In the wash. Missing if it never was, or if Android saved the item: then devices keep what they have. */
   away?: boolean;
+  /** Missing if there never was one, or if a device saved the item that does not know prices: then devices keep theirs. */
+  price?: number;
 }
 
 export interface OutfitData {
@@ -82,6 +84,8 @@ export function fromHex(hex: string): number {
   return (0xff000000 | parseInt(m[1], 16)) >>> 0;
 }
 
+export const isPrice = (p: unknown): p is number => typeof p === 'number' && p >= 0 && p <= MAX_PRICE;
+
 export function encodeItem(it: ClothingItem): ItemData {
   return {
     v: FORMAT_VERSION,
@@ -97,6 +101,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     createdAt: it.createdAt,
     ...(it.photoAt ? { photoAt: it.photoAt } : {}),
     ...(it.away != null ? { away: it.away } : {}),
+    ...(it.price != null ? { price: it.price } : {}),
   };
 }
 
@@ -121,6 +126,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       createdAt: d.createdAt ?? Date.now(),
       ...(typeof d.photoAt === 'number' ? { photoAt: d.photoAt } : {}),
       ...(typeof d.away === 'boolean' ? { away: d.away } : {}),
+      ...(isPrice(d.price) ? { price: d.price } : {}),
     };
   } catch {
     return null;

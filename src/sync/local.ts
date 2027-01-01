@@ -150,9 +150,10 @@ export const browserLocalSync: LocalSync = {
           await tx.objectStore('images').delete(local.imageId);
           await tx.objectStore('images').delete(cutoutId(local.imageId));
         }
-        // Android leaves these out when it saves an item.
+        // Android and older versions leave these out when they save an item.
         if (local?.photoAt && !it.photoAt) it.photoAt = local.photoAt;
         if (local?.away != null && it.away == null) it.away = local.away;
+        if (local?.price != null && it.price == null) it.price = local.price;
         if (b) {
           await tx.objectStore('images').put({ ...b, id: imageId });
           arrived.push(it);

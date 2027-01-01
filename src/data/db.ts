@@ -235,6 +235,12 @@ export async function setAway(ids: number[], away: boolean): Promise<void> {
   notify();
 }
 
+/** What an item cost; 0 takes the price out. */
+export async function setPrice(id: number, price: number): Promise<void> {
+  const item = await getItem(id);
+  if (item) await updateItem({ ...item, price });
+}
+
 /** Gives an item another photo. Everything else stays; a cut-out of the old photo goes. */
 export async function replacePhoto(id: number, photo: Blob): Promise<void> {
   // A new id: pictures on screen are cached by it.

@@ -1,5 +1,6 @@
 // Shop-style pictures: an image model redraws a piece as in an online shop (supabase/functions/shop-photo). Only for
-// those who ask for it and have an account. Only the piece that was cut out on the device is sent, never the photo.
+// those who ask for it and have an account. By itself only the piece that was cut out on the device is sent. Where the app
+// cannot cut it out cleanly the model does better with the photo, but that is sent only after showing it and asking.
 // The drawn picture takes the place of the cut-out; the photo is kept, and the cut-out can be made again from it.
 import { useSyncExternalStore } from 'react';
 import type { ClothingItem } from '../engine/model';
@@ -7,7 +8,7 @@ import { allCutouts, allItems, cutoutId, getFlag, getImage, readJsonValue, setFl
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { accountState, callFunction } from '../sync/account';
 import { holdReload } from './reload';
-import { cielab, lookOf, nextToDraw, sameLook, type Mark, type Marks } from './shopRules';
+import { cielab, lookOf, lookOfColours, nextToDraw, sameLook, type Mark, type Marks } from './shopRules';
 import { changeCutout } from './store';
 
 const ON_KEY = 'wm.shopPictures';
@@ -45,7 +46,7 @@ function canvas(w: number, h: number) {
   const c = new OffscreenCanvas(w, h);
   return c.getContext('2d', { willReadFrequently: true })!;
 }
-/** The cut-out piece on white, as small as the service wants it. */
+/** The piece (or the photo) on white, as small as the service wants it. */
 async function toSend(cut: Blob): Promise<Blob> {
   const image = await createImageBitmap(cut);
   const scale = Math.min(1, (SENT_EDGE - 30) / Math.max(image.width, image.height));
@@ -75,32 +76,34 @@ async function averageLook(cut: Blob) {
   return { l: sum.l / n, a: sum.a / n, b: sum.b / n };
 }
 
-/** The piece without its background, as it would be sent: to be looked at first if the app was not sure of it. */
-export async function whatIsSent(item: ClothingItem): Promise<Blob | null> {
+/** What the model would get. [whole]: the photo with what is around the piece, because that could not be cleanly cut out. */
+export interface Sent { picture: Blob; whole: boolean }
+export async function whatIsSent(item: ClothingItem): Promise<Sent | null> {
   const own = await getImage(cutoutId(item.imageId));
-  if (own) return own;
+  if (own) return { picture: own, whole: false };
   const photo = await getImage(item.imageId);
-  return photo ? cutOut(photo, true) : null;
+  if (!photo) return null;
+  const cut = await cutOut(photo);
+  return cut ? { picture: cut, whole: false } : { picture: photo, whole: true };
 }
 
 type Outcome = 'made' | 'refused' | 'today' | 'gone';
 /** Throws when the service cannot be reached. */
-async function draw(item: ClothingItem): Promise<Outcome> {
+async function draw(item: ClothingItem, { picture, whole }: Sent): Promise<Outcome> {
   const id = item.imageId;
-  const own = await getImage(cutoutId(id));
-  if (!own) return 'gone';
   const form = new FormData();
   const { kind, colour } = lookOf(item);
   form.set('kind', kind);
   form.set('colour', colour);
-  form.set('photo', new File([await toSend(own)], 'piece.jpg', { type: 'image/jpeg' }));
+  form.set('photo', new File([await toSend(picture)], 'piece.jpg', { type: 'image/jpeg' }));
   const answer = await callFunction('shop-photo', form);
   if (answer.status === 429) return 'today';
   if (answer.status === 422) return 'refused';
   if (!answer.ok) throw new Error(`shop-photo ${answer.status}`);
   const drawn = await cutOut(await answer.blob());
-  if (!drawn || !sameLook(await averageLook(own), await averageLook(drawn))) return 'refused';
-  if (!(await allCutouts()).has(cutoutId(id))) return 'gone'; // the piece was deleted, or its photo is wanted back
+  const own = whole ? lookOfColours(item) : await averageLook(picture);
+  if (!drawn || (own && !sameLook(own, await averageLook(drawn)))) return 'refused';
+  if (!(await getImage(id))) return 'gone'; // deleted, or its photo was changed
   await changeCutout(id, drawn);
   return 'made';
 }
@@ -124,7 +127,8 @@ export async function drawShopPictures(): Promise<void> {
         writeJsonValue(MARKS_KEY, Object.fromEntries(Object.entries(known).filter(([id]) => items.some((i) => i.imageId === id)))); // not of pieces that are gone
         break;
       }
-      const outcome = await draw(item);
+      const own = await getImage(cutoutId(item.imageId));
+      const outcome = own ? await draw(item, { picture: own, whole: false }) : 'gone';
       if (outcome === 'today') {
         stopped = 'today';
         break;
@@ -147,15 +151,15 @@ export function setShopOn(on: boolean) {
 }
 
 /** Draws one piece because the user asks for it, whatever was decided about it before. */
-export async function drawOne(item: ClothingItem): Promise<Outcome> {
-  const outcome = await draw(item);
+export async function drawOne(item: ClothingItem, sent: Sent): Promise<Outcome> {
+  const outcome = await draw(item, sent);
   if (outcome === 'made' || outcome === 'refused') setMark(item.imageId, outcome);
   return outcome;
 }
-/** Back to the user's own photo, without its background. */
+/** Back to the user's own photo, without its background if that can be done cleanly. */
 export async function backToPhoto(item: ClothingItem): Promise<void> {
   const photo = await getImage(item.imageId);
-  const cut = photo ? await cutOut(photo, true) : null;
+  const cut = photo ? await cutOut(photo) : null;
   setMark(item.imageId, 'own'); // first, so that it is not drawn again
   await changeCutout(item.imageId, cut);
 }

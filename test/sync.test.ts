@@ -431,6 +431,26 @@ describe('sync format', () => {
     expect((await D.getItem(id))!.away).toBe(false);
   });
 
+  it('the price syncs both ways, and a device that does not know prices does not lose it', async () => {
+    const user = crypto.randomUUID();
+    await D.clearAll();
+    local.setState({ userId: null, cursors: {} });
+    const id = await D.addItem(item('coat', 0x222222), photo('p'));
+    await D.setPrice(id, 120);
+    await runSync(local, server.remote(user), user);
+    const { uid } = (await D.getItem(id))!;
+    expect(server.get(user, 'items', uid!)!.data).toMatchObject({ price: 120 });
+    const elsewhere = (data: object, ms: number) => server.remote(user).push('items', [{ id: uid!, data, deleted: false, modified_at: later(ms), photo_path: photoPath(user, uid!) }]);
+    const { price: _price, ...older } = encodeItem((await D.getItem(id))!);
+    void _price;
+    await elsewhere({ ...older, name: 'renamed' }, 60_000);
+    await runSync(local, server.remote(user), user);
+    expect(await D.getItem(id)).toMatchObject({ name: 'renamed', price: 120 });
+    await elsewhere({ ...older, price: 0 }, 120_000); // taken out on another device
+    await runSync(local, server.remote(user), user);
+    expect((await D.getItem(id))!.price).toBe(0);
+  });
+
   describe('changing the photo of an item', () => {
     it('keeps the item, drops the old photo and its cut-out, and uploads the new one', async () => {
       const user = crypto.randomUUID();

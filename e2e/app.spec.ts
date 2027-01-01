@@ -328,6 +328,20 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await sheet.getByRole('button', { name: 'Log 2 pieces' }).click();
     await expect(page.getByRole('button', { name: /10.*, 1 outfit$/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Most worn' })).toBeVisible();
+    // With a price, a piece tells what it costs each time it is worn.
+    await expect(page.getByRole('heading', { name: 'Best value' })).toHaveCount(0);
+    await page.locator('.list-row', { hasText: /^Jeans1×$/ }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const price = page.getByRole('dialog', { name: 'What did it cost?' });
+    await price.getByLabel('Price').fill('a lot');
+    await expect(price.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await price.getByLabel('Price').fill('79,90');
+    await price.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.attr', { hasText: 'Cost per wear' })).toContainText('79.90');
+    await page.goBack();
+    await expect(page.getByRole('region', { name: 'Best value' })).toContainText('79.90');
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await page.getByRole('button', { name: /^(\D+ 10|10 \D+), 1 outfit$/ }).click();
     await page.getByRole('button', { name: 'Remove from log' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();

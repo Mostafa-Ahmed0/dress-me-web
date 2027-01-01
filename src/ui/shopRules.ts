@@ -15,6 +15,18 @@ export function lookOf(item: ClothingItem): { kind: string; colour: string } {
   return { kind: item.category === 'SWEATER' ? 'sweater' : shortName(item.category), colour: names.join(' and ') || 'multicoloured' };
 }
 
+/** The average colour of a piece from the colours the app found in it: for when it could not be cut out. */
+export function lookOfColours(item: Pick<ClothingItem, 'colors'>): Look | null {
+  const all = item.colors.reduce((n, c) => n + c.proportion, 0);
+  if (!all) return null;
+  const sum = { l: 0, a: 0, b: 0 };
+  for (const c of item.colors) {
+    const x = cielab((c.argb >> 16) & 255, (c.argb >> 8) & 255, c.argb & 255);
+    sum.l += (x.l * c.proportion) / all; sum.a += (x.a * c.proportion) / all; sum.b += (x.b * c.proportion) / all;
+  }
+  return sum;
+}
+
 export interface Look { l: number; a: number; b: number }
 /** CIELAB (D65), on which the limits below were measured; the engine's own colours are in OKLab. */
 export function cielab(r: number, g: number, b: number): Look {

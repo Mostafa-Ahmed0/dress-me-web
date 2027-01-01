@@ -1,7 +1,8 @@
 // Naming-only colours (engine/color.ts NAMING_ONLY); the same cases run on Android in ColorNamingTest.kt.
 import { describe, expect, it } from 'vitest';
 import { nameOf, personalPalette } from '../src/engine/analyzer';
-import { emptyProfile } from '../src/engine/model';
+import { emptyProfile, newItem } from '../src/engine/model';
+import { titleOf } from '../src/ui/format';
 
 const c = (rgb: number) => (0xff000000 | rgb) >>> 0;
 
@@ -25,5 +26,13 @@ describe('naming-only colours', () => {
     }
     personalPalette(emptyProfile()).forEach((p) => names.add(p.name));
     for (const n of ['dark brown', 'grey blue', 'dark khaki']) expect(names.has(n)).toBe(false);
+  });
+});
+
+describe('the title of a piece', () => {
+  it('is its name, or its colour and kind in everyday words', () => {
+    expect(titleOf(newItem({ category: 'SWEATER', colors: [{ argb: 0xff1b2a4a, proportion: 1 }] }))).toBe('Navy jumper');
+    expect(titleOf(newItem({ category: 'SHIRT', name: ' ' }))).toBe('Shirt');
+    expect(titleOf(newItem({ category: 'SHIRT', name: "Dad's" }))).toBe("Dad's");
   });
 });

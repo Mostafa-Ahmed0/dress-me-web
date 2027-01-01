@@ -30,6 +30,11 @@ describe('importing a backup', () => {
     expect(it).toMatchObject({ seasons: [], formality: 'CASUAL', warmth: newItem({ category: 'T_SHIRT' }).warmth, pattern: 'SOLID', colors: [{ argb: 0xff112233, proportion: 0.5 }] });
   });
 
+  it('keeps prices, if they are prices', async () => {
+    await importBackup(file({ items: [{ ...tee(), price: 49.95 }, { ...tee(), id: 2, uid: undefined, price: 'free' }] }));
+    expect((await allItems()).map((i) => i.price).sort()).toEqual([49.95, undefined]);
+  });
+
   it('ignores profile values it cannot use', async () => {
     await importBackup(file({ profile: { favoriteColors: null, avoidColors: [0xff000000, 'x'], undertone: 'GREEN', temperatureUnit: 'KELVIN', location: { name: 'X', latitude: '1' }, skinTone: 'pale' } }));
     expect(loadProfile()).toMatchObject({ favoriteColors: [], avoidColors: [0xff000000], undertone: null, temperatureUnit: 'CELSIUS', location: null, skinTone: null });

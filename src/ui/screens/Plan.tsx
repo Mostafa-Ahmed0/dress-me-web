@@ -1,9 +1,9 @@
 // Plan: everything that looks further than today. The week, a trip, the user's own outfits, and what was worn.
-import { displayName, isComplete, makeOutfit, type Outfit } from '../../engine/model';
+import { isComplete, makeOutfit, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, OutfitCard, Photo, Skeleton, Tile, TopBar } from '../components';
-import { orderedItems } from '../format';
+import { orderedItems, titleOf } from '../format';
 import { go, toast, useAsync, type AppData } from '../store';
 import { addDays, daysLogged, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { WEEK_DAYS, loadWeek } from '../week';
@@ -78,7 +78,7 @@ function MyWeek({ data }: { data: AppData }) {
         {week.map((d) => (
           <li key={d.date}>
             <span className={'body-s ' + (d.date === today ? 'now' : 'muted')}>{parseDay(d.date).toLocaleDateString(undefined, { weekday: 'short' })}</span>
-            {d.items.length ? d.items.map((i) => <Photo key={i.id} imageId={i.imageId} alt={displayName(i)} />) : <span className="photo" />}
+            {d.items.length ? d.items.map((i) => <Photo key={i.id} imageId={i.imageId} alt={titleOf(i)} />) : <span className="photo" />}
           </li>
         ))}
       </ul>

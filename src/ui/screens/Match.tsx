@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, displayName, dominantColor, isComplete, outfitKey, wearable, type GapSuggestion, type Outfit } from '../../engine/model';
+import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, dominantColor, isComplete, outfitKey, wearable, type GapSuggestion, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { localDay, toggleWornToday, wornOn } from '../wear';
 import { poolSize, rank, thumbs } from '../rank';
 import { engine } from '../../worker/client';
 import { ColorBar, EmptyState, GapSummary, Icon, InfoCard, ItemThumb, Loading, OutfitCard, Skeleton, TopBar } from '../components';
-import { temperature } from '../format';
+import { temperature, titleOf } from '../format';
 import { useTint } from '../motion';
 import { back, go, toast, useAsync, type AppData } from '../store';
 
@@ -53,7 +53,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
               <div className="row gap12 center-v">
                 <div className="anchor-thumb"><ItemThumb item={anchor} /></div>
                 <div className="col gap4 grow">
-                  <h2 className="title-l">{displayName(anchor)}</h2>
+                  <h2 className="title-l">{titleOf(anchor)}</h2>
                   <p className="body-m">{CATEGORY[anchor.category].displayName} · {FORMALITY_NAME[anchor.formality]}</p>
                   {anchor.colors.length > 0 && <ColorBar colors={anchor.colors} height={8} />}
                 </div>

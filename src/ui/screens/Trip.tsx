@@ -2,13 +2,13 @@
 // packing list (engine/trip.ts). Nothing is stored; the forecast comes from Open-Meteo.
 import { useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, displayName, geoLabel, itemSlot, type Formality, type GeoLocation } from '../../engine/model';
+import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, geoLabel, itemSlot, type Formality, type GeoLocation } from '../../engine/model';
 import { rewornTops, type PackingStyle, type TripPlan } from '../../engine/trip';
 import { fetchTripForecast, OfflineError, TRIP_HORIZON_DAYS } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { inApp, shareText } from '../phone';
 import { Icon, InfoCard, Loading, OutfitCard, Photo, Segmented, TopBar } from '../components';
-import { temperature } from '../format';
+import { temperature, titleOf } from '../format';
 import { back, go, toast, type AppData } from '../store';
 import { addDays, localDay, parseDay } from '../wear';
 import { CitySheet } from './Today';
@@ -50,7 +50,7 @@ export function TripScreen({ data }: { data: AppData }) {
     }
   };
   const share = async (p: TripPlan, g: GeoLocation) => {
-    const text = [`Packing for ${geoLabel(g)}, ${dayLabel(p.days[0].date)} to ${dayLabel(p.days[p.days.length - 1].date)}`, ...p.packing.map(({ item }) => `${packed.has(item.id) ? '☑' : '☐'} ${displayName(item)}${item.colors.length ? ` (${nameOf(item.colors[0].argb)})` : ''}`)].join('\n');
+    const text = [`Packing for ${geoLabel(g)}, ${dayLabel(p.days[0].date)} to ${dayLabel(p.days[p.days.length - 1].date)}`, ...p.packing.map(({ item }) => `${packed.has(item.id) ? '☑' : '☐'} ${titleOf(item)}${item.colors.length ? ` (${nameOf(item.colors[0].argb)})` : ''}`)].join('\n');
     try {
       if (inApp()) shareText(text);
       else if (navigator.share) await navigator.share({ text });
@@ -136,7 +136,7 @@ export function TripScreen({ data }: { data: AppData }) {
                         <input type="checkbox" checked={packed.has(item.id)} onChange={() => toggle(item.id)} />
                         <Photo imageId={item.imageId} alt="" className="mini-thumb" />
                         <span className="col grow">
-                          <span className="body-m">{displayName(item)}</span>
+                          <span className="body-m">{titleOf(item)}</span>
                           <span className="label-s muted">{SLOT_NAME[itemSlot(item)]} · {days.length === status.plan.days.length ? 'every day' : `${days.length} ${days.length === 1 ? 'day' : 'days'}`}{data.items.find((i) => i.id === item.id)?.away ? ' · in the wash now' : ''}</span>
                         </span>
                       </label>

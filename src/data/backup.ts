@@ -4,6 +4,7 @@ import {
   type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type Rating, type UserProfile, type WearEntry,
 } from '../engine/model';
 import { nextEditTime } from './clock';
+import { isPrice } from '../sync/format';
 import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
@@ -95,6 +96,7 @@ function repairItem(i: ClothingItem): ClothingItem {
     uid: i.uid,
     ...(isNumber(i.photoAt) ? { photoAt: i.photoAt } : {}),
     ...(i.away === true ? { away: true } : {}),
+    ...(isPrice(i.price) ? { price: i.price } : {}),
   };
 }
 

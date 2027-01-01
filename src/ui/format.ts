@@ -1,7 +1,7 @@
 // Port of ui/outfit/OutfitFormat.kt and small wording helpers.
 import { nameOf } from '../engine/analyzer';
 import {
-  CATEGORY, SLOT_NAME, categoriesForSlot, fromCelsius, itemSlot, itemColor, missingSlots, UNIT_SYMBOL,
+  CATEGORY, SLOT_NAME, capFirst, categoriesForSlot, fromCelsius, itemSlot, itemColor, missingSlots, shortName, UNIT_SYMBOL,
   type Category, type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type Slot, type TemperatureUnit,
 } from '../engine/model';
 
@@ -108,3 +108,6 @@ export function colorSortKey(argb: number | null): number {
 
 /** The kinds to choose from. What is worn as a top just as often is offered there too, though it can go over one. */
 export const kindsIn = (slot: Slot): Category[] => [...categoriesForSlot(slot), ...(slot === 'TOP' ? (['SWEATER', 'HOODIE'] as const) : [])];
+
+/** What a piece is called on the screen: its name, or "Navy jumper" rather than "Jumper / pullover / sweater". */
+export const titleOf = (i: ClothingItem): string => i.name?.trim() || capFirst([i.colors.length ? nameOf(i.colors[0].argb) : '', shortName(i.category)].join(' ').trim());

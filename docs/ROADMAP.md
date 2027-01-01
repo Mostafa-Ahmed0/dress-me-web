@@ -60,11 +60,23 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Clothes that come from the account** lose their backgrounds by themselves too, on each device.
 - **Shop-style pictures** (`src/ui/shop.ts`, `supabase/functions/shop-photo`): an image model redraws a piece as in an online
   shop, for those who switch it on. Only the cut-out is sent. Tried on ten sample photos: nine came out well; the service
-  refuses some brand logos, and such pieces keep their own picture. Each device makes its own; sharing them is a later step.
+  refuses some brand logos, and such pieces keep their own picture. Where the cut-out is not certain the model gets the photo
+  (after showing it and asking): a striped pullover whose sleeves were cut off came out whole. Each device makes its own; sharing them is a later step.
+- **Price and cost per wear** (`src/ui/worth.ts`): optional, on the item page, not asked while adding; "Best value" in the wear
+  history. Syncs; devices that do not know prices do not lose them.
+- **Everyday names** for pieces without one: "Navy jumper", not "Jumper / pullover / sweater".
 
 ## Next
 
-1. Cut-outs: syncing them would spare each device the work (about 5 seconds a photo), but not change what one sees.
+From reviews of Whering, Acloset, Indyx, Stylebook, Alta and Cladwell (January 2027). Praised there and missing here, or complained about there:
+
+1. Shop pictures: pull the colours back to the piece's own (the model shifts them), and share them between devices.
+2. My week shows another outfit for today after one was logged as worn.
+3. Wish list: pieces one wants, kept apart from the wardrobe and its numbers (Stylebook mixes them, which annoys).
+4. More numbers about the wardrobe: how much of it is worn, by colour and kind.
+5. Stay fast with hundreds of pieces (crashes and slow loading are the most frequent complaint about the others).
+6. Without weather, think of the time of year: no shorts on top in January.
+7. See an outfit on a figure of oneself (Alta's most praised feature): needs a decision, photos of a person would leave the device.
 
 ## Later, needs a decision or a device
 

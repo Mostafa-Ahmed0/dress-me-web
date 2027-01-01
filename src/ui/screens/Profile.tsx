@@ -430,7 +430,7 @@ function ShopPictures() {
       <label className="switch-row">
         <span className="col grow">
           <span className="title-s">Shop-style pictures</span>
-          <span className="body-s muted">An AI redraws each piece as in an online shop. Only the piece is sent to Cloudflare, without the room around it. Small details can come out wrong. Your own photo is kept.</span>
+          <span className="body-s muted">An AI redraws each piece as in an online shop. Only the piece is sent to Cloudflare, without the room around it. Where that can't be separated, the app asks first. Small details can come out wrong. Your own photo is kept.</span>
         </span>
         <input type="checkbox" role="switch" checked={on} disabled={!acct.user && !on} onChange={(e) => setShopOn(e.target.checked)} />
       </label>

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, CATEGORY, itemColor, newItem, shortName } from '../src/engine/model';
 import { kindsIn } from '../src/ui/format';
-import { cielab, lookOf, nextToDraw, sameLook } from '../src/ui/shopRules';
+import { cielab, lookOf, lookOfColours, nextToDraw, sameLook } from '../src/ui/shopRules';
 import { prompt, words } from '../supabase/functions/shop-photo/prompt';
 
 const item = (imageId: string, colours: [number, number][] = [[0xff1b2a4a, 0.8]]) => ({ ...newItem({ category: 'T_SHIRT', colors: colours.map(([c, p]) => itemColor(c, p)) }), imageId });
@@ -56,5 +56,9 @@ describe('shop-style pictures', () => {
     expect(cielab(255, 0, 0).a).toBeCloseTo(80, 0);
     expect(sameLook(cielab(130, 130, 130), cielab(110, 30, 45))).toBe(false); // grey, burgundy
     expect(sameLook(cielab(130, 130, 130), cielab(150, 149, 147))).toBe(true);
+    // A piece that could not be cut out is compared by the colours found in it.
+    const half = lookOfColours(item('a', [[0xffffffff, 0.3], [0xff000000, 0.3]]))!;
+    expect(half.l).toBeCloseTo(50, 0);
+    expect(lookOfColours(item('a', []))).toBeNull();
   });
 });

@@ -1,10 +1,12 @@
 // Wear history: a month calendar of logged outfits, the selected day's outfits, most-worn pieces and
 // pieces not worn for a month or more (or never).
 import { useMemo, useState } from 'react';
-import { displayName, type ClothingItem } from '../../engine/model';
+import { type ClothingItem } from '../../engine/model';
 import { deleteWear, logWear, setAway } from '../../data/db';
 import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, PickGrid, Sheet, TopBar } from '../components';
 import { back, go, toast, type AppData } from '../store';
+import { titleOf } from '../format';
+import { bestValue, showMoney } from '../worth';
 import { idleItems, localDay, parseDay, relativeDay, wearStats } from '../wear';
 
 const IDLE_DAYS = 30;
@@ -43,6 +45,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
   };
   const dayEntries = byDay.get(selected) ?? [];
   const most = [...stats.entries()].filter(([id]) => byId.has(id)).sort((a, b) => b[1].count - a[1].count).slice(0, 6);
+  const value = bestValue(data.items, stats);
   const idle = idleItems(data.items, data.wears, IDLE_DAYS, today);
   const firstThumb = (ids: number[]): ClothingItem | undefined => ids.map((id) => byId.get(id)).find(Boolean);
 
@@ -52,7 +55,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
       <main className="content col gap16">
         {data.wears.length === 0 && (
           <EmptyState icon="calendar" title="Nothing logged yet"
-            message="Tap “Wear today” on an outfit in Today or Match. Suggestions then rotate your clothes, and you'll see what you never wear."
+            message="Tap “Wear this” on an outfit in Today or Match. Suggestions then rotate your clothes, and you'll see what you never wear."
             actionLabel="Go to Today" onAction={() => go('today')} />
         )}
         <section className="card col gap8" aria-label="Calendar">
@@ -109,12 +112,32 @@ export function HistoryScreen({ data }: { data: AppData }) {
                   <li key={id}>
                     <button className="row gap12 center-v list-row" onClick={() => go(`item/${id}`)}>
                       <Photo imageId={it.imageId} alt="" className="mini-thumb" />
-                      <span className="grow body-m">{displayName(it)}</span>
+                      <span className="grow body-m">{titleOf(it)}</span>
                       <span className="label-l muted">{s.count}×</span>
                     </button>
                   </li>
                 );
               })}
+            </ul>
+          </section>
+        )}
+
+        {value.length > 0 && (
+          <section className="col gap8" aria-labelledby="value-h">
+            <div>
+              <h2 id="value-h" className="title-l">Best value</h2>
+              <p className="body-s muted">What each costs every time you wear it.</p>
+            </div>
+            <ul className="col gap4">
+              {value.slice(0, 5).map(({ item, each }) => (
+                <li key={item.id}>
+                  <button className="row gap12 center-v list-row" onClick={() => go(`item/${item.id}`)}>
+                    <Photo imageId={item.imageId} alt="" className="mini-thumb" />
+                    <span className="grow body-m">{titleOf(item)}</span>
+                    <span className="label-l muted">{showMoney(each)}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           </section>
         )}
@@ -129,7 +152,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
                   <li key={it.id}>
                     <button className="row gap12 center-v list-row" onClick={() => go(`match/${it.id}`)}>
                       <Photo imageId={it.imageId} alt="" className="mini-thumb" />
-                      <span className="grow body-m">{displayName(it)}</span>
+                      <span className="grow body-m">{titleOf(it)}</span>
                       <span className="label-s muted">{s ? `last ${relativeDay(s.last, today)}` : 'never logged'}</span>
                     </button>
                   </li>
@@ -172,7 +195,7 @@ function LogSheet({ data, title, onClose, onLog }: { data: AppData; title: strin
           <h3 className="title-s">Saved outfits</h3>
           <div className="row gap8 scroll-x">
             {saved.map((ids, i) => (
-              <button key={i} className="pick-outfit" onClick={() => setPicked(ids)} aria-label={`Pick ${ids.map((id) => displayName(known.get(id)!)).join(', ')}`}>
+              <button key={i} className="pick-outfit" onClick={() => setPicked(ids)} aria-label={`Pick ${ids.map((id) => titleOf(known.get(id)!)).join(', ')}`}>
                 {ids.map((id) => <Photo key={id} imageId={known.get(id)!.imageId} alt="" className="mini-thumb" />)}
               </button>
             ))}
