@@ -1,16 +1,18 @@
 // Asks the cut-out worker, which is only started when it is needed.
+import type { Guess } from './kind';
+
 let worker: Worker | null = null;
 let seq = 0;
-const waiting = new Map<number, { resolve: (b: Blob | null) => void; reject: (e: Error) => void }>();
+const waiting = new Map<number, { resolve: (answer: Blob | Guess | null) => void; reject: (e: Error) => void }>();
 
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../worker/cutout.worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (e: MessageEvent<{ id: number; cut?: Blob | null; error?: string }>) => {
+  worker.onmessage = (e: MessageEvent<{ id: number; answer?: Blob | Guess | null; error?: string }>) => {
     const w = waiting.get(e.data.id);
     waiting.delete(e.data.id);
     if (e.data.error != null) w?.reject(new Error(e.data.error));
-    else w?.resolve(e.data.cut ?? null);
+    else w?.resolve(e.data.answer ?? null);
   };
   worker.onerror = () => {
     for (const w of waiting.values()) w.reject(new Error('Worker failed'));
@@ -26,11 +28,16 @@ export const canCutOut = () => typeof OffscreenCanvas !== 'undefined' && typeof 
 
 /** 'sure': only if it is sure. 'anyway': its best guess. 'drawn': of a picture that an image model drew on plain white. */
 export type How = 'sure' | 'anyway' | 'drawn';
-/** The garment without its background; null if none could be made out. Fails offline on first use. */
-export function cutOut(photo: Blob, how: How = 'sure'): Promise<Blob | null> {
+/** What the worker is asked: the cut-out, or what is on the photo. */
+export type Ask = How | 'guess';
+function ask<T extends Blob | Guess>(photo: Blob, what: Ask): Promise<T | null> {
   const id = ++seq;
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
-    getWorker().postMessage({ id, photo, how });
+    waiting.set(id, { resolve: resolve as (answer: Blob | Guess | null) => void, reject });
+    getWorker().postMessage({ id, photo, what });
   });
 }
+/** The garment without its background; null if none could be made out. Fails offline on first use. */
+export const cutOut = (photo: Blob, how: How = 'sure') => ask<Blob>(photo, how);
+/** What kind of garment is on the photo; null if none could be made out. Fails offline on first use. */
+export const guess = (photo: Blob) => ask<Guess>(photo, 'guess');

@@ -2,18 +2,20 @@
 // The photos are stored as they arrive and the rest is remembered, so nothing is lost when the app closes.
 import { useSyncExternalStore } from 'react';
 import type { Category, ClothingItem } from '../engine/model';
-import { WAITING_KEY, addItems, dropPhotos, keepPhoto, onChange, photoSizes, readJsonValue, samePhoto, storedAlready, writeJsonValue } from '../data/db';
+import { WAITING_KEY, addItems, dropPhotos, getImage, keepPhoto, onChange, photoSizes, readJsonValue, samePhoto, storedAlready, writeJsonValue } from '../data/db';
 import { importPhoto } from '../image/photo';
 import { engine } from '../worker/client';
 import { Draft, emptyDraft, type ItemDraft } from './draft';
+import { lookAt, sureKind, type Looks } from './looks';
 import { holdReload } from './reload';
 
-/** A photo waiting to become an item. [id] is the photo's, and stays so in the wardrobe. */
-export interface Piece { id: string; draft: ItemDraft }
+/** A photo waiting to become an item. [id] is the photo's, and stays so in the wardrobe. [looks]: the app's guess; null if it has none, missing until it has looked. */
+export interface Piece { id: string; draft: ItemDraft; looks?: Looks | null }
 export interface Arriving { done: number; of: number }
 
 let list: Piece[] = readJsonValue<Piece[]>(WAITING_KEY) ?? [];
 let arriving: Arriving | null = null;
+let looking: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((f) => f());
 const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
@@ -33,6 +35,7 @@ onChange(() => { pieces(); tell(); });
 
 export const usePieces = () => useSyncExternalStore(subscribe, () => list);
 export const useArriving = () => useSyncExternalStore(subscribe, () => arriving);
+export const useLooking = () => useSyncExternalStore(subscribe, () => looking != null);
 
 /** Photos that were not taken in. [known]: the app has them already. */
 export interface Missed { unopened: number; noRoom: number; known: number }
@@ -85,12 +88,43 @@ async function takeIn(): Promise<Missed> {
     arriving = { ...arriving!, done: arriving!.done + 1 };
     tell();
   }
+  void lookAtPhotos();
   arriving = null;
   globalThis.removeEventListener?.('beforeunload', ask);
   release();
   tell();
   return missed;
 }
+
+/** Guesses what is on the photos that wait, one after the other. What it cannot do now, such as offline, is left for the next time. */
+export function lookAtPhotos(): Promise<void> {
+  if (looking) return looking;
+  const done = new Set<string>(); // also when the answer could not be stored
+  const next = () => pieces().find((p) => p.looks === undefined && !p.draft.category && !done.has(p.id));
+  if (!next()) return Promise.resolve();
+  looking = (async () => {
+    for (let p = next(); p; p = next()) {
+      const { id, draft } = p;
+      done.add(id);
+      const photo = await getImage(id);
+      const looks = photo ? await lookAt(photo, draft.colors) : null;
+      update((l) => l.map((x) => (x.id === id ? { ...x, looks } : x)));
+    }
+  })().catch(() => undefined).finally(() => { looking = null; tell(); });
+  tell();
+  return looking;
+}
+
+/** The pieces not sorted yet of which the app is sure what they are. */
+export const sortable = (l: Piece[]) => new Map(l.flatMap((p): [string, Category][] => {
+  const kind = p.draft.category ? null : sureKind(p.looks);
+  return kind ? [[p.id, kind]] : [];
+}));
+/** A kind for each piece; null takes it away again. */
+export const setKinds = (kinds: Map<string, Category | null>) => update((l) => l.map((p) => {
+  const kind = kinds.get(p.id);
+  return kind === undefined ? p : { ...p, draft: kind ? Draft.withCategory(p.draft, kind) : { ...p.draft, category: null } };
+}));
 
 export const changeDraft = (id: string, change: (d: ItemDraft) => ItemDraft) => update((l) => l.map((p) => (p.id === id ? { ...p, draft: change(p.draft) } : p)));
 export const setKind = (ids: string[], kind: Category) => update((l) => l.map((p) => (ids.includes(p.id) ? { ...p, draft: Draft.withCategory(p.draft, kind) } : p)));

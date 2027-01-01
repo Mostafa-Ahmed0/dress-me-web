@@ -87,6 +87,13 @@ async function nav(page: Page, label: string) {
 }
 
 /** What one sees after a tap on the name of an outfit on Today. */
+/** Where the app has skipped "What are these?" because it knows: back to that question. */
+async function otherwise(page: Page) {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toBeVisible();
+  const back = dialog.getByRole('button', { name: 'Something else' });
+  if (await back.isVisible()) await back.click();
+}
 async function details(page: Page, card = page.locator('.stage').first()) {
   await card.getByRole('button', { name: /, details$/ }).click();
   const sheet = page.getByRole('dialog');
@@ -146,8 +153,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByTestId('gallery-input').setInputFiles(batch.map((b) => QA(b[0])));
     const toSort = page.getByRole('list', { name: 'Photos to sort' });
     const ready = page.getByRole('list', { name: 'Ready to save' });
-    for (const [i, [file, colour]] of batch.entries()) await expect(toSort.getByRole('button', { name: `Photo ${i + 1}, ${colour}`, exact: true }), file).toBeVisible();
+    for (const [i, [file, colour]] of batch.entries()) await expect(toSort.getByRole('button', { name: new RegExp(`^Photo ${i + 1}, (.*, )?${colour}$`) }), file).toBeVisible();
     await expect(page.getByText('Adding photos')).toHaveCount(0);
+    // It looks at the photos meanwhile, and selects those that look alike.
+    await expect(page.getByText('Looking at the photos…')).toHaveCount(0, { timeout: 90_000 });
+    await expect(toSort.getByRole('button', { name: 'Photo 5, Shoes?, black', exact: true })).toBeVisible();
+    const alike = page.getByRole('group', { name: 'Select what looks alike' }).getByRole('button', { name: /^Long sleeves/ });
+    await alike.click();
+    await expect(toSort.getByRole('button', { name: /^Photo 1,/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(toSort.getByRole('button', { name: /^Photo 4,/ })).toHaveAttribute('aria-pressed', 'false');
+    await alike.click();
+    await expect(page.getByRole('button', { name: /^Choose kind/ })).toHaveCount(0);
     // Two at once, then one of them corrected.
     await toSort.getByRole('button', { name: /^Photo 3,/ }).click();
     await toSort.getByRole('button', { name: /^Photo 4,/ }).click();
@@ -168,6 +184,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     for (const i of [2, 0, 1, 4, 5]) {
       await page.getByRole('button', { name: new RegExp(`^Photo ${i + 1},`) }).click();
       await page.getByRole('button', { name: 'Choose kind (1)' }).click();
+      await otherwise(page);
       await dialog.getByRole('button', { name: batch[i][2], exact: true }).click();
       await dialog.getByRole('button', { name: batch[i][3], exact: true }).click();
     }
@@ -753,6 +770,11 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const save = page.getByRole('button', { name: 'Save to wardrobe' });
     await asks('What is it?', 1);
     await expect(save, 'not before the kind is known').toHaveCount(0);
+    // The app's guess answers the first question; here it cannot tell which kind of top.
+    await page.getByRole('button', { name: 'Looks like a long-sleeved top' }).click({ timeout: 60_000 });
+    await asks('Which kind of top?', 2);
+    await page.goBack();
+    await asks('What is it?', 1);
     await shot(page, '34_add_what');
     await page.getByRole('button', { name: 'Top', exact: true }).click(); // a tap answers and goes on
     await asks('Which kind of top?', 2);
@@ -858,6 +880,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(toSort).toHaveCount(2);
     await toSort.first().click();
     await page.getByRole('button', { name: 'Choose kind (1)' }).click();
+    await otherwise(page);
     for (const answer of ['Top', 'T-shirt']) await page.getByRole('dialog').getByRole('button', { name: answer, exact: true }).click();
     await page.getByRole('button', { name: 'Save 1 item' }).click();
     await expect(page.locator('.snackbar')).toHaveText('Saved 1 item. 1 photo left to sort.');
@@ -867,6 +890,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(toSort).toHaveCount(2);
     await page.getByRole('button', { name: 'Select all' }).click();
     await page.getByRole('button', { name: 'Choose kind (2)' }).click();
+    await otherwise(page);
     for (const answer of ['Bottom', 'Jeans']) await page.getByRole('dialog').getByRole('button', { name: answer, exact: true }).click();
     await page.getByRole('button', { name: 'Save 2 items' }).click();
     await expect(page.locator('.snackbar')).toHaveText('Saved 2 items.');

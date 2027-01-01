@@ -3,7 +3,8 @@
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
 import { CUTOUT_EDGE, MODEL_EDGE, agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, tidy, toAlpha, toModelInput } from '../image/cutout';
-import type { How } from '../image/cutoutClient';
+import type { Ask, How } from '../image/cutoutClient';
+import { LAYER, guessKind, withLayer, type Guess } from '../image/kind';
 
 const CACHE = 'wm-cutout-1';
 const FILES = { model: 'models/u2netp.onnx.gz', runtime: 'models/ort-wasm.gz' };
@@ -30,7 +31,7 @@ function getSession() {
     const [model, runtime] = await Promise.all([load(FILES.model), load(FILES.runtime)]);
     ort.env.wasm.numThreads = 1; // more would need headers that GitHub Pages cannot send
     ort.env.wasm.wasmBinary = runtime;
-    return ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'] });
+    return ort.InferenceSession.create(withLayer(new Uint8Array(model)), { executionProviders: ['wasm'] });
   })();
   session.catch(() => { session = null; }); // try again next time
   return session;
@@ -54,19 +55,37 @@ function lift(garment: OffscreenCanvas): OffscreenCanvas {
   return out;
 }
 
+/** The photo as the model wants it. */
+function shrink(image: ImageBitmap): Uint8ClampedArray {
+  const small = new OffscreenCanvas(MODEL_EDGE, MODEL_EDGE).getContext('2d', { willReadFrequently: true })!;
+  small.imageSmoothingQuality = 'high';
+  small.drawImage(image, 0, 0, MODEL_EDGE, MODEL_EDGE);
+  return small.getImageData(0, 0, MODEL_EDGE, MODEL_EDGE).data;
+}
+async function run(s: ort.InferenceSession, pixels: Uint8ClampedArray, outputs: string[]): Promise<Float32Array[]> {
+  const answer = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', toModelInput(pixels), [1, 3, MODEL_EDGE, MODEL_EDGE]) }, outputs);
+  return outputs.map((o) => answer[o].data as Float32Array);
+}
+
+/** What is on the photo; null where no garment is found. */
+async function seeKind(photo: Blob): Promise<Guess | null> {
+  const s = await getSession();
+  const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
+  try {
+    const [raw, layer] = await run(s, shrink(image), [s.outputNames[0], LAYER]);
+    return guessKind(layer, raw, image.width / image.height);
+  } finally {
+    image.close();
+  }
+}
+
 /** Null where no garment is found or, unless [how] is 'anyway', where it is not sure. 'drawn': a picture on plain white. */
 async function cutOut(photo: Blob, how: How): Promise<Blob | null> {
   const s = await getSession();
   const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   try {
-    const small = new OffscreenCanvas(MODEL_EDGE, MODEL_EDGE).getContext('2d', { willReadFrequently: true })!;
-    small.imageSmoothingQuality = 'high';
-    small.drawImage(image, 0, 0, MODEL_EDGE, MODEL_EDGE);
-    const { data: rgba } = small.getImageData(0, 0, MODEL_EDGE, MODEL_EDGE);
-    const look = async (pixels: Uint8ClampedArray) => {
-      const answer = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', toModelInput(pixels), [1, 3, MODEL_EDGE, MODEL_EDGE]) });
-      return toAlpha(answer[s.outputNames[0]].data as Float32Array);
-    };
+    const rgba = shrink(image);
+    const look = async (pixels: Uint8ClampedArray) => toAlpha((await run(s, pixels, [s.outputNames[0]]))[0]);
     const seen = await look(rgba);
     // Sleeves that it misses are often found in the mirrored picture.
     const again = mirror(await look(mirror(rgba, 4)), 1);
@@ -105,10 +124,10 @@ async function cutOut(photo: Blob, how: How): Promise<Blob | null> {
 
 // One photo at a time: several at once would only compete for memory.
 let last: Promise<unknown> = Promise.resolve();
-self.onmessage = (e: MessageEvent<{ id: number; photo: Blob; how: How }>) => {
-  const { id, photo, how } = e.data;
-  last = last.then(() => cutOut(photo, how)).then(
-    (cut) => self.postMessage({ id, cut }),
+self.onmessage = (e: MessageEvent<{ id: number; photo: Blob; what: Ask }>) => {
+  const { id, photo, what } = e.data;
+  last = last.then((): Promise<Blob | Guess | null> => (what === 'guess' ? seeKind(photo) : cutOut(photo, what))).then(
+    (answer) => self.postMessage({ id, answer }),
     (err) => self.postMessage({ id, error: String((err as Error)?.message ?? err) }),
   );
 };

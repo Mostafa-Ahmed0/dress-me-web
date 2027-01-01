@@ -506,6 +506,8 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .question.back { animation-name: from-left; }
 .sheet[open] .question.back { animation: none; } /* the sheet itself moves already */
 .question:focus, .question h2:focus { outline: none; }
+.guess { min-height: 44px; margin: -6px 0; display: flex; align-items: center; }
+.guess .btn { min-height: 44px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .choice { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 6px 16px; border: 0; border-radius: 18px; background: var(--accent-soft); color: var(--ink); font: inherit; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left; cursor: pointer; transition: scale .3s var(--spring), background-color .2s; }
 .choice:active { scale: .97; }

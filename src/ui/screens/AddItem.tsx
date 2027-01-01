@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { addItem, getItem } from '../../data/db';
 import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
-import { addPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
+import { addPhotos, lookAtPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
 import { clearByItself } from '../clear';
 import { Confirm, Icon, Loading, TopBar } from '../components';
 import { Draft, emptyDraft, type ItemDraft } from '../draft';
+import { lookAt, type Looks } from '../looks';
 import { back, go, goInstead, toast, useUnsavedWork } from '../store';
 import { AddManyScreen, PieceScreen } from './AddMany';
 import { AddSteps, StepsFooter, useSteps } from './AddSteps';
@@ -19,7 +20,7 @@ type Stage = 'choose' | 'importing' | 'review' | 'saving';
 export function AddItemScreen({ photo }: { photo?: string }) {
   const pieces = usePieces();
   const arriving = useArriving();
-  useEffect(() => void tidy(), []);
+  useEffect(() => void tidy().then(lookAtPhotos), []);
   const add = async (files: File[]) => {
     const missed = missedText(await addPhotos(files));
     if (missed) toast(missed);
@@ -39,11 +40,13 @@ function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wis
   const [draft, setDraft] = useState<ItemDraft>(emptyDraft());
   const [colorsLoading, setColorsLoading] = useState(false);
   const [colorsFailed, setColorsFailed] = useState(false);
+  const [looks, setLooks] = useState<Looks | null>();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const at = useSteps(draft);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const gone = useRef(false);
+  const latest = useRef<ImportedPhoto>(undefined);
 
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);
@@ -77,14 +80,18 @@ function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wis
       return;
     }
     if (gone.current) return;
+    latest.current = p;
     setPhoto(p);
     setUrl(URL.createObjectURL(p.jpeg));
     setStage('review');
+    setLooks(undefined);
     setColorsLoading(true);
     const colors = await engine.extractColors(p.analysis.pixels, p.analysis.width, p.analysis.height).catch(() => []);
     setDraft((d) => Draft.withExtracted(d, colors));
     setColorsFailed(colors.length === 0);
     setColorsLoading(false);
+    const seen = await lookAt(p.jpeg, colors).catch(() => null);
+    if (latest.current === p) setLooks(seen);
   };
 
   const pickAt = async (x: number, y: number) => {
@@ -129,7 +136,7 @@ function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wis
           </div>
         )}
         {stage === 'importing' && <Loading text="Preparing photo…" />}
-        {reviewing && <AddSteps at={at} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
+        {reviewing && <AddSteps at={at} looks={looks} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
       </main>
       {reviewing && <StepsFooter at={at} stop={wish ? 'Save to wish list' : 'Save to wardrobe'} onStop={() => void save()} busy={stage === 'saving'} />}
       {confirmDiscard && (

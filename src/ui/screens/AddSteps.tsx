@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CATEGORY, PATTERNS, PATTERN_NAME, SLOTS, SLOT_NAME, type Category, type Slot } from '../../engine/model';
 import { Draft, type ItemDraft } from '../draft';
+import { Icon } from '../components';
 import { kindsIn } from '../format';
+import { looksText, type Looks } from '../looks';
 import { ColoursPart, FormalityPart, GarmentPhoto, NamePart, SeasonsPart, WarmthPart, WaterPart, type FormProps } from './ReviewForm';
 
 export const STEPS = 7;
@@ -22,6 +24,8 @@ export function useSteps(draft: ItemDraft) {
     next: () => setStep((s) => Math.min(STEPS, s + 1)),
     previous: () => setStep((s) => Math.max(1, s - 1)),
     choose: (s: Slot) => (setSlot(s), setStep(2)),
+    /** The app's guess was right: on to the first question that it does not answer. */
+    accept: (l: Looks) => (setSlot(l.slot), setStep(l.kind ? 3 : 2)),
     /** The question on the screen has its answer. */
     canGoOn: step < STEPS && (step === 1 ? slot != null : known),
     /** From here on everything has an answer already, and one may stop. */
@@ -44,8 +48,8 @@ export const KindChoices = ({ slot, chosen, onChoose }: { slot: Slot; chosen: Ca
   <div className="choices">{kindsIn(slot).map((c) => <Choice key={c} on={c === chosen} onClick={() => onChoose(c)}>{CATEGORY[c].displayName}</Choice>)}</div>
 );
 
-/** One question about a new piece on each screen. A tap on an answer goes on by itself where there is only one to give. */
-export function AddSteps({ at, photoUrl, draft, onChange, colorsLoading, colorsFailed, onPickAt }: FormProps & { at: ReturnType<typeof useSteps> }) {
+/** One question about a new piece on each screen. A tap on an answer goes on by itself where there is only one to give. [looks]: the app's guess; undefined while it looks. */
+export function AddSteps({ at, photoUrl, draft, onChange, colorsLoading, colorsFailed, onPickAt, looks }: FormProps & { at: ReturnType<typeof useSteps>; looks: Looks | null | undefined }) {
   const [picking, setPicking] = useState(false);
   const { step, slot } = at;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -61,7 +65,15 @@ export function AddSteps({ at, photoUrl, draft, onChange, colorsLoading, colorsF
   const part = { draft, onChange };
 
   const [question, hint, answers]: [string, string | null, ReactNode] = [
-    ['What is it?', null, <SlotChoices chosen={slot} onChoose={at.choose} />],
+    ['What is it?', null, <>
+      {slot == null && ( // as high while it looks and when it has no guess, so that the answers below do not move
+        <div className="guess" role="status">
+          {looks ? <button type="button" className="btn tonal wide" onClick={() => (looks.kind && onChange((d) => Draft.withCategory(d, looks.kind!)), at.accept(looks))}><Icon name="sparkle" size={18} /> {looksText(looks)}</button>
+            : <span className="row center-v gap8 body-s muted">{looks === undefined ? <><span className="spinner small" aria-hidden="true" /> Looking at the photo…</> : 'Choose the one that fits best.'}</span>}
+        </div>
+      )}
+      <SlotChoices chosen={slot} onChoose={at.choose} />
+    </>],
     [whichKind(slot), null, slot && <KindChoices slot={slot} chosen={draft.category} onChoose={(c) => (onChange((d) => Draft.withCategory(d, c)), at.next())} />],
     ['Are these the colours?', 'Main colour first. Tap a colour to change it.',
       <ColoursPart {...part} loading={colorsLoading} failed={colorsFailed} picking={picking} setPicking={setPicking} />],

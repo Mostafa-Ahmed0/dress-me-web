@@ -17,10 +17,20 @@ vi.mock('../src/image/photo', () => ({
 }));
 vi.mock('../src/worker/client', () => ({ engine: { extractColors: async () => [{ argb: 0xff1b2a4a, proportion: 1 }] } }));
 
+const seen: Record<string, unknown> = { tee: { slot: 'TOP', kind: 'T_SHIRT', sure: true }, maybe: { slot: 'TOP', kind: 'SHIRT', sure: false }, shoe: { slot: 'SHOES', kind: null, sure: true } };
+let online = true;
+vi.mock('../src/ui/looks', async (original) => ({
+  ...(await original<object>()),
+  lookAt: async (photo: Blob) => {
+    if (!online) throw new Error('offline');
+    return seen[await photo.text()] ?? null;
+  },
+}));
+
 import { addItem, allItems, clearAll, db, getImage } from '../src/data/db';
 import { exportBackup, importBackup } from '../src/data/backup';
 import { newItem } from '../src/engine/model';
-import { addPhotos, changeDraft, missedText, pieces, removePieces, savePieces, setKind, tidy } from '../src/ui/batch';
+import { addPhotos, changeDraft, lookAtPhotos, missedText, pieces, removePieces, savePieces, setKind, setKinds, sortable, tidy } from '../src/ui/batch';
 import { photoUrl, prunePhotoUrls } from '../src/ui/store';
 
 const files = (...names: string[]) => names.map((n) => new File(['x'], n));
@@ -49,6 +59,30 @@ describe('many photos at once', () => {
     await savePieces();
     expect(await addPhotos(files('a', 'b', 'c'))).toEqual({ unopened: 0, noRoom: 0, known: 2 });
     expect(await Promise.all(pieces().map((p) => text(p.id)))).toEqual(['b', 'c']);
+  });
+
+  it('looks at each photo, and sorts by itself only what it is sure of', async () => {
+    await addPhotos(files('tee', 'maybe', 'shoe', 'other'));
+    await lookAtPhotos();
+    expect(pieces().map((p) => p.looks)).toEqual([seen.tee, seen.maybe, seen.shoe, null]);
+    const now = sortable(pieces());
+    expect([...now.values()]).toEqual(['T_SHIRT']);
+    setKinds(now);
+    expect(pieces().map((p) => p.draft.category)).toEqual(['T_SHIRT', null, null, null]);
+    expect(pieces()[0].draft.warmth).toBe(1);
+    expect(sortable(pieces()).size).toBe(0);
+    setKinds(new Map([...now.keys()].map((id) => [id, null]))); // Undo
+    expect(pieces()[0].draft.category).toBeNull();
+  });
+
+  it('looks again later if it could not, such as offline', async () => {
+    online = false;
+    await addPhotos(files('tee'));
+    await lookAtPhotos();
+    expect(pieces()[0].looks).toBeUndefined();
+    online = true;
+    await lookAtPhotos();
+    expect(pieces()[0].looks).toEqual(seen.tee);
   });
 
   it('says what did not make it', () => {

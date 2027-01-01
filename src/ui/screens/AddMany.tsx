@@ -3,10 +3,11 @@ import { flushSync } from 'react-dom';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, type Category, type Slot } from '../../engine/model';
 import { getImage } from '../../data/db';
-import { changeDraft, removePieces, savePieces, setKind, type Arriving, type Piece } from '../batch';
+import { changeDraft, removePieces, savePieces, setKind, setKinds, sortable, useLooking, type Arriving, type Piece } from '../batch';
 import { clearByItself } from '../clear';
-import { Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
+import { Chip, Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
 import { Draft } from '../draft';
+import { groups, looksLabel } from '../looks';
 import { kindLabel } from '../format';
 import { back, go, toast, usePhotoUrl, useUnsavedWork } from '../store';
 import { PhotoInputs } from './AddItem';
@@ -25,6 +26,9 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
   const picked = tapped.filter((id) => pieces.some((p) => p.id === id));
   const open = pieces.filter((p) => !p.draft.category);
   const ready = pieces.filter((p) => p.draft.category);
+  const looking = useLooking();
+  const known = sortable(open);
+  const alike = groups(open);
   const allOpen = open.length > 0 && open.every((p) => picked.includes(p.id));
 
   const save = async () => {
@@ -44,19 +48,26 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
     setSaving(false);
   };
 
+  const sort = () => {
+    setKinds(known);
+    setTapped([]);
+    toast(`Sorted ${photos(known.size)}. Please check the kinds.`, { label: 'Undo', run: () => setKinds(new Map([...known.keys()].map((id) => [id, null]))) });
+  };
+
   const grid = (list: Piece[], label: string) => (
     <ul className="pick-grid sorting" aria-label={label}>
       {list.map((p) => {
         const on = picked.includes(p.id);
         const main = p.draft.colors[0];
         const kind = p.draft.category && (p.draft.name.trim() || kindLabel(p.draft.category));
+        const guess = !kind && p.looks ? looksLabel(p.looks) : null;
         const colour = main ? nameOf(main.argb) : 'no colour found';
         return (
           <li key={p.id}>
-            <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} aria-label={[`Photo ${pieces.indexOf(p) + 1}`, kind, colour].filter(Boolean).join(', ')}
+            <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} aria-label={[`Photo ${pieces.indexOf(p) + 1}`, kind ?? guess, colour].filter(Boolean).join(', ')}
               onClick={() => setTapped(on ? picked.filter((id) => id !== p.id) : [...picked, p.id])}>
               <Photo imageId={p.id} alt="" />
-              <span className="sort-label label-s">{main && <Swatch argb={main.argb} size={12} />}<span>{kind ?? colour}</span></span>
+              <span className="sort-label label-s">{main && <Swatch argb={main.argb} size={12} />}<span>{kind ?? guess ?? colour}</span></span>
               {on && <span className="pick-check"><Icon name="check" size={16} /></span>}
             </button>
           </li>
@@ -83,6 +94,17 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
               </div>
               <button className="btn text small" onClick={() => setTapped(allOpen ? [] : open.map((p) => p.id))}>{allOpen ? 'Select none' : 'Select all'}</button>
             </div>
+            {known.size > 0
+              ? <button className="btn tonal wide" onClick={sort}><Icon name="sparkle" size={18} /> Sort {photos(known.size)} for me</button>
+              : looking && <p className="row center-v gap8 body-s muted" role="status"><span className="spinner small" aria-hidden="true" /> Looking at the photos…</p>}
+            {alike.length > 0 && (
+              <div className="row wrap gap8" role="group" aria-label="Select what looks alike">
+                {alike.map(({ name, ids }) => {
+                  const on = ids.every((id) => picked.includes(id));
+                  return <Chip key={name} selected={on} onClick={() => setTapped(on ? picked.filter((id) => !ids.includes(id)) : ids)}>{`${name} (${ids.length})`}</Chip>;
+                })}
+              </div>
+            )}
             {grid(open, 'Photos to sort')}
           </section>
         )}
@@ -112,7 +134,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
         </footer>
       )}
       {asking === 'kind' && (
-        <KindSheet count={picked.length} now={pieces.find((p) => p.id === picked[0])?.draft.category ?? null} onClose={() => setAsking(null)}
+        <KindSheet count={picked.length} now={pieces.find((p) => p.id === picked[0])?.draft.category ?? null} guessed={sameSlot(pieces.filter((p) => picked.includes(p.id)))} onClose={() => setAsking(null)}
           onChoose={(c) => (setKind(picked, c), setTapped([]), setAsking(null))} />
       )}
       {asking === 'remove' && (
@@ -123,9 +145,15 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
   );
 }
 
-/** What the chosen photos show, in the same two questions as for a single piece. [now]: what the first of them was said to be. */
-function KindSheet({ count, now, onClose, onChoose }: { count: number; now: Category | null; onClose: () => void; onChoose: (c: Category) => void }) {
-  const [slot, setSlot] = useState<Slot | null>(null);
+/** The part of the wardrobe all of these look like, if the app is sure of each. */
+function sameSlot(chosen: Piece[]): Slot | null {
+  const slots = new Set(chosen.map((p) => (!p.draft.category && p.looks?.sure ? p.looks.slot : null)));
+  return slots.size === 1 ? [...slots][0] : null;
+}
+
+/** What the chosen photos show, in the same two questions as for a single piece. [now]: what the first of them was said to be. [guessed]: the first question need not be asked. */
+function KindSheet({ count, now, guessed, onClose, onChoose }: { count: number; now: Category | null; guessed: Slot | null; onClose: () => void; onChoose: (c: Category) => void }) {
+  const [slot, setSlot] = useState<Slot | null>(guessed);
   const answers = useRef<HTMLDivElement>(null);
   const turn = (s: Slot | null) => {
     flushSync(() => setSlot(s));
@@ -156,7 +184,7 @@ export function PieceScreen({ piece }: { piece: Piece }) {
     <div className="screen">
       <TopBar title="Details" onBack={goBack} />
       <main className="content">
-        <AddSteps at={at} photoUrl={url} draft={piece.draft} onChange={(fn) => changeDraft(piece.id, fn)} colorsLoading={false} colorsFailed={piece.draft.colors.length === 0} onPickAt={pickAt} />
+        <AddSteps at={at} looks={piece.looks ?? null} photoUrl={url} draft={piece.draft} onChange={(fn) => changeDraft(piece.id, fn)} colorsLoading={false} colorsFailed={piece.draft.colors.length === 0} onPickAt={pickAt} />
       </main>
       <StepsFooter at={at} stop="Done" onStop={() => back('add')} />
     </div>
