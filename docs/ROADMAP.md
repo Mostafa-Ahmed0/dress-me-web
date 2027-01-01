@@ -86,6 +86,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Before buying**, a wish says what the wardrobe has already that is much like it: same kind, pattern and nearly the same colour (`src/ui/like.ts`).
 - **Safari ran out of memory:** its engine keeps the pictures of every view transition, over 100 MB a screen, until it ends the page. There the next screen now moves in by itself
   (`moveIn` in `src/ui/motion.ts`). This was the "freeze" of the Safari tests on GitHub. Chrome gives the memory back.
+- **The background model rests:** its worker ends half a minute after the last photo, which gives back 250 MB (`src/image/cutoutClient.ts`).
 
 ## Next
 

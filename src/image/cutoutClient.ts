@@ -1,7 +1,13 @@
-// Asks the cut-out worker, which is only started when it is needed.
+// Asks the cut-out worker, which is only started when it is needed and ends when it is not: the model takes a lot of memory.
 import type { Guess } from './kind';
 
+const IDLE_MS = 30_000;
 let worker: Worker | null = null;
+let rest: ReturnType<typeof setTimeout> | undefined;
+const stop = () => {
+  worker?.terminate();
+  worker = null;
+};
 let seq = 0;
 const waiting = new Map<number, { resolve: (answer: Blob | Guess | null) => void; reject: (e: Error) => void }>();
 
@@ -13,12 +19,12 @@ function getWorker() {
     waiting.delete(e.data.id);
     if (e.data.error != null) w?.reject(new Error(e.data.error));
     else w?.resolve(e.data.answer ?? null);
+    if (!waiting.size) rest = setTimeout(stop, IDLE_MS);
   };
   worker.onerror = () => {
     for (const w of waiting.values()) w.reject(new Error('Worker failed'));
     waiting.clear();
-    worker?.terminate();
-    worker = null;
+    stop();
   };
   return worker;
 }
@@ -32,6 +38,7 @@ export type How = 'sure' | 'anyway' | 'drawn';
 export type Ask = How | 'guess';
 function ask<T extends Blob | Guess>(photo: Blob, what: Ask): Promise<T | null> {
   const id = ++seq;
+  clearTimeout(rest);
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve: resolve as (answer: Blob | Guess | null) => void, reject });
     getWorker().postMessage({ id, photo, what });
