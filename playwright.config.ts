@@ -16,7 +16,7 @@ const APP = 'http://localhost:4173/dress-me-web/';
 const ACCOUNTS = 'http://localhost:4174/dress-me-web/';
 const firefox = { ...devices['Desktop Firefox'], viewport: { width: 360, height: 780 } }; // it has no phone emulation
 const OTHER_ENGINES = [
-  { name: 'safari', testMatch: 'app.spec.ts', use: { ...devices['iPhone 13'], baseURL: APP } },
+  { name: 'safari', repeatEach: 3, testMatch: 'app.spec.ts', use: { ...devices['iPhone 13'], baseURL: APP } },
   { name: 'safari-accounts', testMatch: 'account.spec.ts', use: { ...devices['iPhone 13'], baseURL: ACCOUNTS } },
   { name: 'firefox', testMatch: 'app.spec.ts', use: { ...firefox, baseURL: APP } },
   { name: 'firefox-accounts', testMatch: 'account.spec.ts', use: { ...firefox, baseURL: ACCOUNTS } },
