@@ -1,6 +1,6 @@
 // Export / import of everything in one JSON file, photos embedded as base64 data URLs.
 import {
-  CATEGORIES, FORMALITIES, PATTERNS, SEASONS, UNDERTONES, emptyProfile, newItem,
+  CATEGORIES, FORMALITIES, MAX_NOTE, PATTERNS, SEASONS, UNDERTONES, emptyProfile, newItem,
   type ClothingItem, type GeoLocation, type ItemColor, type SavedOutfit, type Rating, type UserProfile, type WearEntry,
 } from '../engine/model';
 import { nextEditTime } from './clock';
@@ -98,6 +98,7 @@ function repairItem(i: ClothingItem): ClothingItem {
     ...(i.away === true ? { away: true } : {}),
     ...(i.wanted === true ? { wanted: true } : {}),
     ...(isPrice(i.price) ? { price: i.price } : {}),
+    ...(typeof i.note === 'string' ? { note: i.note.slice(0, MAX_NOTE) } : {}),
   };
 }
 

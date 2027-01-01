@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
-import { deleteItem, getImage, getItem, replacePhoto, setAway, setPrice, updateItem } from '../../data/db';
+import { CATEGORY, MAX_NOTE, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
+import { deleteItem, getImage, getItem, replacePhoto, setAway, setNote, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
@@ -11,6 +11,7 @@ import { warmthLabel, titleOf } from '../format';
 import { alike, alikeText } from '../like';
 import { clearByItself, keepPhotos, useClearing } from '../clear';
 import { useTint } from '../motion';
+import { noteParts } from '../note';
 import { costPerWear, parsePrice, showMoney } from '../worth';
 import { accountsConfigured, useAccount } from '../../sync/account';
 import { useWorth, worthText } from './Wishes';
@@ -24,6 +25,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const [edit, setEdit] = useState<ItemDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [pricing, setPricing] = useState(false);
+  const [noting, setNoting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const url = usePhotoUrl(item?.imageId);
@@ -163,7 +165,16 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               </div>
               {item.price && !item.wanted ? attr('Cost per wear', each != null ? showMoney(each) : 'Once you have worn it') : null}
               {attr('Added', new Date(item.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }))}
+              <div className="attr">
+                <span className="muted">Note</span>
+                <button className="attr-btn" aria-label={item.note ? 'Edit note' : 'Add a note'} onClick={() => setNoting(true)}>{item.note ? 'Edit' : 'Add'}<Icon name="edit" size={16} /></button>
               </div>
+              </div>
+              {item.note && (
+                <p className="body-m note" data-testid="note">
+                  {noteParts(item.note).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a> : p.text))}
+                </p>
+              )}
             </section>
             <div className="actions">
               <CutOutButton key={item.imageId} imageId={item.imageId} />
@@ -195,6 +206,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
         </div>
       </footer>
       {pricing && <PriceSheet item={item} onClose={() => setPricing(false)} />}
+      {noting && <NoteSheet item={item} onClose={() => setNoting(false)} />}
       {confirmDelete && (
         <Confirm
           title={`Delete ${titleOf(item)}?`}
@@ -298,6 +310,20 @@ function PriceSheet({ item, onClose }: { item: ClothingItem; onClose: () => void
         </label>
         <p id="price-hint" className="body-s muted" role="status">{price == null ? 'Please write it as a number, like 49.95.' : 'The app then shows what it costs each time you wear it. Leave it empty for no price.'}</p>
         <button className="btn filled" disabled={price == null}>Save</button>
+      </form>
+    </Sheet>
+  );
+}
+
+function NoteSheet({ item, onClose }: { item: ClothingItem; onClose: () => void }) {
+  const [text, setText] = useState(item.note ?? '');
+  const save = () => void setNote(item.id, text.trim()).then(onClose, () => toast("Couldn't save that. Please try again."));
+  return (
+    <Sheet title="Note" onClose={onClose}>
+      <form className="col gap16" onSubmit={(e) => (e.preventDefault(), save())}>
+        <textarea className="note-field" rows={4} value={text} maxLength={MAX_NOTE} dir="auto" aria-label="Note" aria-describedby="note-hint" placeholder="e.g. Arket, size M, from Hamburg" onChange={(e) => setText(e.target.value)} />
+        <p id="note-hint" className="body-s muted">Brand, size, a link to the shop or words of your own. The search in your wardrobe finds them too.</p>
+        <button className="btn filled">Save</button>
       </form>
     </Sheet>
   );

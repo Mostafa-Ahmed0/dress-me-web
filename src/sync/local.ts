@@ -169,6 +169,7 @@ export const browserLocalSync: LocalSync = {
         if (local?.away != null && it.away == null) it.away = local.away;
         if (local?.wanted != null && it.wanted == null) it.wanted = local.wanted;
         if (local?.price != null && it.price == null) it.price = local.price;
+        if (local?.note != null && it.note == null) it.note = local.note;
         if (fresh) await tx.objectStore('images').put({ ...fresh, id: imageId });
         if (shop) await tx.objectStore('images').put({ ...shop, id: cutoutId(imageId) });
         else if (fresh) arrived.push(it);

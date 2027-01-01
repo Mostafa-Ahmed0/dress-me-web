@@ -13,6 +13,7 @@ describe('searching the wardrobe', () => {
   it('ignores accents and copes with items without name or colours', () => {
     expect(matchesSearch(newItem({ category: 'T_SHIRT', name: 'Café tee' }), 'cafe')).toBe(true);
     expect(matchesSearch(tee, 't-shirt')).toBe(true);
+    expect(matchesSearch({ ...tee, note: 'Arket, size M' }, 'arket')).toBe(true);
     expect(matchesSearch(tee, 'navy')).toBe(false);
   });
 });

@@ -2,7 +2,7 @@
 // supabase/SYNC_FORMAT.md). Colours travel as "#RRGGBB" so that signed (Kotlin Int) and unsigned (JS)
 // ARGB values agree; items are referred to by sync id (uid), never by a device's local numeric id.
 import {
-  MAX_PRICE, CATEGORIES,
+  MAX_NOTE, MAX_PRICE, CATEGORIES,
   CATEGORY,
   FORMALITIES,
   PATTERNS,
@@ -44,6 +44,8 @@ export interface ItemData {
   away?: boolean;
   /** Missing if there never was one, or if a device saved the item that does not know prices: then devices keep theirs. */
   price?: number;
+  /** What the user wrote down about it. Missing as with [price]; '' if it was taken out. */
+  note?: string;
   /** On the wish list. Missing as with [away]. */
   wanted?: boolean;
 }
@@ -108,6 +110,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     ...(it.away != null ? { away: it.away } : {}),
     ...(it.wanted != null ? { wanted: it.wanted } : {}),
     ...(it.price != null ? { price: it.price } : {}),
+    ...(it.note != null ? { note: it.note } : {}),
   };
 }
 
@@ -135,6 +138,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       ...(typeof d.away === 'boolean' ? { away: d.away } : {}),
       ...(typeof d.wanted === 'boolean' ? { wanted: d.wanted } : {}),
       ...(isPrice(d.price) ? { price: d.price } : {}),
+      ...(typeof d.note === 'string' ? { note: d.note.slice(0, MAX_NOTE) } : {}),
     };
   } catch {
     return null;

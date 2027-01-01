@@ -255,6 +255,12 @@ export async function setPrice(id: number, price: number): Promise<void> {
   if (item) await updateItem({ ...item, price });
 }
 
+/** What the user wrote down about an item; '' takes it out. */
+export async function setNote(id: number, note: string): Promise<void> {
+  const item = await getItem(id);
+  if (item) await updateItem({ ...item, note });
+}
+
 /** Gives an item another photo. Everything else stays; a cut-out of the old photo goes. */
 export async function replacePhoto(id: number, photo: Blob): Promise<void> {
   // A new id: pictures on screen are cached by it.

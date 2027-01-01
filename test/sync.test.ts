@@ -451,6 +451,26 @@ describe('sync format', () => {
     expect((await D.getItem(id))!.price).toBe(0);
   });
 
+  it('the note syncs both ways, and a device that does not know notes does not lose it', async () => {
+    const user = crypto.randomUUID();
+    await D.clearAll();
+    local.setState({ userId: null, cursors: {} });
+    const id = await D.addItem(item('coat', 0x222222), photo('n'));
+    await D.setNote(id, 'Arket, size 50');
+    await runSync(local, server.remote(user), user);
+    const { uid } = (await D.getItem(id))!;
+    expect(server.get(user, 'items', uid!)!.data).toMatchObject({ note: 'Arket, size 50' });
+    const elsewhere = (data: object, ms: number) => server.remote(user).push('items', [{ id: uid!, data, deleted: false, modified_at: later(ms), photo_path: photoPath(user, uid!) }]);
+    const { note: _note, ...older } = encodeItem((await D.getItem(id))!);
+    void _note;
+    await elsewhere({ ...older, name: 'renamed' }, 60_000);
+    await runSync(local, server.remote(user), user);
+    expect(await D.getItem(id)).toMatchObject({ name: 'renamed', note: 'Arket, size 50' });
+    await elsewhere({ ...older, note: '' }, 120_000); // taken out on another device
+    await runSync(local, server.remote(user), user);
+    expect((await D.getItem(id))!.note).toBe('');
+  });
+
   it('the wish list syncs, also when a piece was bought, and a device that does not know it does not lose it', async () => {
     const user = crypto.randomUUID();
     await D.clearAll();

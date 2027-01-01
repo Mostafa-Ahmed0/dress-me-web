@@ -88,6 +88,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   (`moveIn` in `src/ui/motion.ts`). This was the "freeze" of the Safari tests on GitHub. Chrome gives the memory back.
 - **The background model rests:** its worker ends half a minute after the last photo, which gives back 250 MB (`src/image/cutoutClient.ts`).
 - **When the forecast turns**, My week plans only the days it no longer suits again, with one button at the top.
+- **A note on a piece** (`src/ui/note.ts`): brand, size, a link to the shop or own words; the search finds them (asked for in Whering's reviews). Syncs; devices that do not know notes do not lose them.
 
 ## Next
 

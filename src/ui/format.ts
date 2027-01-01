@@ -70,9 +70,9 @@ export function warmthLabel(w: number): string {
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** Whether every word of [query] appears in the item's name, category, slot or colour names. */
+/** Whether every word of [query] appears in the item's name, note, category, slot or colour names. */
 export function matchesSearch(i: ClothingItem, query: string): boolean {
-  const text = plain([i.name ?? '', CATEGORY[i.category].displayName, SLOT_NAME[itemSlot(i)], ...i.colors.map((c) => nameOf(c.argb))].join(' '));
+  const text = plain([i.name ?? '', i.note ?? '', CATEGORY[i.category].displayName, SLOT_NAME[itemSlot(i)], ...i.colors.map((c) => nameOf(c.argb))].join(' '));
   return plain(query).split(/\s+/).every((w) => text.includes(w));
 }
 

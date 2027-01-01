@@ -368,6 +368,25 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
   });
 
+  test('a note on a piece is kept, its links open, and the search finds it', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    await page.getByRole('button', { name: 'Add a note' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Note' });
+    await sheet.getByLabel('Note').fill('Weekday, size 31/32\nhttps://shop.example/jeans?c=1.');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByTestId('note')).toContainText('Weekday, size 31/32');
+    await expect(page.getByRole('link', { name: 'shop.example/jeans' })).toHaveAttribute('href', 'https://shop.example/jeans?c=1');
+    await page.getByTestId('note').scrollIntoViewIfNeeded();
+    await shot(page, '48_note');
+    await page.reload();
+    await page.getByRole('button', { name: 'Edit note' }).click();
+    await sheet.getByLabel('Note').fill('');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByTestId('note')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a note' })).toBeVisible();
+  });
+
   test('one piece is logged as worn from its own page, and taken back', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Jeans,/ }).click();

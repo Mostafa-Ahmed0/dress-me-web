@@ -125,6 +125,7 @@ export function itemColor(argb: number, proportion: number): ItemColor {
 }
 
 export const MAX_PRICE = 1_000_000;
+export const MAX_NOTE = 500;
 
 export interface ClothingItem {
   id: number;
@@ -148,6 +149,8 @@ export interface ClothingItem {
   away?: boolean;
   /** What it cost, in whatever currency the user thinks in; 0 once it was taken out again. */
   price?: number;
+  /** Whatever the user wants to remember: brand, size, where it is from. Empty once it was taken out again. */
+  note?: string;
   /** On the wish list: not owned (yet), so it counts for nothing. False once it was bought. */
   wanted?: boolean;
   /** Sync id (UUID), the same on every device; set by the storage layer. */
