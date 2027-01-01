@@ -109,7 +109,7 @@ describe('importing a backup', () => {
     expect(Object.keys(loadWeek().days)).toEqual(['2027-01-06']);
     // Backups made before this, or with a damaged plan, still come in.
     await importBackup(file({ items: [tee()], week: { days: { '2027-01-06': [null], x: 3 }, occasions: 'no' } }));
-    expect(loadWeek()).toEqual({ days: {}, occasions: {} });
+    expect(loadWeek()).toEqual({ days: {}, occasions: {}, names: {} });
     await importBackup(file({ items: [tee()] }));
     expect(loadWeek()).toEqual({ days: {}, occasions: {} });
   });

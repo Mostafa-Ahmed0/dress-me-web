@@ -1006,6 +1006,42 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('article', { name: 'Planned for today' })).toHaveAttribute('data-key', after[0]!);
   });
 
+  test('plans an outfit for a wedding in some weeks', async () => {
+    await nav(page, 'Plan');
+    await page.getByRole('button', { name: /^Plan a day further ahead/ }).click();
+    await expect(page.getByRole('heading', { name: 'Plan a day' })).toBeVisible();
+    const day = (n: number) => page.evaluate((k) => { const d = new Date(Date.now() + k * 86_400_000); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); }, n);
+    await page.getByLabel('Which day?').fill(await day(21));
+    await page.getByLabel('What is it for? (optional)').fill("Anna's wedding");
+    await page.getByRole('radio', { name: 'Formal', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Wear this on that day' }).first()).toBeVisible();
+    await shot(page, '60_plan_a_day');
+    const first = page.locator('.outfit-card').first();
+    const key = await first.getAttribute('data-key');
+    await page.getByRole('button', { name: 'Wear this on that day' }).first().click();
+    const row = page.getByRole('region', { name: 'Further ahead' }).getByRole('button', { name: /Anna's wedding/ });
+    await expect(row).toBeVisible();
+    await shot(page, '61_further_ahead');
+    await page.reload();
+    await row.click();
+    await expect(page.getByRole('region', { name: 'You will wear' }).locator('.outfit-card')).toHaveAttribute('data-key', key!);
+    await expect(page.getByLabel('What is it for? (optional)')).toHaveValue("Anna's wedding");
+    // It is moved to next week: then it is in the week, with its name.
+    await page.getByLabel('Which day?').fill(await day(3));
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(row).toBeVisible();
+    await page.getByRole('button', { name: /^(See|Plan) my week$/ }).click();
+    const fourth = page.getByTestId('week-day').nth(3);
+    await expect(fourth).toContainText("Anna's wedding");
+    await expect(fourth.locator('.outfit-card')).toHaveAttribute('data-key', key!);
+    await page.goBack();
+    await row.click();
+    await page.getByRole('button', { name: 'Remove from my plan' }).click();
+    await expect(page.getByText('Removed from your plan.')).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await expect(page.evaluate(() => JSON.parse(localStorage.getItem('wm.week')!).names)).resolves.toEqual({});
+  });
+
   test('when the forecast turns, only the days it no longer suits are planned again', async () => {
     await nav(page, 'Plan');
     await page.getByRole('button', { name: /^(See|Open|Plan) my week/ }).click();

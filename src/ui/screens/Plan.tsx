@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { isComplete, makeOutfit, type ClothingItem, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { loadTrip, outfitThere, restoreTrip } from '../../data/trip';
-import { loadWeek } from '../../data/week';
+import { laterDays, loadWeek } from '../../data/week';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, Look, OutfitCard, Photo, Sheet, Tile, TopBar } from '../components';
 import { orderedItems, titleOf } from '../format';
@@ -36,6 +36,7 @@ export function PlanScreen({ data }: { data: AppData }) {
                 : <Tile icon="luggage" title="Plan a trip" text="A small bag for the forecast there" onClick={() => go('trip')} />}
               <Tile icon="history" title="Wear history" text={logged ? `Logged on ${logged} of the last 7 days` : 'What you wear, and what you never do'} onClick={() => go('history')} />
             </div>
+            <Later data={data} />
             <h2 className="section-gap">Saved outfits</h2>
             <button className="btn outlined" onClick={() => go('build')}><Icon name="plus" size={20} /> Put your own outfit together</button>
             {saved.length === 0 ? <p className="muted">Nothing saved yet. Tap the bookmark on an outfit you like and it will wait for you here.</p> : (
@@ -74,6 +75,37 @@ function SavedOutfit({ data, id, name, items, onClose }: { data: AppData; id: nu
         wornToday={isComplete(o) ? wornOn(data.wears, ids, localDay()) != null : undefined} onToggleWorn={() => void toggleWornToday(o, data.wears)}
         footer={<button className="btn text small" onClick={() => go(`build/${id}`)}><Icon name="edit" size={16} /> Edit or name it</button>} />
     </Sheet>
+  );
+}
+
+/** Days further ahead or with a name that have an outfit already, and the way to plan one. */
+function Later({ data }: { data: AppData }) {
+  const days = laterDays(loadWeek(), localDay());
+  return (
+    <section className="col" aria-label="Further ahead">
+      {days.map((d) => {
+        const items = d.itemIds.map((id) => data.items.find((i) => i.id === id)).filter((i) => i != null);
+        const when = parseDay(d.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+        return (
+          <button key={d.date} className="row gap12 center-v list-row" onClick={() => go(`day/${d.date}`)}>
+            <span className="col grow">
+              <span className="title-s">{d.name ?? when}</span>
+              <span className="body-s muted">{items.length < d.itemIds.length ? 'A piece is gone. Choose again.' : d.name ? when : outfitName(orderedItems(makeOutfit(items)))}</span>
+            </span>
+            <span className="row gap4" aria-hidden="true">{atAGlance(items).map((i) => <Photo key={i.id} imageId={i.imageId} alt="" className="mini-thumb" />)}</span>
+            <Icon name="next" size={20} />
+          </button>
+        );
+      })}
+      <button className="row gap12 center-v list-row" onClick={() => go('day')}>
+        <Icon name="plan" />
+        <span className="col grow">
+          <span className="title-s">Plan a day further ahead</span>
+          <span className="body-s muted">A wedding, an interview, a party</span>
+        </span>
+        <Icon name="next" size={20} />
+      </button>
+    </section>
   );
 }
 

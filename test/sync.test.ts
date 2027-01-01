@@ -489,7 +489,7 @@ describe('sync format', () => {
     W.saveWeek({ days: { ...W.loadWeek().days, '2027-01-06': { itemIds: ids, skipped: [], mine: true } }, occasions: { 5: 'FORMAL' } }, today);
     expect(D.profileSyncState().dirty).toBe(true);
     await runSync(local, server.remote(user), user);
-    expect(week()).toEqual({ days: { '2027-01-06': uids }, occasions: { 5: 'FORMAL' } });
+    expect(week()).toEqual({ days: { '2027-01-06': uids }, occasions: { 5: 'FORMAL' }, names: {} });
 
     const elsewhere = (data: object, ms: number) => server.remote(user).push('profiles', [{ id: user, data, deleted: false, modified_at: later(ms) }]);
     const base = encodeProfile(D.loadProfile());
@@ -501,7 +501,7 @@ describe('sync format', () => {
     // Another choice, another occasion on Tuesdays, and the old choice taken back; a day with an unknown piece is left out.
     await elsewhere({ ...base, week: { days: { '2027-01-07': [uids[1]], '2027-01-08': ['nobody'], nonsense: uids }, occasions: { 2: 'CASUAL', 5: 'FORMAL', 3: 'PYJAMAS' } } }, 120_000);
     await runSync(local, server.remote(user), user);
-    expect(W.loadWeek()).toEqual({ days: { '2027-01-07': { itemIds: [ids[1]], skipped: [], mine: true } }, occasions: { 2: 'CASUAL', 5: 'FORMAL' } });
+    expect(W.loadWeek()).toEqual({ days: { '2027-01-07': { itemIds: [ids[1]], skipped: [], mine: true } }, occasions: { 2: 'CASUAL', 5: 'FORMAL' }, names: {} });
     expect(D.profileSyncState().dirty).toBe(false);
   });
 

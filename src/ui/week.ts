@@ -5,7 +5,7 @@ import { clash, outOfPlace } from '../engine/clash';
 import { tasteRanker } from './taste';
 import { daysBetween } from './wear';
 
-export const WEEK_DAYS = 7;
+export { WEEK_DAYS } from '../data/week';
 
 /** Points a piece costs when it is also worn the day before or after; fades to nothing after a week. */
 const REST_POINTS: Record<Slot, number> = { TOP: 14, ONE_PIECE: 16, BOTTOM: 7, MID_LAYER: 7, OUTERWEAR: 1.5, SHOES: 1.5, ACCESSORY: 1 };

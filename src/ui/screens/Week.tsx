@@ -10,7 +10,7 @@ import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
 import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit } from '../week';
 import { loadTrip, outfitThere, tripNow } from '../../data/trip';
-import { loadWeek, onlyMine, saveWeek, type StoredWeek } from '../../data/week';
+import { loadWeek, onlyMine, planDay, saveWeek, type StoredWeek } from '../../data/week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
 
@@ -131,7 +131,7 @@ export function WeekScreen({ data }: { data: AppData }) {
   const again = () => store((w) => ({ ...w, days: onlyMine(w.days) }));
   const choose = (date: string, itemIds: number[]) => {
     setChoosing(null);
-    store((w) => ({ ...w, days: { ...w.days, [date]: { itemIds, skipped: w.days[date]?.skipped ?? [], mine: true } } }));
+    store((w) => planDay(w, date, itemIds));
   };
   const dayName = (d: string) => (d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : parseDay(d).toLocaleDateString(undefined, { weekday: 'long' }));
   const unit = profile.temperatureUnit;
@@ -161,6 +161,7 @@ export function WeekScreen({ data }: { data: AppData }) {
             <div className="row center-v gap8">
               <div className="grow">
                 <h2 className="title-l">{dayName(d.date)}</h2>
+                {week.names?.[d.date] && <p className="title-s">{week.names[d.date]}</p>}
                 <p className="body-s muted">
                   {d.away ? `In ${d.away}, ` : ''}{temperature(d.weather.dailyMinC ?? d.weather.temperatureC, unit)}–{temperature(d.weather.dailyMaxC ?? d.weather.temperatureC, unit)}, {CONDITION_NAME[d.weather.condition].toLowerCase()}
                   {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% chance of rain` : ''}
@@ -230,7 +231,7 @@ export function PlannedToday({ data, weather }: { data: AppData; weather: Weathe
   if (worn && outfitKey(makeOutfit(worn)) !== outfitKey(outfit.value)) return null; // it turned out otherwise
   const o = outfit.value;
   return (
-    <OutfitCard outfit={o} title="Planned for today" maxCollapsed={1} rating={thumbs(o, data, occasion)}
+    <OutfitCard outfit={o} title={(!trip && week.names?.[today]) || 'Planned for today'} maxCollapsed={1} rating={thumbs(o, data, occasion)}
       wornToday={wornOn(data.wears, o.items.map((i) => i.id), today) != null} onToggleWorn={() => void toggleWornToday(o, data.wears)}
       footer={<button className="btn text small" onClick={() => go(trip ? 'trip' : 'week')}>{trip ? 'See my trip' : 'See my week'}</button>} />
   );

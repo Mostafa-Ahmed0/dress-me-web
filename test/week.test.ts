@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
 import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
-import { encodeWeek, onlyMine } from '../src/data/week';
+import { applyWeek, encodeWeek, laterDays, loadWeek, onlyMine, planDay, saveWeek, unplanDay } from '../src/data/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
@@ -106,5 +106,44 @@ describe('what the account gets of the week', () => {
     const stored = JSON.stringify({ days: { '2027-01-06': { itemIds: [1, 2], skipped: [], mine: true }, '2027-01-07': { itemIds: [1], skipped: [], mine: true } }, occasions: {} });
     (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => stored, setItem: () => undefined, removeItem: () => undefined };
     expect(encodeWeek((id) => (id === 1 ? 'a' : undefined)).days).toEqual({ '2027-01-07': ['a'] });
+  });
+});
+
+describe('a day further ahead', () => {
+  const today = '2027-01-01', far = '2027-01-23';
+  const fresh = () => {
+    const mem = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+  };
+  it('has an outfit and a name, and is listed until it is over; without a name, until the week reaches it', () => {
+    fresh();
+    saveWeek(planDay(planDay(loadWeek(), far, [1, 2], ' A wedding '), '2027-01-03', [1], ''), today);
+    expect(laterDays(loadWeek(), today)).toEqual([{ date: far, itemIds: [1, 2], name: 'A wedding' }]);
+    expect(laterDays(loadWeek(), far)).toHaveLength(1);
+    expect(laterDays(planDay(loadWeek(), far, [1, 2], ''), '2027-01-16')).toHaveLength(1);
+    expect(laterDays(planDay(loadWeek(), far, [1, 2], ''), '2027-01-17')).toEqual([]);
+    expect(loadWeek().names).toEqual({ [far]: 'A wedding' });
+    saveWeek(unplanDay(loadWeek(), far), today);
+    expect(laterDays(loadWeek(), today)).toEqual([]);
+    expect(loadWeek().names).toEqual({});
+  });
+  it('is forgotten once it is over', () => {
+    fresh();
+    saveWeek(planDay(loadWeek(), far, [1], 'A wedding'), today);
+    saveWeek(loadWeek(), '2027-01-24');
+    expect(loadWeek()).toMatchObject({ days: {}, names: {} });
+  });
+  it('reaches the other devices, and one that does not know names does not lose them', () => {
+    fresh();
+    saveWeek(planDay(loadWeek(), far, [1, 2], 'A wedding'), today);
+    const sent = encodeWeek((id) => 'u' + id);
+    expect(sent).toMatchObject({ days: { [far]: ['u1', 'u2'] }, names: { [far]: 'A wedding' } });
+    fresh();
+    applyWeek(sent, (u) => Number(u.slice(1)));
+    expect(laterDays(loadWeek(), today)).toEqual([{ date: far, itemIds: [1, 2], name: 'A wedding' }]);
+    applyWeek({ days: { [far]: ['u1'] }, occasions: {} }, (u) => Number(u.slice(1)));
+    expect(laterDays(loadWeek(), today)).toEqual([{ date: far, itemIds: [1], name: 'A wedding' }]);
+    applyWeek({ days: { [far]: ['u1'] }, occasions: {}, names: { [far]: 7, x: 'y' } as never }, (u) => Number(u.slice(1)));
+    expect(loadWeek().names).toEqual({});
   });
 });

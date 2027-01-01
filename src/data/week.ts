@@ -15,6 +15,8 @@ export interface StoredWeek {
   days: Record<string, PlannedDay>;
   /** By weekday, 0 = Sunday. */
   occasions: Partial<Record<number, Formality>>;
+  /** What a day is for, such as a wedding. */
+  names?: Record<string, string>;
   /** The last forecast and the place it is for, for when there is no connection. */
   forecast?: { place: string; days: { date: string; weather: WeatherSnapshot }[] };
 }
@@ -22,19 +24,42 @@ export interface StoredWeek {
 export interface WeekData {
   days: Record<string, string[]>;
   occasions: Partial<Record<string, Formality>>;
+  /** Missing from devices that do not know it: then the names stay as they are. */
+  names?: Record<string, string>;
 }
+export const MAX_DAY_NAME = 60;
+/** As far as the plan goes that the app makes by itself. */
+export const WEEK_DAYS = 7;
 
 /** The plan without what the app chose. */
 export const onlyMine = (days: StoredWeek['days']): StoredWeek['days'] => Object.fromEntries(Object.entries(days).filter(([, d]) => d.mine));
 
 export const loadWeek = (): StoredWeek => ({ days: {}, occasions: {}, ...(readJsonValue<StoredWeek>(WEEK_KEY) ?? {}) });
 
+/** An outfit chosen for a day, however far ahead, and what it is for. */
+export function planDay(w: StoredWeek, date: string, itemIds: number[], name?: string): StoredWeek {
+  const names = { ...w.names };
+  if (name != null) delete names[date];
+  if (name?.trim()) names[date] = name.trim().slice(0, MAX_DAY_NAME);
+  return { ...w, names, days: { ...w.days, [date]: { itemIds, skipped: w.days[date]?.skipped ?? [], mine: true } } };
+}
+export function unplanDay(w: StoredWeek, date: string): StoredWeek {
+  const without = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([d]) => d !== date));
+  return { ...w, days: without(w.days), names: without(w.names ?? {}) };
+}
+export interface LaterDay { date: string; itemIds: number[]; name: string | null }
+/** The days planned for after the coming week, and those before that have a name. */
+export function laterDays(w: StoredWeek, today: string): LaterDay[] {
+  const end = new Date(Date.parse(`${today}T00:00:00Z`) + (WEEK_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
+  return Object.entries(onlyMine(w.days)).filter(([d, p]) => d >= today && (d > end || w.names?.[d]) && p.itemIds.length).sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, p]) => ({ date, itemIds: p.itemIds, name: w.names?.[date] ?? null }));
+}
+
 /** Stores the plan; days before [today] are dropped. */
 export function saveWeek(w: StoredWeek, today: string) {
   const from = (days: StoredWeek['days']) => Object.fromEntries(Object.entries(days).filter(([d]) => d >= today).sort(([a], [b]) => (a < b ? -1 : 1)));
-  const chosen = (x: StoredWeek) => JSON.stringify([Object.entries(onlyMine(from(x.days))).map(([d, p]) => [d, p.itemIds]), x.occasions]);
+  const chosen = (x: StoredWeek) => JSON.stringify([Object.entries(onlyMine(from(x.days))).map(([d, p]) => [d, p.itemIds]), x.occasions, Object.entries(x.names ?? {}).filter(([d]) => d >= today).sort()]);
   const before = chosen(loadWeek());
-  writeJsonValue(WEEK_KEY, { ...w, days: from(w.days) });
+  writeJsonValue(WEEK_KEY, { ...w, days: from(w.days), names: Object.fromEntries(Object.entries(w.names ?? {}).filter(([d]) => d >= today)) });
   if (chosen(w) !== before) saveProfile(loadProfile()); // it goes to the account with the profile
 }
 
@@ -42,7 +67,7 @@ export function encodeWeek(uidOf: (id: number) => string | undefined): WeekData 
   const w = loadWeek();
   const days = Object.entries(onlyMine(w.days)).map(([d, p]) => [d, p.itemIds.map(uidOf)] as const);
   // Without one of its pieces (just deleted) it is not the outfit that was chosen.
-  return { days: Object.fromEntries(days.filter(([, uids]) => uids.length && uids.every((u) => u != null))) as WeekData['days'], occasions: w.occasions };
+  return { days: Object.fromEntries(days.filter(([, uids]) => uids.length && uids.every((u) => u != null))) as WeekData['days'], occasions: w.occasions, names: w.names ?? {} };
 }
 
 /** Takes over what was chosen on another device. What the app planned here stays, unless the day or its occasion changed. */
@@ -56,5 +81,6 @@ export function applyWeek(d: WeekData, idOf: (uid: string) => number | undefined
     if (!/^\d{4}-\d\d-\d\d$/.test(date) || !itemIds.length || itemIds.some((id) => id == null)) continue;
     days[date] = { itemIds: itemIds as number[], skipped: [], mine: true };
   }
-  writeJsonValue(WEEK_KEY, { ...w, days, occasions });
+  const names = Object.fromEntries(Object.entries(d?.names ?? w.names ?? {}).filter(([date, n]) => days[date]?.mine && typeof n === 'string' && n).map(([date, n]) => [date, n.slice(0, MAX_DAY_NAME)]));
+  writeJsonValue(WEEK_KEY, { ...w, days, occasions, names });
 }

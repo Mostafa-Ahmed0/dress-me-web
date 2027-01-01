@@ -8,6 +8,7 @@ import { resumeClearing } from './ui/clear';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
 import { BuildScreen } from './ui/screens/Build';
+import { DayScreen } from './ui/screens/Day';
 import { HistoryScreen } from './ui/screens/History';
 import { ItemDetailScreen } from './ui/screens/ItemDetail';
 import { MatchScreen } from './ui/screens/Match';
@@ -113,6 +114,7 @@ export function App() {
     case 'build': screen = <BuildScreen key={arg ?? 'new'} data={data} id={arg ? id : null} />; tab = null; break;
     case 'taste': screen = <TasteScreen data={data} />; tab = null; break;
     case 'week': screen = <WeekScreen data={data} />; tab = null; break;
+    case 'day': screen = <DayScreen key={arg ?? 'new'} data={data} given={arg} />; tab = null; break;
     case 'whatif': screen = <WhatIfScreen data={data} category={arg} hex={arg2} />; tab = null; break;
     case 'look': screen = <CopyLookScreen data={data} />; tab = null; break;
     case 'wishes': screen = <WishesScreen data={data} />; tab = null; break;
