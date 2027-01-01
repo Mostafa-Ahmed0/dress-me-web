@@ -205,14 +205,16 @@ export const Diversity = {
 
   select(cands: Candidate[], limit: number, ignoreSlot: Slot | null, scorer: OutfitScorer, lambda = 30.0): Candidate[] {
     let remaining = [...cands].sort(byTotalDesc);
+    /** How much each is like the most similar one of those picked: after each pick only the new one has to be looked at. */
+    const like = new Map<Candidate, number>();
     const picked: Candidate[] = [];
     while (picked.length < limit && remaining.length) {
       let bestIdx = -1;
       let bestVal = Number.NEGATIVE_INFINITY;
       const drop = new Set<number>();
       remaining.forEach((c, i) => {
-        let sim = 0;
-        if (picked.length) sim = Math.max(...picked.map((p) => Diversity.similarity(c, p, ignoreSlot, scorer)));
+        let sim = like.get(c) ?? 0;
+        if (picked.length) like.set(c, (sim = Math.max(sim, Diversity.similarity(c, picked[picked.length - 1], ignoreSlot, scorer))));
         if (sim >= 1.0) {
           drop.add(i);
           return;
