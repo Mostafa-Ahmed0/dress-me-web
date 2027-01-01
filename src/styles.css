@@ -203,6 +203,7 @@ svg { flex: none; }
 /* In a row that may break, each begins where the text above begins. */
 .card .row.wrap > .btn.text, .card .btn.text.self-start { margin-left: 0; padding-inline: 0; }
 .card .row.wrap:has(> .btn.text) { column-gap: 24px; }
+.pair { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .btn:disabled { opacity: .45; cursor: default; }
 .icon-btn {
   display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%;

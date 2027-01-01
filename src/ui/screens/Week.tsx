@@ -3,11 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, makeOutfit, outfitKey, wearable, type ClothingItem, type Formality, type Outfit, type WeatherSnapshot } from '../../engine/model';
 import { OfflineError, fetchTripForecast } from '../../data/weather';
 import { engine } from '../../worker/client';
-import { Icon, InfoCard, Loading, OutfitCard, Skeleton, TopBar } from '../components';
+import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Skeleton, TopBar } from '../components';
 import { temperature } from '../format';
 import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
-import { WEEK_DAYS, chooseWeek, loadWeek, saveWeek, weatherTurned, wornOutfit, type StoredWeek } from '../week';
+import { WEEK_DAYS, chooseWeek, loadWeek, onlyMine, saveWeek, weatherTurned, wornOutfit, type StoredWeek } from '../week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
 
@@ -36,6 +36,7 @@ export function WeekScreen({ data }: { data: AppData }) {
   const [week, setWeek] = useState<StoredWeek>(loadWeek);
   const [note, setNote] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [choosing, setChoosing] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const run = useRef(0);
   const store = useCallback((fn: (w: StoredWeek) => StoredWeek) => {
@@ -101,13 +102,17 @@ export function WeekScreen({ data }: { data: AppData }) {
       if (f) occasions[weekday] = f;
       else delete occasions[weekday];
       const days = { ...w.days };
-      delete days[d.date];
+      if (!days[d.date]?.mine) delete days[d.date];
       return { ...w, occasions, days };
     });
   };
-  const turned = plan.state === 'ready' && !plan.updating ? plan.value.filter((d) => d.weatherChanged).map((d) => d.date) : [];
+  const turned = plan.state === 'ready' && !plan.updating ? plan.value.filter((d) => d.weatherChanged && !week.days[d.date]?.mine).map((d) => d.date) : [];
   const againFor = (dates: string[]) => store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(dates.map((d) => [d, { itemIds: [], skipped: w.days[d]?.skipped ?? [] }])) } }));
-  const again = () => store((w) => ({ ...w, days: {} }));
+  const again = () => store((w) => ({ ...w, days: onlyMine(w.days) }));
+  const choose = (date: string, itemIds: number[]) => {
+    setChoosing(null);
+    store((w) => ({ ...w, days: { ...w.days, [date]: { itemIds, skipped: w.days[date]?.skipped ?? [], mine: true } } }));
+  };
   const dayName = (d: string) => (d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : parseDay(d).toLocaleDateString(undefined, { weekday: 'long' }));
   const unit = profile.temperatureUnit;
 
@@ -151,12 +156,15 @@ export function WeekScreen({ data }: { data: AppData }) {
             {d.outfit ? (
               <OutfitCard outfit={d.outfit} maxCollapsed={1} rating={thumbs(d.outfit, data, d.occasion)}
                 wornToday={d.date === today ? wornOn(data.wears, d.outfit.items.map((i) => i.id), today) != null : undefined} onToggleWorn={() => void toggleWornToday(d.outfit!, data.wears)}
-                footer={d.worn ? undefined : <button className="btn text small" onClick={() => another(d)}><Icon name="refresh" size={18} /> Show another</button>} />
+                footer={d.worn ? undefined : <div className="pair">
+                  <button className="btn text small" onClick={() => another(d)}><Icon name="refresh" size={18} /> Show another</button>
+                  <button className="btn text small" onClick={() => setChoosing(d.date)}><Icon name="hanger" size={18} /> Choose myself</button>
+                </div>} />
             ) : <p className="body-m muted">Nothing in your wardrobe makes a full outfit for this day.</p>}
           </section>
         ))}
         <button className="btn outlined" onClick={again}><Icon name="refresh" size={18} /> Plan the whole week again</button>
-        <p className="body-s muted">The plan and the occasions are kept on this device.</p>
+        <p className="body-s muted">{Object.values(week.days).some((d) => d.mine) ? 'What you chose yourself stays. ' : ''}The plan and the occasions are kept on this device.</p>
       </>
     );
   return (
@@ -174,6 +182,11 @@ export function WeekScreen({ data }: { data: AppData }) {
         {note && forecast.length > 0 && <p className="body-s error-text" role="status">{note}</p>}
         {body}
       </main>
+      {choosing && (
+        <PickOutfit items={availableOn(choosing, today, data.items)} saved={data.saved} least={2} onClose={() => setChoosing(null)} onPick={(ids) => choose(choosing, ids)}
+          title={choosing === today ? 'What will you wear today?' : `What will you wear on ${parseDay(choosing).toLocaleDateString(undefined, { weekday: 'long' })}?`}
+          action={(n) => (n < 2 ? 'Pick at least 2 pieces' : `Plan these ${n} pieces`)} />
+      )}
       {picking && (
         <CitySheet canUseDevice={false} onUseDevice={() => setPicking(false)} onClose={() => setPicking(false)} offlineMessage="You're offline."
           onSelect={(g) => { setPicking(false); updateProfile((x) => ({ ...x, location: g })); }} />

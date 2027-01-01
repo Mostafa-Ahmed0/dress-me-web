@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { nameOf } from '../engine/analyzer';
 import {
   SLOTS, SLOT_NAME, slotOrdinal, displayName, gapTitle, itemSlot, outfitKey,
-  type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason, type Slot,
+  type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type SavedOutfit, type ScoreReason, type Slot,
 } from '../engine/model';
 import { components, cssColor, isUnscored, matchesSearch, missingText, orderedItems, palette, pieceCount, plainReasons, priorityLabel, scoreLabel, scoreTier, titleOf } from './format';
 import { go, hasCutout, toast, usePictureUrl } from './store';
@@ -233,6 +233,36 @@ export function PickGrid({ items, picked, onPick }: { items: ClothingItem[]; pic
         })}
       </ul>
     </div>
+  );
+}
+
+/** Asks for the pieces of an outfit: one by one, or a saved outfit at once. At [least] so many; [action] is the button's text for so many. */
+export function PickOutfit({ items, saved, title, least = 1, action, onClose, onPick }: {
+  items: ClothingItem[]; saved: SavedOutfit[]; title: string; least?: number; action: (n: number) => string; onClose: () => void; onPick: (ids: number[]) => void;
+}) {
+  const [picked, setPicked] = useState<number[]>([]);
+  const known = new Map(items.map((i) => [i.id, i]));
+  const ready = saved.map((s) => s.itemIds.filter((id) => known.has(id))).filter((ids) => ids.length >= least);
+  return (
+    <Sheet title={title} onClose={onClose}>
+      {ready.length > 0 && (
+        <div className="col gap8">
+          <h3 className="title-s">Saved outfits</h3>
+          <div className="row gap8 scroll-x">
+            {ready.map((ids, i) => (
+              <button key={i} className="pick-outfit" onClick={() => setPicked(ids)} aria-label={`Pick ${ids.map((id) => titleOf(known.get(id)!)).join(', ')}`}>
+                {ids.map((id) => <Photo key={id} imageId={known.get(id)!.imageId} alt="" className="mini-thumb" />)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <h3 className="title-s">Your clothes</h3>
+      <PickGrid items={items} picked={picked} onPick={(i) => setPicked(picked.includes(i.id) ? picked.filter((x) => x !== i.id) : [...picked, i.id])} />
+      <div className="sheet-actions">
+        <button className="btn filled wide" disabled={picked.length < least} onClick={() => onPick(picked)}>{action(picked.length)}</button>
+      </div>
+    </Sheet>
   );
 }
 

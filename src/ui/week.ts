@@ -87,6 +87,8 @@ export interface PlannedDay {
   skipped: string[];
   /** How well it fitted the forecast when it was planned. */
   fit?: number | null;
+  /** Chosen by hand: planning again leaves it. */
+  mine?: boolean;
 }
 export interface StoredWeek {
   days: Record<string, PlannedDay>;
@@ -95,6 +97,9 @@ export interface StoredWeek {
   /** The last forecast and the place it is for, for when there is no connection. */
   forecast?: { place: string; days: { date: string; weather: WeatherSnapshot }[] };
 }
+
+/** The plan without what the app chose. */
+export const onlyMine = (days: StoredWeek['days']): StoredWeek['days'] => Object.fromEntries(Object.entries(days).filter(([, d]) => d.mine));
 
 export const loadWeek = (): StoredWeek => ({ days: {}, occasions: {}, ...(readJsonValue<StoredWeek>(WEEK_KEY) ?? {}) });
 

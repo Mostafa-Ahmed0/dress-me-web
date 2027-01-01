@@ -1,7 +1,7 @@
 // Planning a week: variety between days, choices that stay, and what the user turned down.
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
-import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
+import { atAGlance, onDay, onlyMine, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
@@ -34,6 +34,13 @@ describe('a day at a glance', () => {
   it('shows what there is of an outfit that lost pieces', () => {
     expect(shown(shoes)).toEqual(['SNEAKERS']);
     expect(shown()).toEqual([]);
+  });
+});
+
+describe('planning again', () => {
+  it('leaves the days the user chose', () => {
+    const mine = { itemIds: [1, 2], skipped: [], mine: true };
+    expect(onlyMine({ a: mine, b: { itemIds: [3], skipped: [] } })).toEqual({ a: mine });
   });
 });
 

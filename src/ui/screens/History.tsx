@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { type ClothingItem } from '../../engine/model';
 import { deleteWear, logWear, setAway } from '../../data/db';
-import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, PickGrid, Sheet, Swatch, TopBar } from '../components';
+import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, PickOutfit, Swatch, TopBar } from '../components';
 import { back, go, toast, type AppData } from '../store';
 import { titleOf } from '../format';
 import { bestValue, showMoney } from '../worth';
@@ -176,9 +176,9 @@ export function HistoryScreen({ data }: { data: AppData }) {
         )}
       </main>
       {logging && (
-        <LogSheet data={data} title={selected === today ? 'What did you wear today?' : `What did you wear on ${parseDay(selected).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}?`}
+        <PickOutfit items={data.items} saved={data.saved} action={(n) => (n === 0 ? 'Pick what you wore' : `Log ${n} ${n === 1 ? 'piece' : 'pieces'}`)} title={selected === today ? 'What did you wear today?' : `What did you wear on ${parseDay(selected).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}?`}
           onClose={() => setLogging(false)}
-          onLog={(ids) => {
+          onPick={(ids) => {
             setLogging(false);
             logWear(ids, selected).then(() => toast('Logged.'), () => toast("Couldn't log it. Please try again."));
           }} />
@@ -193,34 +193,6 @@ export function HistoryScreen({ data }: { data: AppData }) {
           }} />
       )}
     </div>
-  );
-}
-
-/** Picks the pieces worn on a day: one by one, or a saved outfit at once. */
-function LogSheet({ data, title, onClose, onLog }: { data: AppData; title: string; onClose: () => void; onLog: (ids: number[]) => void }) {
-  const [picked, setPicked] = useState<number[]>([]);
-  const known = new Map(data.items.map((i) => [i.id, i]));
-  const saved = data.saved.map((s) => s.itemIds.filter((id) => known.has(id))).filter((ids) => ids.length > 0);
-  return (
-    <Sheet title={title} onClose={onClose}>
-      {saved.length > 0 && (
-        <div className="col gap8">
-          <h3 className="title-s">Saved outfits</h3>
-          <div className="row gap8 scroll-x">
-            {saved.map((ids, i) => (
-              <button key={i} className="pick-outfit" onClick={() => setPicked(ids)} aria-label={`Pick ${ids.map((id) => titleOf(known.get(id)!)).join(', ')}`}>
-                {ids.map((id) => <Photo key={id} imageId={known.get(id)!.imageId} alt="" className="mini-thumb" />)}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <h3 className="title-s">Your clothes</h3>
-      <PickGrid items={data.items} picked={picked} onPick={(i) => setPicked(picked.includes(i.id) ? picked.filter((x) => x !== i.id) : [...picked, i.id])} />
-      <div className="sheet-actions">
-        <button className="btn filled wide" disabled={picked.length === 0} onClick={() => onLog(picked)}>{picked.length === 0 ? 'Pick what you wore' : `Log ${picked.length} ${picked.length === 1 ? 'piece' : 'pieces'}`}</button>
-      </div>
-    </Sheet>
   );
 }
 
