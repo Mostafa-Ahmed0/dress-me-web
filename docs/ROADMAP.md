@@ -116,6 +116,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Many photos, one by one:** a button goes through the unsorted ones, each large above the question, and the next comes by itself: 11 taps for six pieces instead of 24.
 - **Shop pictures for the clothes from before** are offered once on Today (`OlderOnes` in `src/ui/screens/JustAdded.tsx`), also for those still on their photo; the button in the profile, which counted only cut-out ones, was hard to find.
 - **Quicker suggestions:** choosing outfits that differ compared the same pairs over and over (`Diversity.select`), almost nine tenths of the time of a trip plan. Same outfits, a week's trip in under 0.8 s instead of up to 5 s on the test machine, Today's in about 30 ms instead of 160.
+- **Same in another colour** on the page of a piece (`#/add/like/<id>`, `Draft.like`): who owns a T-shirt in three colours answers the questions once; only the photo is new, and price and note come along.
 
 ## Next
 

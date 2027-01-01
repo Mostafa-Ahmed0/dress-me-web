@@ -14,13 +14,13 @@ const WHICH: Record<Slot, string> = {
   TOP: 'top', BOTTOM: 'bottoms', ONE_PIECE: 'one-piece', MID_LAYER: 'mid layer', OUTERWEAR: 'outerwear', SHOES: 'shoes', ACCESSORY: 'accessory',
 };
 
-/** Where one is among the questions about a new piece. */
-export function useSteps(draft: ItemDraft) {
-  const [step, setStep] = useState(1);
+/** Where one is among the questions about a new piece, which begin at the [first]. */
+export function useSteps(draft: ItemDraft, first = 1) {
+  const [step, setStep] = useState(first);
   const [slot, setSlot] = useState<Slot | null>(draft.category ? CATEGORY[draft.category].slot : null);
   const known = !!draft.category && slot != null && kindsIn(slot).includes(draft.category);
   return {
-    step, slot,
+    step, slot, first,
     next: () => setStep((s) => Math.min(STEPS, s + 1)),
     previous: () => setStep((s) => Math.max(1, s - 1)),
     choose: (s: Slot) => (setSlot(s), setStep(2)),

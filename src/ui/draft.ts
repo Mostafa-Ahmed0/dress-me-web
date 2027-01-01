@@ -55,6 +55,8 @@ export const Draft = {
     category: i.category, colors: i.colors.map((c) => ({ ...c })), warmth: i.warmth, formality: i.formality, pattern: i.pattern,
     waterResistant: i.waterResistant, name: i.name ?? '', seasons: [...i.seasons], touched: ['WARMTH', 'FORMALITY', 'WATER', 'COLORS'],
   }),
+  /** For the same piece in another colour: all but the colours and the name. */
+  like: (i: ClothingItem): ItemDraft => ({ ...Draft.from(i), colors: [], name: '', touched: ['WARMTH', 'FORMALITY', 'WATER'] }),
   applyTo: (d: ItemDraft, i: ClothingItem): ClothingItem => ({
     ...i,
     name: d.name.trim() || null,

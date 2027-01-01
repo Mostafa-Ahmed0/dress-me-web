@@ -409,6 +409,24 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByTestId('note').scrollIntoViewIfNeeded();
     await shot(page, '48_note');
     await page.reload();
+
+    // The same in another colour: only the photo is asked for, and the colours are shown.
+    await page.getByRole('button', { name: 'Same in another colour' }).click();
+    await expect(page.getByText('Everything but the colour is filled in')).toBeVisible();
+    await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+    await expect(page.getByRole('heading', { name: 'Are these the colours?' })).toBeVisible();
+    await expect(page.getByTestId('draft-colours').getByRole('button', { name: /main colour/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Save to wardrobe' }).click();
+    const added = page.getByRole('region', { name: 'Just added' });
+    await expect(added).toContainText(/jeans added/i);
+    await added.getByRole('button', { name: /^Open / }).click();
+    await expect(page.getByTestId('note')).toContainText('Weekday, size 31/32');
+    await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await nav(page, 'Wardrobe');
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+
     await page.getByRole('button', { name: 'Edit note' }).click();
     await sheet.getByLabel('Note').fill('');
     await sheet.getByRole('button', { name: 'Save' }).click();

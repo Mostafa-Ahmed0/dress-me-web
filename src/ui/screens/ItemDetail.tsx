@@ -189,6 +189,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               <UndoShopPicture key={`shop-${item.imageId}`} item={item} />
               <ChangePhotoButton id={item.id} />
             </div>
+            <button className="btn outlined wide" onClick={() => go(`add/like/${item.id}`)}><Icon name="plus" size={18} /> Same in another colour</button>
             <button className="btn danger" onClick={() => setConfirmDelete(true)}>Delete item</button>
           </div>
         )}

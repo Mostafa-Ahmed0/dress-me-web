@@ -107,7 +107,7 @@ export function App() {
     case 'plan': screen = <PlanScreen data={data} />; break;
     case 'suggestions': screen = <SuggestionsScreen data={data} />; break;
     case 'profile': screen = <ProfileScreen data={data} />; break;
-    case 'add': screen = <AddItemScreen photo={arg} />; tab = null; break;
+    case 'add': screen = <AddItemScreen photo={arg} like={arg === 'like' ? [...data.owned, ...data.wanted].find((i) => i.id === Number(arg2)) : undefined} loaded={data.loaded} />; tab = null; break;
     case 'item': screen = <ItemDetailScreen key={id} id={id} data={data} />; tab = null; break;
     case 'build': screen = <BuildScreen key={arg ?? 'new'} data={data} id={arg ? id : null} />; tab = null; break;
     case 'taste': screen = <TasteScreen data={data} />; tab = null; break;
