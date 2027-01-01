@@ -1,6 +1,6 @@
 // The planned trip, kept until it is over: packing takes an evening, and the outfits are for the days there. It goes to the
 // account with the profile; the newest change of the trip wins, whatever else was changed in the profile.
-import { CONDITIONS, FORMALITIES, makeOutfit, UNSCORED, type ClothingItem, type Formality, type GeoLocation, type OutfitScore, type WeatherSnapshot } from '../engine/model';
+import { CONDITIONS, FORMALITIES, makeOutfit, UNSCORED, type ClothingItem, type Formality, type GeoLocation, type Outfit, type OutfitScore, type WeatherSnapshot } from '../engine/model';
 import { packingOf, type PackingStyle, type TripPlan } from '../engine/trip';
 import { loadProfile, readJsonValue, saveProfile, TRIP_KEY, writeJsonValue } from './db';
 
@@ -51,6 +51,12 @@ export const dropTrip = () => {
 
 export const storedDays = (plan: TripPlan): StoredTrip['days'] =>
   plan.days.map((d) => ({ date: d.date, weather: d.weather, itemIds: d.outfit?.items.map((i) => i.id) ?? [], score: d.outfit?.score ?? UNSCORED }));
+
+/** The trip with other clothes on one day. What is no longer needed is no longer ticked off. */
+export function changeDay(t: StoredTrip, date: string, o: Outfit): StoredTrip {
+  const days = t.days.map((d) => (d.date === date ? { ...d, itemIds: o.items.map((i) => i.id), score: o.score } : d));
+  return { ...t, days, packed: t.packed.filter((id) => days.some((d) => d.itemIds.includes(id))) };
+}
 
 /** With the clothes as they are now. Without one of its pieces an outfit has no score. */
 export function restoreTrip(trip: StoredTrip, items: ClothingItem[]): TripPlan {

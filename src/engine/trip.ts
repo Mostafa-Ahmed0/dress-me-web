@@ -4,7 +4,7 @@
 // and no day may drop far below its best possible outfit.
 import { clash, outOfPlace } from './clash';
 import { outfitsForWeather } from './engine';
-import { isComplete, isTopOf, itemSlot, type ClothingItem, type Formality, type Outfit, type UserProfile, type WeatherSnapshot } from './model';
+import { isComplete, isTopOf, itemSlot, outfitKey, type ClothingItem, type Formality, type Outfit, type UserProfile, type WeatherSnapshot } from './model';
 
 export interface TripDay {
   date: string; // YYYY-MM-DD
@@ -126,6 +126,14 @@ function mostWorn(picks: (Outfit | null)[]): number {
 export function rewornTops(picks: (Outfit | null)[]): number {
   const worn = tops(picks).map((i) => i.id);
   return worn.length - new Set(worn).size;
+}
+
+/** A different outfit for one day, given what is packed for the [others]; null if all have been [seen]. */
+export function another(candidates: Outfit[], others: (Outfit | null)[], seen: string[], off: (o: Outfit) => number = (o) => clash(o.items)): Outfit | null {
+  const uses = new Map<number, number>();
+  others.forEach((o) => o?.items.forEach((i) => uses.set(i.id, (uses.get(i.id) ?? 0) + 1)));
+  const left = candidates.filter((o) => !seen.includes(outfitKey(o))).map((o) => ({ o, c: cost(o, o.score.total - off(o), uses, o.score.total, LIGHT) - o.score.total }));
+  return left.length ? left.reduce((a, b) => (b.c < a.c ? b : a)).o : null;
 }
 
 /** What goes in the suitcase for these outfits, and on which days it is worn. */

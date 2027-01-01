@@ -1280,6 +1280,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await phone.getByRole('button', { name: /^Plan a trip/ }).click();
     await phone.getByRole('button', { name: 'Plan outfits' }).click();
     await expect(phone.getByRole('region', { name: 'Your trip' })).toBeVisible();
+    // A day's outfit can be another one, or chosen by hand; the packing list follows.
+    const second = phone.locator('.outfit-card').nth(1);
+    const before = await second.getAttribute('data-key');
+    await phone.getByRole('button', { name: 'Show another' }).nth(1).click();
+    await expect(second).not.toHaveAttribute('data-key', before!);
+    await phone.getByRole('button', { name: 'Choose myself' }).nth(1).click();
+    const pick = phone.getByRole('dialog', { name: /^What will you wear on/ });
+    for (const name of [/polo/i, /skirt/i, /sneakers/i]) await pick.locator('.pick-grid').getByRole('button', { name }).click();
+    await pick.getByRole('button', { name: 'Plan these 3 pieces' }).click();
+    await expect(second).toHaveAttribute('data-key', '3-4-5');
+    await expect(phone.locator('#pack-h ~ ul')).toContainText(/skirt/i);
     await phone.evaluate(() => { // to Rome, with one shirt, the jeans and the shoes
       const t = JSON.parse(localStorage.getItem('wm.trip')!);
       localStorage.setItem('wm.trip', JSON.stringify({ ...t, place: { ...t.place, name: 'Rome', latitude: 41.89, longitude: 12.48 }, days: t.days.slice(0, 4).map((d: object) => ({ ...d, itemIds: [1, 2, 3] })) }));

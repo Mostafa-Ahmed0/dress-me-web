@@ -1,13 +1,22 @@
 // Trip planner (engine/trip.ts); the same cases run on Android in TripPlannerTest.kt.
 import { describe, expect, it } from 'vitest';
-import { emptyProfile, isComplete, makeOutfit, slotOf, type Outfit } from '../src/engine/model';
-import { choose, FRESH, MAX_DROP, PACK, planTrip, rewornTops } from '../src/engine/trip';
+import { emptyProfile, isComplete, makeOutfit, outfitKey, slotOf, type Outfit } from '../src/engine/model';
+import { another, choose, FRESH, MAX_DROP, PACK, planTrip, rewornTops } from '../src/engine/trip';
 import { parseTripForecast, tripForecastUrl } from '../src/data/weather';
 import { wardrobe, weather, whiteTee, navyTee, greyTee } from './fixtures';
 
 const scored = (o: Outfit, total: number): Outfit => ({ ...o, score: { ...o.score, total } });
 
 describe('trip planner', () => {
+  it('another outfit for one day comes from the suitcase, unless something new is clearly better', () => {
+    const [navy, grey] = [scored(makeOutfit([navyTee]), 87), scored(makeOutfit([greyTee]), 88)];
+    const white = scored(makeOutfit([whiteTee]), 90);
+    const others = [makeOutfit([navyTee])];
+    expect(another([white, grey, navy], others, [outfitKey(white)])).toBe(navy); // grey is 1 better, but a new piece costs 6 and the same top again 4
+    expect(another([white, scored(grey, 95), navy], others, [outfitKey(white)])?.items).toEqual(grey.items);
+    expect(another([white, grey, navy], others, [white, navy].map(outfitKey))).toBe(grey);
+    expect(another([white], others, [outfitKey(white)])).toBeNull();
+  });
   it('prefers re-using packed pieces over a slightly better new outfit', () => {
     const a = scored(makeOutfit([whiteTee]), 90);
     const b = scored(makeOutfit([navyTee]), 89); // white is new (+6), navy re-worn (+4) and 1 point lower: 5 < 6

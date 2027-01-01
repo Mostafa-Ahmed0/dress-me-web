@@ -2,13 +2,14 @@
 // packing list (engine/trip.ts). It is kept until the trip is over (data/trip.ts); the forecast comes from Open-Meteo.
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, geoLabel, isComplete, itemSlot, type Formality, type GeoLocation } from '../../engine/model';
-import { rewornTops, type PackingStyle, type TripPlan } from '../../engine/trip';
-import { dropTrip, loadTrip, restoreTrip, saveTrip, storedDays, type StoredTrip } from '../../data/trip';
+import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, geoLabel, isComplete, itemSlot, makeOutfit, outfitKey, type ClothingItem, type Formality, type GeoLocation, type Outfit } from '../../engine/model';
+import { clash, outOfPlace } from '../../engine/clash';
+import { another, rewornTops, type PackingStyle, type TripPlan } from '../../engine/trip';
+import { changeDay, dropTrip, inBag, loadTrip, restoreTrip, saveTrip, storedDays, type StoredTrip } from '../../data/trip';
 import { fetchTripForecast, OfflineError, TRIP_HORIZON_DAYS } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { inApp, shareText } from '../phone';
-import { Icon, InfoCard, Loading, OutfitCard, Photo, Segmented, TopBar } from '../components';
+import { Icon, InfoCard, Loading, OutfitCard, Photo, PickOutfit, Segmented, TopBar } from '../components';
 import { temperature, titleOf } from '../format';
 import { back, go, toast, type AppData } from '../store';
 import { addDays, daysBetween, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
@@ -33,6 +34,7 @@ export function TripScreen({ data }: { data: AppData }) {
   const [style, setStyle] = useState<PackingStyle>(trip?.style ?? 'LIGHT');
   const [occasion, setOccasion] = useState<Formality | null>(trip?.occasion ?? null);
   const [picking, setPicking] = useState(false);
+  const [choosing, setChoosing] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ s: 'idle' });
   const packed = new Set(trip?.packed);
   const run = useRef(0);
@@ -76,6 +78,32 @@ export function TripScreen({ data }: { data: AppData }) {
     }
   };
   const toggle = (id: number) => trip && keep({ ...trip, packed: packed.has(id) ? trip.packed.filter((x) => x !== id) : [...trip.packed, id] });
+  /** What can be worn there: once under way, only what is in the bag. */
+  const clothes = !trip ? [] : first! < today ? inBag(trip, data.items) : data.items;
+  const seen = useRef(new Map<string, string[]>()); // turned down, by day
+  const showAnother = async (date: string) => {
+    const p = restoreTrip(trip!, data.owned);
+    const day = p.days.find((d) => d.date === date)!;
+    const turnedDown = [...(seen.current.get(date) ?? []), ...(day.outfit ? [outfitKey(day.outfit)] : [])];
+    const all = await engine.outfitsForWeather(clothes, { profile: data.profile, weather: day.weather, targetFormality: trip!.occasion, jumperAlone: true }, 40).catch(() => []);
+    const o = another(all.filter(isComplete), p.days.filter((d) => d !== day).map((d) => d.outfit), turnedDown, (x) => clash(x.items, day.weather) + outOfPlace(x.items, trip!.occasion));
+    if (!o) {
+      seen.current.delete(date); // from the beginning next time
+      return toast('That was the last one that suits this day.');
+    }
+    seen.current.set(date, turnedDown);
+    change(date, o);
+  };
+  const choose = async (date: string, items: ClothingItem[]) => {
+    setChoosing(null);
+    const weather = trip!.days.find((d) => d.date === date)!.weather;
+    const score = await engine.scoreOutfit(makeOutfit(items), { profile: data.profile, weather, targetFormality: trip!.occasion }).catch(() => makeOutfit(items).score);
+    change(date, makeOutfit(items, score));
+  };
+  const change = (date: string, o: Outfit) => {
+    const now = loadTrip(localDay()); // something may have been ticked off meanwhile
+    if (now) keep(changeDay(now, date, o));
+  };
   const remove = () => {
     const gone = trip!;
     dropTrip();
@@ -128,7 +156,11 @@ export function TripScreen({ data }: { data: AppData }) {
             </span>
           </p>
           {d.outfit ? <OutfitCard outfit={d.outfit} maxCollapsed={2}
-            {...(d.date === today && isComplete(d.outfit) ? { wornToday: wornOn(data.wears, d.outfit.items.map((i) => i.id), today) != null, onToggleWorn: () => void toggleWornToday(d.outfit!, data.wears) } : {})} />
+            {...(d.date === today && isComplete(d.outfit) ? { wornToday: wornOn(data.wears, d.outfit.items.map((i) => i.id), today) != null, onToggleWorn: () => void toggleWornToday(d.outfit!, data.wears) } : {})}
+            footer={<div className="pair">
+              <button className="btn text small" onClick={() => void showAnother(d.date)}><Icon name="refresh" size={18} /> Show another</button>
+              <button className="btn text small" onClick={() => setChoosing(d.date)}><Icon name="hanger" size={18} /> Choose myself</button>
+            </div>} />
             : <p className="body-m muted">No complete outfit in your wardrobe for this day's weather.</p>}
         </section>
       ))}
@@ -200,6 +232,11 @@ export function TripScreen({ data }: { data: AppData }) {
         )}
         {trip && !asking && (begun ? <>{byDay}{packing}</> : <>{packing}{byDay}</>)}
       </main>
+      {choosing && (
+        <PickOutfit items={clothes} saved={data.saved} least={2} onClose={() => setChoosing(null)} title={`What will you wear on ${dayLabel(choosing)}?`}
+          action={(n) => (n < 2 ? 'Pick at least 2 pieces' : `Plan these ${n} pieces`)}
+          onPick={(ids) => void choose(choosing, ids.map((id) => clothes.find((i) => i.id === id)).filter((i) => i != null))} />
+      )}
       {picking && (
         <CitySheet canUseDevice={false} onClose={() => setPicking(false)} onUseDevice={() => setPicking(false)}
           offlineMessage="You're offline."

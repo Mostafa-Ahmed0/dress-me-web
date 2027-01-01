@@ -122,6 +122,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **On a trip** (`tripNow`, `inBag`, `placeNow` in `src/data/trip.ts`) Today has the weather of the place, suggests only what was packed, and shows that day's outfit from the trip; "I'm not there" puts that day back to home. Before, it suggested what hung in the wardrobe at home.
 - **My week knows the trip** (`outfitThere`): the days there have the outfits packed for them and the weather of the place; only the days at home are planned.
 - **The trip on every device** of an account, ticks included, and in the backup: in the profile as `trip`, with a time of its own so that the newest change of it wins (`applyTrip`). No migration.
+- **Another outfit for a day of the trip** (`another` in `src/engine/trip.ts`), which prefers what is packed already, or one chosen by hand; the packing list follows. Once under way, only from the bag.
 
 ## Next
 
