@@ -582,13 +582,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 
 .snackbar {
   position: fixed; z-index: 30; left: 50%; transform: translate(-50%, -24px); opacity: 0; pointer-events: none;
-  top: calc(var(--safe-top) + 8px); /* away from the buttons, which are at the bottom */ max-width: calc(100vw - 32px); width: max-content;
+  top: calc(var(--safe-top) + 64px); /* below the buttons at the top, and away from those at the bottom */ max-width: calc(100vw - 32px); width: max-content;
   background: var(--toast); color: var(--on-toast); padding: 14px 22px; border-radius: 26px; box-shadow: var(--shadow-high);
   transition: opacity .25s, transform .45s var(--spring);
 }
 .snackbar.show { opacity: 1; transform: translate(-50%, 0); }
 .snackbar-action { margin: -12px -12px -12px 8px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
-.snackbar.show:has(.snackbar-action) { pointer-events: auto; }
+.snackbar.show .snackbar-action { pointer-events: auto; } /* taps on the words reach what is under them */
 
 /* ---------------------------------------------------------------- ideas */
 .taste-card { position: relative; touch-action: pan-y; user-select: none; cursor: grab; }

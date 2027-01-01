@@ -549,6 +549,12 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(2);
     await expect(page.getByText('6 items', { exact: true })).toBeVisible(); // all of them, not only those in the wash
     await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    // The message covers none of the buttons at the top: a tap on Sort that began just before it came was lost.
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const message = document.querySelector('.snackbar')!.getBoundingClientRect();
+      return message.top >= document.querySelector('.topbar')!.getBoundingClientRect().bottom;
+    })).toBe(true);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(0);
 

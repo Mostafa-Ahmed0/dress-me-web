@@ -125,6 +125,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Another outfit for a day of the trip** (`another` in `src/engine/trip.ts`), which prefers what is packed already, or one chosen by hand; the packing list follows. Once under way, only from the bag.
 - **The trip follows the forecast** (`withForecast`, `turnedDays`): opening it fetches the weather again, and the days it no longer suits are planned again with one button. Planning again while away stays with the bag. Found by walking through a whole trip.
 - **Large text** of the phone settings (checked at one and a half times): the names of the screens are no longer cut, in the bar below and in the heading. The suitcase icon looked like a dustbin and is drawn anew.
+- **Messages stay clear of the top buttons:** "Saved. Undo" slid in over Back, Sort and the others for some seconds, and a tap begun just before was lost. It now comes below them, and only its button takes taps. Found by the Safari job, which failed on it now and then.
 
 ## Next
 
