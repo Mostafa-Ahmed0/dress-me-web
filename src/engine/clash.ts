@@ -1,7 +1,7 @@
 // Web only: winter and summer clothes in one outfit, such as a down jacket over shorts, and bare legs or feet on a cool
 // day. The score, which is the same as on Android, looks at the warmth of the whole outfit and can like both (a hoodie
 // makes up for shorts); here they only lose their place in the order.
-import { formalityLevel, itemSlot, type Category, type ClothingItem, type Formality, type WeatherSnapshot } from './model';
+import { formalityLevel, itemSlot, kindOf, type Category, type ClothingItem, type Formality, type Kind, type WeatherSnapshot } from './model';
 import { WeatherNeeds } from './weather';
 
 const SUMMERY: Category[] = ['SHORTS', 'SANDALS'];
@@ -9,17 +9,25 @@ const WINTRY: Category[] = ['SCARF', 'BEANIE', 'GLOVES'];
 const POINTS = 14;
 /** From here on nobody minds bare legs; below it each degree costs more. */
 const WARM_C = 20;
+/** The same for bare ankles. */
+const MILD_C = 15;
 const PER_DEGREE = 3.5;
+
+const SHIRTS: Kind[] = ['SHIRT', 'BLOUSE'];
+const NOT_WITH_JOGGERS: Kind[] = [...SHIRTS, 'BLAZER', 'WAISTCOAT', 'DRESS_SHOES', 'LOAFERS', 'HEELS'];
+/** Points off for what the engine cannot know, since it takes joggers for trousers and a waistcoat for a cardigan. */
+const mismatch = (kinds: Set<Kind>): number =>
+  (kinds.has('JOGGERS') && NOT_WITH_JOGGERS.some((k) => kinds.has(k)) ? POINTS : 0) + (kinds.has('WAISTCOAT') && !SHIRTS.some((k) => kinds.has(k)) ? POINTS : 0);
 
 const isWintry = (i: ClothingItem) => (itemSlot(i) === 'OUTERWEAR' ? i.warmth >= 4 : WINTRY.includes(i.category) && i.warmth >= 3);
 const isSummery = (i: ClothingItem) => SUMMERY.includes(i.category);
 
-/** Points off when [items] hold both, or something summery and it is cool. */
+/** Points off when [items] hold both, something summery and it is cool, or kinds that are not worn together. */
 export function clash(items: ClothingItem[], weather?: WeatherSnapshot | null): number {
-  const bare = items.filter(isSummery).length;
-  if (!bare) return 0;
-  const cool = weather ? Math.min(POINTS, Math.max(0, WARM_C - new WeatherNeeds(weather).dressTempC) * PER_DEGREE) : 0;
-  return Math.max(items.some(isWintry) ? POINTS : 0, cool);
+  const kinds = new Set(items.map(kindOf));
+  const [bare, ankles] = [items.some(isSummery), kinds.has('CROPPED_TROUSERS')];
+  const below = (limit: number) => (weather ? Math.min(POINTS, Math.max(0, limit - new WeatherNeeds(weather).dressTempC) * PER_DEGREE) : 0);
+  return (bare && items.some(isWintry) ? POINTS : bare ? below(WARM_C) : ankles ? below(MILD_C) : 0) + mismatch(kinds);
 }
 
 const PER_MISFIT = 18;

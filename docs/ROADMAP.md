@@ -67,7 +67,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Price and cost per wear** (`src/ui/worth.ts`): optional, on the item page, not asked while adding; "Best value" in the wear
   history. Syncs; devices that do not know prices do not lose them.
 - **Everyday names** for pieces without one: "Navy jumper", not "Jumper / pullover / sweater".
-- **More kinds to choose from** (`SPECIALS` in `src/engine/model.ts`): joggers, cropped trousers, waistcoat, fleece, gilet, sunglasses, jewellery and watch. Missing kinds are a complaint in reviews of other apps, and were one of the user's. Each counts as the nearest category for the engine and for Android (an optional `kind` beside it), but has its own name, warmth and dressiness.
+- **More kinds to choose from** (`SPECIALS` in `src/engine/model.ts`): joggers, cropped trousers, waistcoat, fleece, gilet, sunglasses, jewellery and watch. Missing kinds are a complaint in reviews of other apps, and were one of the user's. Each counts as the nearest category for the engine and for Android (an optional `kind` beside it), but has its own name, warmth and dressiness. Joggers with a shirt or dress shoes, a waistcoat without a shirt, and cropped trousers below 15 °C lose their place (`mismatch` in `src/engine/clash.ts`).
 - **My week** shows what was worn today in place of what it had planned, and plans the other days around it.
 - **Colours of shop pictures:** only a piece of one colour has it named to the model; with several it paints what it is told, not what it sees.
 - **Wish list** (`#/wishes`, `wanted` on an item): kept out of `data.items`, so out of every number and suggestion, with the good new outfits each would make.

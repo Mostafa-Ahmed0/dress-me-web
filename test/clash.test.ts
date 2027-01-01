@@ -1,7 +1,7 @@
 // Winter and summer clothes do not go together, whatever the score says.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { clash, outOfPlace } from '../src/engine/clash';
-import { makeOutfit, newItem, type Category, type Outfit, type WeatherSnapshot } from '../src/engine/model';
+import { makeOutfit, newItem, type Category, type Outfit, type Special, type WeatherSnapshot } from '../src/engine/model';
 import { choose } from '../src/engine/trip';
 import type { AppData } from '../src/ui/store';
 import { tasteRound } from '../src/ui/taste';
@@ -29,6 +29,26 @@ describe('winter and summer clothes together', () => {
   });
   it('go by how warm the user said a coat is', () => {
     expect(clash([{ ...piece('COAT'), warmth: 2 }, piece('SHORTS')])).toBe(0);
+  });
+});
+
+describe('the more exact kinds', () => {
+  const one = (category: Category, kind: Special) => ({ ...piece(category), kind });
+  const joggers = one('TROUSERS', 'JOGGERS'), waistcoat = one('CARDIGAN', 'WAISTCOAT'), cropped = one('TROUSERS', 'CROPPED_TROUSERS');
+  it('joggers do not go with a shirt, a blazer or dress shoes, but with a T-shirt or a hoodie', () => {
+    for (const c of ['SHIRT', 'BLOUSE', 'BLAZER', 'DRESS_SHOES', 'HEELS'] as const) expect(clash([joggers, piece(c)]), c).toBeGreaterThan(8);
+    expect(clash([joggers, piece('T_SHIRT'), piece('HOODIE'), piece('SNEAKERS')])).toBe(0);
+    expect(clash([piece('TROUSERS'), piece('SHIRT'), piece('DRESS_SHOES')])).toBe(0);
+  });
+  it('a waistcoat wants a shirt under it', () => {
+    expect(clash([waistcoat, piece('POLO'), piece('CHINOS')])).toBeGreaterThan(8);
+    expect(clash([waistcoat, piece('SHIRT'), piece('CHINOS')])).toBe(0);
+    expect(clash([waistcoat, piece('BLOUSE'), piece('SKIRT')])).toBe(0);
+  });
+  it('cropped trousers are for mild days', () => {
+    expect(clash([cropped, piece('SHIRT')], at(18))).toBe(0);
+    expect(clash([cropped, piece('SHIRT')], at(8))).toBeGreaterThan(8);
+    expect(clash([cropped, piece('SHIRT')])).toBe(0);
   });
 });
 
