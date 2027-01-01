@@ -1,6 +1,6 @@
 // "What if I had a navy blazer?": how many good outfits one more piece would make with the clothes already owned.
 // Uses the engine's own scores over four kinds of day; web only, not part of the Android port.
-import { itemSlot, newItem, wornAlone, type Category, type ClothingItem, type Slot, type UserProfile, type WeatherSnapshot } from './model';
+import { itemSlot, newItem, usualFormality, wornAlone, type Category, type ClothingItem, type Slot, type UserProfile, type WeatherSnapshot } from './model';
 import { OutfitScorer } from './scorer';
 
 /** "Good match" and better. */
@@ -31,7 +31,7 @@ const day = (t: number): WeatherSnapshot => ({
 });
 
 export function whatIf(wardrobe: ClothingItem[], profile: UserProfile, category: Category, argb: number): WhatIf {
-  const piece = newItem({ category, id: -1, colors: [{ argb, proportion: 1 }] });
+  const piece = newItem({ category, formality: usualFormality(category), id: -1, colors: [{ argb, proportion: 1 }] });
   const slot = itemSlot(piece);
   let atLeast = false;
   const own = (s: Slot, most = MOST_PER_SLOT): ClothingItem[] => {

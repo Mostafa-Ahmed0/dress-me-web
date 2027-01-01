@@ -112,6 +112,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **A jumper or hoodie is a top too** (`wornAlone` in `src/engine/model.ts`): jumper, jeans and trainers were "missing a top", and who owns five jumpers and one T-shirt got that T-shirt every day.
   Web only, behind `jumperAlone` in the search; what the Android app suggests is scored as before (parity tests). A cardigan or blazer still needs something under it.
 - **What is missing for a first outfit** is named from what there is ("Add a bottom, for example jeans or a skirt."), not always as the whole list (`stillNeeded`).
+- **New trousers start as smart casual** (`usualFormality`), not as part of a suit: with a T-shirt and trainers they were "much more casual" than each other. Those one has keep what they say.
 
 ## Next
 

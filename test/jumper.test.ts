@@ -5,6 +5,7 @@ import { emptyProfile, isComplete, itemSlot, makeOutfit, missingSlots, newItem, 
 import { planTrip } from '../src/engine/trip';
 import { whatIf } from '../src/engine/whatif';
 import { weather } from './fixtures';
+import { Draft, emptyDraft } from '../src/ui/draft';
 import { stillNeeded } from '../src/ui/format';
 
 let id = 0;
@@ -60,5 +61,15 @@ describe('what is said while there is no full outfit yet', () => {
     expect(stillNeeded([piece('DRESS'), tee])).toBe('Add shoes.');
     expect(stillNeeded([shoes])).toBe('Add a top and a bottom, or a dress.');
     expect(stillNeeded([tee, jeans, shoes])).toBeNull();
+  });
+});
+
+describe('trousers', () => {
+  it('are not taken for those of a suit unless one says so', () => {
+    const d = Draft.withCategory(emptyDraft(), 'TROUSERS');
+    expect(d.formality).toBe('SMART_CASUAL');
+    expect(Draft.withCategory({ ...d, formality: 'FORMAL', touched: ['FORMALITY'] }, 'TROUSERS').formality).toBe('FORMAL');
+    expect(Draft.withCategory(emptyDraft(), 'DRESS_SHOES').formality).toBe('FORMAL');
+    expect(whatIf([tee, shoes], emptyProfile(), 'TROUSERS', 0xff1c1c1e).added).toBe(1);
   });
 });

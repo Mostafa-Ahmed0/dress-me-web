@@ -1,4 +1,4 @@
-import { CATEGORY, itemColor, newItem, type Category, type ClothingItem, type Formality, type ItemColor, type Pattern, type Season } from '../engine/model';
+import { CATEGORY, itemColor, newItem, usualFormality, type Category, type ClothingItem, type Formality, type ItemColor, type Pattern, type Season } from '../engine/model';
 
 // Port of ui/wardrobe/ItemDraft.kt
 export interface DraftColor {
@@ -28,7 +28,7 @@ export const Draft = {
     ...d,
     category: c,
     warmth: d.touched.includes('WARMTH') ? d.warmth : CATEGORY[c].defaultWarmth,
-    formality: d.touched.includes('FORMALITY') ? d.formality : CATEGORY[c].defaultFormality,
+    formality: d.touched.includes('FORMALITY') ? d.formality : usualFormality(c),
     waterResistant: d.touched.includes('WATER') ? d.waterResistant : CATEGORY[c].defaultWaterResistant,
   }),
   withExtracted: (d: ItemDraft, cs: ItemColor[]): ItemDraft => (d.touched.includes('COLORS') ? d : { ...d, colors: cs.map((c) => ({ argb: c.argb, proportion: c.proportion })) }),

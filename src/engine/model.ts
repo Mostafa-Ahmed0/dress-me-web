@@ -113,6 +113,9 @@ export function shortName(c: Category): string {
   return n.toLowerCase();
 }
 
+/** How dressy a piece is until one says otherwise. On Android trousers are those of a suit; here any that are not jeans or chinos. */
+export const usualFormality = (c: Category): Formality => (c === 'TROUSERS' ? 'SMART_CASUAL' : CATEGORY[c].defaultFormality);
+
 export interface ItemColor {
   argb: number;
   /** Stored as a 32-bit float value (Kotlin Float). */
