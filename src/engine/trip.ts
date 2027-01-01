@@ -128,6 +128,19 @@ export function rewornTops(picks: (Outfit | null)[]): number {
   return worn.length - new Set(worn).size;
 }
 
+/** What goes in the suitcase for these outfits, and on which days it is worn. */
+export function packingOf(picks: (Outfit | null)[]): PackItem[] {
+  const packed = new Map<number, PackItem>();
+  picks.forEach((o, d) => o?.items.forEach((it) => {
+    const p = packed.get(it.id) ?? { item: it, days: [] };
+    p.days.push(d);
+    packed.set(it.id, p);
+  }));
+  return [...packed.values()].sort(
+    (a, b) => PACK_ORDER.indexOf(itemSlot(a.item)) - PACK_ORDER.indexOf(itemSlot(b.item)) || b.days.length - a.days.length || a.item.id - b.item.id,
+  );
+}
+
 export function planTrip(wardrobe: ClothingItem[], profile: UserProfile, days: TripDay[], options: TripOptions = { style: 'LIGHT', occasion: null }): TripPlan {
   const plan = (rules: PackingRules) => choose(days.map((d) =>
     // Where shorts or sandals cost points, there have to be others to choose from.
@@ -136,14 +149,5 @@ export function planTrip(wardrobe: ClothingItem[], profile: UserProfile, days: T
   let picks = plan(options.style === 'FRESH' ? FRESH : LIGHT);
   // Looking at more outfits takes longer, so only where the same top or dress would be worn day after day.
   if (options.style === 'LIGHT' && mostWorn(picks) > 2) picks = plan(PACK);
-  const packed = new Map<number, PackItem>();
-  picks.forEach((o, d) => o?.items.forEach((it) => {
-    const p = packed.get(it.id) ?? { item: it, days: [] };
-    p.days.push(d);
-    packed.set(it.id, p);
-  }));
-  const packing = [...packed.values()].sort(
-    (a, b) => PACK_ORDER.indexOf(itemSlot(a.item)) - PACK_ORDER.indexOf(itemSlot(b.item)) || b.days.length - a.days.length || a.item.id - b.item.id,
-  );
-  return { days: days.map((d, i) => ({ ...d, outfit: picks[i] })), packing };
+  return { days: days.map((d, i) => ({ ...d, outfit: picks[i] })), packing: packingOf(picks) };
 }

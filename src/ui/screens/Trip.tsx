@@ -1,33 +1,39 @@
 // Trip packing planner: destination + dates -> daily forecast -> one outfit per day and a small
-// packing list (engine/trip.ts). Nothing is stored; the forecast comes from Open-Meteo.
+// packing list (engine/trip.ts). It is kept until the trip is over (data/trip.ts); the forecast comes from Open-Meteo.
 import { useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, geoLabel, itemSlot, type Formality, type GeoLocation } from '../../engine/model';
+import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, geoLabel, isComplete, itemSlot, type Formality, type GeoLocation } from '../../engine/model';
 import { rewornTops, type PackingStyle, type TripPlan } from '../../engine/trip';
+import { dropTrip, loadTrip, restoreTrip, saveTrip, storedDays, type StoredTrip } from '../../data/trip';
 import { fetchTripForecast, OfflineError, TRIP_HORIZON_DAYS } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { inApp, shareText } from '../phone';
 import { Icon, InfoCard, Loading, OutfitCard, Photo, Segmented, TopBar } from '../components';
 import { temperature, titleOf } from '../format';
 import { back, go, toast, type AppData } from '../store';
-import { addDays, localDay, parseDay } from '../wear';
+import { addDays, daysBetween, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
 
 const MAX_DAYS = 14;
 
-type Status = { s: 'idle' } | { s: 'loading' } | { s: 'error'; message: string } | { s: 'done'; plan: TripPlan; place: GeoLocation; fresh: boolean };
+type Status = { s: 'idle' } | { s: 'loading' } | { s: 'error'; message: string } | { s: 'nothing' };
 
 export function TripScreen({ data }: { data: AppData }) {
   const today = localDay();
   const lastStart = addDays(today, TRIP_HORIZON_DAYS - 1);
-  const [place, setPlace] = useState<GeoLocation | null>(data.profile.location ?? null);
-  const [start, setStart] = useState(today);
-  const [nights, setNights] = useState(3);
-  const [style, setStyle] = useState<PackingStyle>('LIGHT');
-  const [occasion, setOccasion] = useState<Formality | null>(null);
+  const [trip, setTrip] = useState(() => loadTrip(today));
+  /** The questions; a trip that is planned shows them only when asked. */
+  const [asking, setAsking] = useState(!trip);
+  const first = trip?.days[0].date;
+  const last = trip?.days[trip.days.length - 1].date;
+  const [place, setPlace] = useState<GeoLocation | null>(trip?.place ?? data.profile.location ?? null);
+  const [start, setStart] = useState(first && first > today ? first : today);
+  const [nights, setNights] = useState(last ? daysBetween(first && first > today ? first : today, last) : 3);
+  const [style, setStyle] = useState<PackingStyle>(trip?.style ?? 'LIGHT');
+  const [occasion, setOccasion] = useState<Formality | null>(trip?.occasion ?? null);
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState<Status>({ s: 'idle' });
-  const [packed, setPacked] = useState<Set<number>>(new Set());
+  const packed = new Set(trip?.packed);
   const run = useRef(0);
   const unit = data.profile.temperatureUnit;
 
@@ -36,15 +42,21 @@ export function TripScreen({ data }: { data: AppData }) {
   const end = wantedEnd > lastStart ? lastStart : wantedEnd;
   const clipped = end !== wantedEnd;
 
-  const plan = async () => {
+  const keep = (t: StoredTrip) => (saveTrip(t), setTrip(t));
+  const makePlan = async () => {
     if (!place) return;
     const id = ++run.current;
     setStatus({ s: 'loading' });
-    setPacked(new Set());
     try {
       const days = await fetchTripForecast(place, start, end);
       const p = await engine.planTrip(data.items, data.profile, days, { style, occasion });
-      if (id === run.current) setStatus({ s: 'done', plan: p, place, fresh: style === 'FRESH' });
+      if (id !== run.current) return;
+      if (!p.packing.length) return setStatus({ s: 'nothing' });
+      // What is in the bag already stays ticked off.
+      keep({ place, style, occasion, days: storedDays(p), packed: [...packed].filter((i) => p.packing.some((x) => x.item.id === i)) });
+      setAsking(false);
+      setStatus({ s: 'idle' });
+      scrollTo(0, 0);
     } catch (e) {
       if (id === run.current) setStatus({ s: 'error', message: e instanceof OfflineError ? "You're offline. Connect to get the forecast." : "Couldn't get the forecast. Try again." });
     }
@@ -62,13 +74,65 @@ export function TripScreen({ data }: { data: AppData }) {
       if ((e as Error).name !== 'AbortError') toast("Couldn't share the list."); // Abort: the user closed the share sheet
     }
   };
-  const toggle = (id: number) => setPacked((s) => {
-    const n = new Set(s);
-    if (n.has(id)) n.delete(id);
-    else n.add(id);
-    return n;
-  });
+  const toggle = (id: number) => trip && keep({ ...trip, packed: packed.has(id) ? trip.packed.filter((x) => x !== id) : [...trip.packed, id] });
+  const remove = () => {
+    const gone = trip!;
+    dropTrip();
+    setTrip(null);
+    setAsking(true);
+    toast('Trip removed.', { label: 'Undo', run: () => (keep(gone), setAsking(false)) });
+  };
   const dayLabel = (d: string) => parseDay(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+  const plan = trip && data.loaded ? restoreTrip(trip, data.owned) : null;
+  const begun = first != null && first < today; // then the outfits matter more than the bag
+  const packing = trip && plan && (
+      <section className="col gap8" aria-labelledby="pack-h">
+        <h2 id="pack-h" className="title-l">Pack {plan.packing.length} {plan.packing.length === 1 ? 'piece' : 'pieces'}</h2>
+        <p className="body-s muted">For {plan.days.length} {plan.days.length === 1 ? 'day' : 'days'}. Tick items as they go in the bag.</p>
+        {trip.style === 'FRESH' && rewornTops(plan.days.map((d) => d.outfit)) > 0 && (
+          <p className="body-m">You don't have enough tops that suit this weather for a fresh one every day, so some are worn twice. Plan a wash, or pack an extra one.</p>
+        )}
+        <ul className="col gap4">
+          {plan.packing.map(({ item, days }) => (
+            <li key={item.id}>
+              <label className="row gap12 center-v list-row">
+                <input type="checkbox" checked={packed.has(item.id)} onChange={() => toggle(item.id)} />
+                <Photo imageId={item.imageId} alt="" className="mini-thumb" />
+                <span className="col grow">
+                  <span className="body-m">{titleOf(item)}</span>
+                  <span className="label-s muted">{SLOT_NAME[itemSlot(item)]} · {days.length === plan.days.length ? 'every day' : `${days.length} ${days.length === 1 ? 'day' : 'days'}`}{data.items.find((i) => i.id === item.id)?.away ? ' · in the wash now' : ''}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <button className="btn outlined" onClick={() => void share(plan, trip.place)}><Icon name="upload" size={18} /> Share packing list</button>
+      </section>
+  );
+  const byDay = trip && plan && (
+    <>
+      <h2 className="title-l section-gap">Day by day</h2>
+      {plan.days.filter((d) => d.date >= today).map((d) => (
+        <section key={d.date} className="col gap8" aria-label={dayLabel(d.date)}>
+          <p className="row gap8 center-v label-l">
+            <Icon name="calendar" size={18} />
+            <span className="grow nowrap">{dayLabel(d.date)}</span>
+            <span className="muted">
+              {d.weather.dailyMinC != null && d.weather.dailyMaxC != null
+                ? `${temperature(d.weather.dailyMinC, unit)}–${temperature(d.weather.dailyMaxC, unit)}`
+                : temperature(d.weather.temperatureC, unit)}
+              , {CONDITION_NAME[d.weather.condition].toLowerCase()}
+              {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% chance of rain` : ''}
+            </span>
+          </p>
+          {d.outfit ? <OutfitCard outfit={d.outfit} maxCollapsed={2}
+            {...(d.date === today && isComplete(d.outfit) ? { wornToday: wornOn(data.wears, d.outfit.items.map((i) => i.id), today) != null, onToggleWorn: () => void toggleWornToday(d.outfit!, data.wears) } : {})} />
+            : <p className="body-m muted">No complete outfit in your wardrobe for this day's weather.</p>}
+        </section>
+      ))}
+    </>
+  );
 
   return (
     <div className="screen">
@@ -77,6 +141,17 @@ export function TripScreen({ data }: { data: AppData }) {
         {data.loaded && data.items.length === 0 ? (
           <InfoCard icon="wardrobe" title="Your wardrobe is empty" message="Add some clothes first; the planner packs from your own wardrobe."
             actionLabel="Go to Wardrobe" onAction={() => go('wardrobe')} />
+        ) : trip && !asking ? (
+          <section className="card col gap12" aria-label="Your trip">
+            <div className="col gap4">
+              <h2 className="title-l">{trip.place.name}</h2>
+              <p className="body-m muted">{first === last ? dayLabel(first!) : `${dayLabel(first!)} to ${dayLabel(last!)}`}</p>
+            </div>
+            <div className="row gap8 wrap">
+              <button className="btn outlined" onClick={() => setAsking(true)}><Icon name="edit" size={18} /> Change</button>
+              <button className="btn text" onClick={remove}>Remove trip</button>
+            </div>
+          </section>
         ) : (
           <section className="card col gap12" aria-label="Trip details">
             <button className="row gap8 center-v list-row" onClick={() => setPicking(true)}>
@@ -111,61 +186,18 @@ export function TripScreen({ data }: { data: AppData }) {
                 {FORMALITIES.map((f) => <option key={f} value={f}>{FORMALITY_NAME[f]}</option>)}
               </select>
             </label>
-            <button className="btn filled" disabled={!place || status.s === 'loading'} onClick={plan}><Icon name="luggage" size={18} /> Plan outfits</button>
+            <button className="btn filled" disabled={!place || status.s === 'loading'} onClick={makePlan}><Icon name="luggage" size={18} /> {trip ? 'Plan again' : 'Plan outfits'}</button>
+            {trip && <button className="btn text" onClick={() => (run.current++, setStatus({ s: 'idle' }), setAsking(false))}>Keep the trip as it is</button>}
           </section>
         )}
 
         {status.s === 'loading' && <Loading text="Checking the forecast and packing…" />}
-        {status.s === 'error' && <InfoCard icon="cloudOff" title={status.message} message="Your wardrobe is safe." actionLabel="Try again" onAction={plan} />}
-        {status.s === 'done' && (
-          status.plan.packing.length === 0 ? (
-            <InfoCard icon="sparkle" title="No complete outfit for this weather" message="Add a top, a bottom (or a dress) and shoes that suit the forecast."
-              actionLabel="See what's missing" onAction={() => go('suggestions')} />
-          ) : (
-            <>
-              <section className="col gap8" aria-labelledby="pack-h">
-                <h2 id="pack-h" className="title-l">Pack {status.plan.packing.length} {status.plan.packing.length === 1 ? 'piece' : 'pieces'}</h2>
-                <p className="body-s muted">For {status.plan.days.length} {status.plan.days.length === 1 ? 'day' : 'days'} in {geoLabel(status.place)}. Tick items as they go in the bag.</p>
-                {status.fresh && rewornTops(status.plan.days.map((d) => d.outfit)) > 0 && (
-                  <p className="body-m">You don't have enough tops that suit this weather for a fresh one every day, so some are worn twice. Plan a wash, or pack an extra one.</p>
-                )}
-                <ul className="col gap4">
-                  {status.plan.packing.map(({ item, days }) => (
-                    <li key={item.id}>
-                      <label className="row gap12 center-v list-row">
-                        <input type="checkbox" checked={packed.has(item.id)} onChange={() => toggle(item.id)} />
-                        <Photo imageId={item.imageId} alt="" className="mini-thumb" />
-                        <span className="col grow">
-                          <span className="body-m">{titleOf(item)}</span>
-                          <span className="label-s muted">{SLOT_NAME[itemSlot(item)]} · {days.length === status.plan.days.length ? 'every day' : `${days.length} ${days.length === 1 ? 'day' : 'days'}`}{data.items.find((i) => i.id === item.id)?.away ? ' · in the wash now' : ''}</span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-                <button className="btn outlined" onClick={() => void share(status.plan, status.place)}><Icon name="upload" size={18} /> Share packing list</button>
-              </section>
-              <h2 className="title-l section-gap">Day by day</h2>
-              {status.plan.days.map((d) => (
-                <section key={d.date} className="col gap8" aria-label={dayLabel(d.date)}>
-                  <p className="row gap8 center-v label-l">
-                    <Icon name="calendar" size={18} />
-                    <span className="grow">{dayLabel(d.date)}</span>
-                    <span className="muted">
-                      {d.weather.dailyMinC != null && d.weather.dailyMaxC != null
-                        ? `${temperature(d.weather.dailyMinC, unit)}–${temperature(d.weather.dailyMaxC, unit)}`
-                        : temperature(d.weather.temperatureC, unit)}
-                      , {CONDITION_NAME[d.weather.condition].toLowerCase()}
-                      {d.weather.precipitationProbability >= 30 ? `, ${d.weather.precipitationProbability}% chance of rain` : ''}
-                    </span>
-                  </p>
-                  {d.outfit ? <OutfitCard outfit={d.outfit} maxCollapsed={2} />
-                    : <p className="body-m muted">No complete outfit in your wardrobe for this day's weather.</p>}
-                </section>
-              ))}
-            </>
-          )
+        {status.s === 'error' && <InfoCard icon="cloudOff" title={status.message} message="Your wardrobe is safe." actionLabel="Try again" onAction={makePlan} />}
+        {status.s === 'nothing' && (
+          <InfoCard icon="sparkle" title="No complete outfit for this weather" message="Add a top, a bottom (or a dress) and shoes that suit the forecast."
+            actionLabel="See what's missing" onAction={() => go('suggestions')} />
         )}
+        {trip && !asking && (begun ? <>{byDay}{packing}</> : <>{packing}{byDay}</>)}
       </main>
       {picking && (
         <CitySheet canUseDevice={false} onClose={() => setPicking(false)} onUseDevice={() => setPicking(false)}

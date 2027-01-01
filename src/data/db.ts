@@ -481,6 +481,7 @@ const PROFILE_MODIFIED_KEY = 'wm.profileModifiedAt';
 const PROFILE_DIRTY_KEY = 'wm.profileDirty';
 const WEATHER_KEY = 'wm.weather';
 export const WEEK_KEY = 'wm.week';
+export const TRIP_KEY = 'wm.trip';
 /** Photos added together that are not items yet (src/ui/batch.ts). */
 export const WAITING_KEY = 'wm.waiting';
 export const waitingPhotos = () => (readJson<{ id: string }[]>(WAITING_KEY) ?? []).map((p) => p.id);
@@ -600,5 +601,6 @@ export async function clearAll(): Promise<void> {
   await Promise.all(names.map((s) => tx.objectStore(s).clear()));
   await tx.done;
   writeJson(WEEK_KEY, null); // the plan names items that are gone
+  writeJson(TRIP_KEY, null);
   writeJson(WAITING_KEY, null);
 }

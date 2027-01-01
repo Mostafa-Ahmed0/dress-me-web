@@ -871,6 +871,21 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Share packing list' }).click();
     expect(await page.evaluate(() => (window as unknown as { shared: string }).shared)).toMatch(/^Packing for London.*\n☐ .*shirt/si);
     await shot(page, '21_trip');
+    // Packing takes longer than one look: the trip and what is in the bag are still there after closing the app.
+    await page.locator('#pack-h ~ ul input').first().check();
+    await nav(page, 'Plan');
+    await expect(page.getByRole('button', { name: /^Trip to London .*still to pack/ })).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: /^Trip to London/ }).click();
+    await expect(page.locator('#pack-h ~ ul input').first()).toBeChecked();
+    await expect(page.getByRole('region', { name: 'Your trip' })).toContainText('London');
+    await page.getByRole('button', { name: 'Change' }).click();
+    await expect(page.getByRole('radio', { name: 'Fresh tops' })).toBeChecked();
+    await page.getByRole('button', { name: 'Keep the trip as it is' }).click();
+    await page.getByRole('button', { name: 'Remove trip' }).click();
+    await expect(page.getByRole('button', { name: 'Plan outfits' })).toBeVisible();
+    await nav(page, 'Plan');
+    await expect(page.getByRole('button', { name: /^Plan a trip/ })).toBeVisible();
   });
 
   test('plans a week that stays, and changes one day on request', async () => {

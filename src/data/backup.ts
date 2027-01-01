@@ -5,7 +5,7 @@ import {
 } from '../engine/model';
 import { nextEditTime } from './clock';
 import { isPrice } from '../sync/format';
-import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
+import { SYNC_TABLES, TRIP_KEY, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
 import { applyWeek, encodeWeek, type WeekData } from './week';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
@@ -202,6 +202,7 @@ export async function importBackup(file: Blob): Promise<number> {
     throw new Error((e as Error)?.name === 'QuotaExceededError' ? "There isn't enough space on this device for the backup. Nothing was changed." : DAMAGED);
   }
   writeJsonValue(WEEK_KEY, null); // the numbers in the plan may now belong to other items
+  writeJsonValue(TRIP_KEY, null);
   if (data.week) {
     const ids = new Map(data.items.map((i) => [i.uid, i.id]));
     applyWeek(data.week, (uid) => (uid ? ids.get(uid) : undefined));

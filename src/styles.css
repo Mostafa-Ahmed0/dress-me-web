@@ -196,6 +196,7 @@ svg { flex: none; }
 .btn.filled.danger { background: var(--error); color: var(--on-error); }
 .btn.wide { width: 100%; max-width: 360px; }
 .btn.full { width: 100%; }
+.nowrap { white-space: nowrap; }
 .actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .btn.action { flex-direction: column; gap: 4px; min-height: 64px; padding: 8px; border-radius: 18px; background: var(--surface); color: var(--ink); font-size: 13px; line-height: 16px; letter-spacing: 0; }
 .card .btn.action { background: var(--accent-soft); color: var(--on-accent-soft); box-shadow: none; }

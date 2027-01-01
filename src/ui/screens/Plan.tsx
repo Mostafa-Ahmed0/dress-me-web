@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { isComplete, makeOutfit, type ClothingItem, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
+import { loadTrip, restoreTrip } from '../../data/trip';
 import { loadWeek } from '../../data/week';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, Look, OutfitCard, Photo, Sheet, Tile, TopBar } from '../components';
@@ -17,6 +18,8 @@ export function PlanScreen({ data }: { data: AppData }) {
   const saved = data.saved.map((s) => ({ id: s.id, name: s.name, items: s.itemIds.map((id) => byId.get(id)).filter((i) => i != null) })).filter((x) => x.items.length > 0);
   const open = saved.find((s) => s.id === openId);
   const today = localDay();
+  const trip = loadTrip(today);
+  const toPack = trip ? restoreTrip(trip, data.owned).packing.filter((p) => !trip.packed.includes(p.item.id)).length : 0;
   const logged = daysLogged(data.wears, today);
   return (
     <div className="screen">
@@ -29,7 +32,8 @@ export function PlanScreen({ data }: { data: AppData }) {
           <>
             <MyWeek data={data} />
             <div className="tiles">
-              <Tile icon="luggage" title="Plan a trip" text="A small bag for the forecast there" onClick={() => go('trip')} />
+              {trip ? <Tile icon="luggage" title={`Trip to ${trip.place.name}`} text={trip.days[0].date < today ? 'What to wear there' : toPack ? `${parseDay(trip.days[0].date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${toPack} still to pack` : 'Everything is packed'} onClick={() => go('trip')} />
+                : <Tile icon="luggage" title="Plan a trip" text="A small bag for the forecast there" onClick={() => go('trip')} />}
               <Tile icon="history" title="Wear history" text={logged ? `Logged on ${logged} of the last 7 days` : 'What you wear, and what you never do'} onClick={() => go('history')} />
             </div>
             <h2 className="section-gap">Saved outfits</h2>
