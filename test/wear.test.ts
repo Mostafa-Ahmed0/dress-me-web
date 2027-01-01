@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { makeOutfit, type ClothingItem, type WearEntry } from '../src/engine/model';
-import { addDays, daysBetween, daysLogged, idleItems, preferFresh, recencyPenalty, relativeDay, wearStats, wornFirst, wornOn } from '../src/ui/wear';
+import { makeOutfit, newItem, type ClothingItem, type WearEntry } from '../src/engine/model';
+import { addDays, daysBetween, daysLogged, idleItems, recencyPenalty, relativeDay, rested, wearStats, wornFirst, wornOn } from '../src/ui/wear';
 import { wardrobe } from './fixtures';
 
 const W = (id: number, date: string, itemIds: number[]): WearEntry => ({ id, date, itemIds, createdAt: id });
@@ -19,23 +19,29 @@ describe('wear log rules', () => {
     expect(s.get(1)).toEqual({ count: 3, last: '2026-12-10' });
     expect(s.get(2)).toEqual({ count: 1, last: '2026-12-01' });
   });
-  it('penalises recently worn clothing but not shoes, capped at 10', () => {
+  it('penalises recently worn clothing but not shoes, less each day for two weeks', () => {
     const stats = wearStats([W(1, '2026-12-15', [top.id, shoes.id])]);
-    expect(recencyPenalty([top, shoes], stats, '2026-12-15')).toBe(6);
-    expect(recencyPenalty([top], stats, '2026-12-17')).toBe(3);
-    expect(recencyPenalty([top], stats, '2026-12-19')).toBe(0);
+    expect(recencyPenalty([top, shoes], stats, '2026-12-15')).toBe(9);
+    expect(recencyPenalty([top], stats, '2026-12-17')).toBe(7);
+    expect(recencyPenalty([top], stats, '2026-12-28')).toBe(1);
+    expect(recencyPenalty([top], stats, '2026-12-29')).toBe(0);
     expect(recencyPenalty([shoes], stats, '2026-12-15')).toBe(0);
     const other = items.find((i) => i.id !== top.id && i.category === 'SHIRT')!;
     const both = wearStats([W(1, '2026-12-15', [top.id, other.id])]);
-    expect(recencyPenalty([top, other], both, '2026-12-15')).toBe(10); // 6 + 6, capped
+    expect(recencyPenalty([top, other], both, '2026-12-15')).toBe(14); // 9 + 9, capped
+    const dress = newItem({ id: 900, category: 'DRESS' }); // in place of a top and a bottom
+    expect(recencyPenalty([dress], wearStats([W(1, '2026-12-15', [900])]), '2026-12-20')).toBe(10);
   });
-  it('re-orders outfits without changing scores', () => {
-    const a = makeOutfit([top], { ...makeOutfit([top]).score, total: 90 });
-    const other = items.find((i) => i.id !== top.id && ['T_SHIRT', 'SHIRT', 'SWEATER', 'POLO'].includes(i.category))!;
-    const b = makeOutfit([other], { ...makeOutfit([other]).score, total: 86 });
-    const out = preferFresh([a, b], [W(1, '2026-12-15', [top.id])], '2026-12-15');
-    expect(out.map((o) => o.score.total)).toEqual([86, 90]);
-    expect(preferFresh([a, b], [], '2026-12-15')).toEqual([a, b]);
+  it('lets clothes rest that were worn lately, but never more than half of a kind', () => {
+    const tops = [1, 2, 3, 4].map((id) => newItem({ id, category: 'T_SHIRT' }));
+    const jeans = newItem({ id: 5, category: 'JEANS' }), boots = newItem({ id: 6, category: 'BOOTS' });
+    const all = [...tops, jeans, boots];
+    const ids = (wears: WearEntry[]) => rested(all, wears, '2026-12-15').map((i) => i.id);
+    expect(ids([])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(ids([W(1, '2026-12-14', [1, 5, 6])])).toEqual([2, 3, 4, 5, 6]); // the only jeans stay, and shoes do not count
+    expect(ids([W(1, '2026-12-14', [1]), W(2, '2026-12-13', [2]), W(3, '2026-12-12', [3])])).toEqual([3, 4, 5, 6]);
+    expect(ids([W(1, '2026-11-14', [1])])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(ids([W(1, '2026-12-15', [1])])).toEqual([1, 2, 3, 4, 5, 6]); // what is worn today may still be on the list
   });
   it('finds an entry for the same set of items regardless of order', () => {
     const wears = [W(7, '2026-12-15', [3, 1, 2])];

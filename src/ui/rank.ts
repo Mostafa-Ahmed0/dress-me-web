@@ -1,21 +1,29 @@
-// The order in which outfits are suggested: the engine's score, less for clothes worn in the last days or that
+// The order in which outfits are suggested: the engine's score, less for clothes worn in the last two weeks or that
 // do not go together, and the user's own taste.
 import { clash } from '../engine/clash';
-import type { Formality, Outfit } from '../engine/model';
+import { outfitKey, type ClothingItem, type Formality, type Outfit } from '../engine/model';
 import { rateOutfit } from '../data/db';
 import { toast, type AppData } from './store';
 import { byTaste, ratingOf } from './taste';
 import { seasonAt, seasonPenalty } from './season';
-import { localDay, preferFresh, recencyPenalty, wearStats, wornOn } from './wear';
+import { localDay, recencyPenalty, rested, wearStats, wornOn } from './wear';
 
 const SHOWN = 10;
 /** With thumbs given, the season to go by or clothes that clash, more outfits are fetched, so that good ones can move up and others drop off. */
 export const poolSize = (data: AppData, seasonal = false) => (data.ratings.length || seasonal || clash(data.items) ? 4 * SHOWN : SHOWN);
 
+/** The outfits to choose from: the best of [items], and the best of those that were not worn lately. */
+export async function pool(data: AppData, items: ClothingItem[], find: (from: ClothingItem[], limit: number) => Outfit[] | Promise<Outfit[]>, seasonal = false): Promise<Outfit[]> {
+  const size = poolSize(data, seasonal);
+  const fresh = rested(items, data.wears);
+  const [best, others] = await Promise.all([find(items, size), fresh === items ? [] : find(fresh, size)]);
+  const have = new Set(best.map(outfitKey));
+  return [...best, ...others.filter((o) => !have.has(outfitKey(o)))];
+}
+
 /** [seasonal]: there is no weather to go by, so the time of year counts. */
 export function rank(outfits: Outfit[], data: AppData, occasion: Formality | null, seasonal = false): Outfit[] {
   const season = seasonal ? seasonAt(new Date()) : null;
-  if (!data.ratings.length && !seasonal && !clash(data.items)) return preferFresh(outfits, data.wears);
   const stats = wearStats(data.wears);
   const today = localDay();
   const ordered = byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + seasonPenalty(o.items, season) + clash(o.items));

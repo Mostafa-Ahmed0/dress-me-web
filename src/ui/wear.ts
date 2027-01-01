@@ -1,5 +1,5 @@
-// Wear log helpers (same rules as Android ui/wear/WearRules.kt). Not part of the engine: the engine's
-// scores stay untouched; the UI only re-orders suggestions so that clothes worn in the last few days
+// Wear log helpers (as Android ui/wear/WearRules.kt, but clothes rest for longer here). Not part of the engine: the engine's
+// scores stay untouched; the UI only re-orders suggestions so that clothes worn in the last two weeks
 // come later, and shows wear counts.
 import { itemSlot, outfitKey, type ClothingItem, type Outfit, type WearEntry } from '../engine/model';
 import { deleteWear, logWear } from '../data/db';
@@ -48,9 +48,12 @@ export function wearStats(wears: WearEntry[]): Map<number, WearStat> {
   return out;
 }
 
-/** Score points an item worn [days] ago costs when re-ordering. Only visible clothing counts. */
-const RECENCY_PENALTY = [6, 5, 3, 2];
-const MAX_PENALTY = 10;
+/**
+ * Score points an item worn [days] ago costs when re-ordering. Only visible clothing counts. With only four such days
+ * the first suggestion went round in four outfits, however big the wardrobe was (`test/variety.test.ts`).
+ */
+const RECENCY_PENALTY = [9, 8, 7, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1];
+const MAX_PENALTY = 14;
 const COUNTED_SLOTS = new Set(['TOP', 'BOTTOM', 'ONE_PIECE', 'MID_LAYER']);
 
 export function recencyPenalty(items: ClothingItem[], stats: Map<number, WearStat>, today: string): number {
@@ -60,19 +63,25 @@ export function recencyPenalty(items: ClothingItem[], stats: Map<number, WearSta
     const s = stats.get(it.id);
     if (!s) continue;
     const days = daysBetween(s.last, today);
-    if (days >= 0 && days < RECENCY_PENALTY.length) p += RECENCY_PENALTY[days];
+    if (days >= 0 && days < RECENCY_PENALTY.length) p += RECENCY_PENALTY[days] * (itemSlot(it) === 'ONE_PIECE' ? 2 : 1); // a dress is a top and a bottom
   }
   return Math.min(MAX_PENALTY, p);
 }
 
-/** Stable re-order: score minus the recency penalty. Scores shown to the user are unchanged. */
-export function preferFresh(outfits: Outfit[], wears: WearEntry[], today = localDay()): Outfit[] {
-  if (!wears.length) return outfits;
-  const stats = wearStats(wears);
-  return outfits
-    .map((o, i) => ({ o, i, k: o.score.total - recencyPenalty(o.items, stats, today) }))
-    .sort((a, b) => b.k - a.k || a.i - b.i)
-    .map((x) => x.o);
+/**
+ * [items] without those worn lately, so that a search finds outfits with the others too. Of each kind (tops, bottoms, …)
+ * at least half stays, those that rested longest. What is worn today counts from tomorrow on.
+ */
+export function rested(items: ClothingItem[], wears: WearEntry[], today = localDay()): ClothingItem[] {
+  const last = wearStats(wears.filter((w) => w.date < today));
+  const resting = new Set<ClothingItem>();
+  for (const slot of COUNTED_SLOTS) {
+    const all = items.filter((i) => itemSlot(i) === slot);
+    const lately = all.filter((i) => last.has(i.id) && daysBetween(last.get(i.id)!.last, today) < RECENCY_PENALTY.length);
+    lately.sort((a, b) => last.get(b.id)!.last.localeCompare(last.get(a.id)!.last));
+    lately.slice(0, Math.floor(all.length / 2)).forEach((i) => resting.add(i));
+  }
+  return resting.size ? items.filter((i) => !resting.has(i)) : items;
 }
 
 /** Wear entry for exactly these items on [day], if logged. */

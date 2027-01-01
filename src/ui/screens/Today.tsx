@@ -6,7 +6,7 @@ import {
 import { loadProfile, loadWeather, saveWeather, toggleSavedOutfit } from '../../data/db';
 import { localDay, toggleWornToday, wornFirst, wornOn } from '../wear';
 import { seasonAt } from '../season';
-import { poolSize, rank, thumbs } from '../rank';
+import { pool, rank, thumbs } from '../rank';
 import { showWash } from './Wardrobe';
 import { PlannedToday } from './Week';
 import {
@@ -178,7 +178,7 @@ export function TodayScreen({ data }: { data: AppData }) {
   const ctx = { profile, weather: snapshot, targetFormality: occasion };
   const [outfits, retry] = useAsync<Outfit[]>(
     data.loaded ? `${data.rev}|${occasion}` : null,
-    () => (data.items.length ? engine.outfitsForWeather(wearable(data.items), ctx, poolSize(data, !snapshot)) : Promise.resolve([])),
+    () => (data.items.length ? pool(data, wearable(data.items), (from, n) => engine.outfitsForWeather(from, ctx, n), !snapshot) : Promise.resolve([])),
     "Couldn't build outfits right now.",
   );
   const savedKeys = new Set(data.saved.map((s) => [...s.itemIds].sort((a, b) => a - b).join('-')));
@@ -339,7 +339,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
 }) {
   if (state.state === 'loading') return <Skeleton hero text="Putting outfits together…" />;
   if (state.state === 'error') return <InfoCard icon="sparkle" title={state.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
-  // Clothes worn in the last few days move down the list, those to the user's taste up (scores are unchanged).
+  // Clothes worn in the last two weeks move down the list, those to the user's taste up (scores are unchanged).
   const outfits = wornFirst(rank(state.value, data, occasion, !(data.weather.override ?? data.weather.fetched)), data.wears);
   const updating = state.updating && <div className="progress" role="progressbar" aria-label="Updating outfits" />;
   if (outfits.length === 0)

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, dominantColor, isComplete, outfitKey, wearable, type GapSuggestion, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { localDay, toggleWornToday, wornOn } from '../wear';
-import { poolSize, rank, thumbs } from '../rank';
+import { pool, rank, thumbs } from '../rank';
 import { engine } from '../../worker/client';
 import { ColorBar, EmptyState, GapSummary, Icon, InfoCard, ItemThumb, Loading, OutfitCard, Skeleton, TopBar } from '../components';
 import { temperature, titleOf } from '../format';
@@ -20,7 +20,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
   const consider = weather != null && (choice ?? true);
   const ctx = { profile: data.profile, weather: consider ? weather : null, targetFormality: null };
   const key = data.loaded && anchor ? `${data.rev}|${consider}` : null;
-  const [outfits, retry] = useAsync<Outfit[]>(key, () => engine.outfitsAround(anchor!, wearable(data.items), ctx, poolSize(data)), "Couldn't build outfits right now.");
+  const [outfits, retry] = useAsync<Outfit[]>(key, () => pool(data, wearable(data.items), (from, n) => engine.outfitsAround(anchor!, from, ctx, n)), "Couldn't build outfits right now.");
   const [gaps, setGaps] = useState<Record<string, GapsState>>({});
   const [gapsKey, setGapsKey] = useState(key);
   if (gapsKey !== key) {
