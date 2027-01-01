@@ -43,9 +43,15 @@ export interface PackingRules {
   candidates: number;
   maxDrop: number;
   rewearCost: number;
+  /** From the third day on that the same top or dress is worn. */
+  thirdCost?: number;
+  /** For an outfit more than MAX_DROP points below that day's best. */
+  poorCost?: number;
 }
 /** As on Android. */
 export const LIGHT: PackingRules = { candidates: CANDIDATES, maxDrop: MAX_DROP, rewearCost: REWEAR_COST };
+/** Web only: as light, but no top or dress for a third day if anything else will do, even something that suits less. */
+export const PACK: PackingRules = { candidates: 40, maxDrop: 18, rewearCost: REWEAR_COST, thirdCost: 60, poorCost: 25 };
 /** Web only: a fresh top every day as long as there are enough good ones. */
 export const FRESH: PackingRules = { candidates: 40, maxDrop: 18, rewearCost: 40 };
 
@@ -61,12 +67,13 @@ const PACK_ORDER = ['OUTERWEAR', 'MID_LAYER', 'ONE_PIECE', 'TOP', 'BOTTOM', 'SHO
 /** The score, less for winter and summer clothes together. */
 const worth = (o: Outfit) => o.score.total - clash(o.items);
 
-function cost(o: Outfit, packed: Map<number, number>, best: number, rewearCost: number): number {
+function cost(o: Outfit, packed: Map<number, number>, best: number, rules: PackingRules): number {
   let c = best - worth(o);
+  if (c > MAX_DROP) c += rules.poorCost ?? 0;
   for (const it of o.items) {
     const uses = packed.get(it.id) ?? 0;
     if (uses === 0) c += NEW_ITEM_COST;
-    else if (REWEAR_SLOTS.has(itemSlot(it))) c += rewearCost * uses;
+    else if (REWEAR_SLOTS.has(itemSlot(it))) c += rules.rewearCost * uses + (uses > 1 ? rules.thirdCost ?? 0 : 0);
   }
   return c;
 }
@@ -85,7 +92,7 @@ export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT): (Ou
     let bestO: Outfit | null = null;
     let bestC = Infinity;
     for (const o of pools[day].list) {
-      const c = cost(o, usage, pools[day].best, rules.rewearCost);
+      const c = cost(o, usage, pools[day].best, rules);
       if (c < bestC) {
         bestC = c;
         bestO = o;
@@ -110,6 +117,13 @@ export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT): (Ou
   return picks;
 }
 
+/** The most days on which one top or one-piece is worn. */
+function mostWorn(picks: (Outfit | null)[]): number {
+  const days = new Map<number, number>();
+  for (const i of picks.flatMap((o) => o?.items ?? [])) if (REWEAR_SLOTS.has(itemSlot(i))) days.set(i.id, (days.get(i.id) ?? 0) + 1);
+  return Math.max(0, ...days.values());
+}
+
 /** On how many days a top or one-piece is worn that was already worn on another day of the trip. */
 export function rewornTops(picks: (Outfit | null)[]): number {
   const worn = picks.flatMap((o) => o?.items.filter((i) => REWEAR_SLOTS.has(itemSlot(i))).map((i) => i.id) ?? []);
@@ -117,11 +131,11 @@ export function rewornTops(picks: (Outfit | null)[]): number {
 }
 
 export function planTrip(wardrobe: ClothingItem[], profile: UserProfile, days: TripDay[], options: TripOptions = { style: 'LIGHT', occasion: null }): TripPlan {
-  const rules = options.style === 'FRESH' ? FRESH : LIGHT;
-  const candidates = days.map((d) =>
-    outfitsForWeather(wardrobe, { profile, weather: d.weather, targetFormality: options.occasion }, rules.candidates).filter(isComplete),
-  );
-  const picks = choose(candidates, rules);
+  const plan = (rules: PackingRules) => choose(days.map((d) =>
+    outfitsForWeather(wardrobe, { profile, weather: d.weather, targetFormality: options.occasion }, rules.candidates).filter(isComplete)), rules);
+  let picks = plan(options.style === 'FRESH' ? FRESH : LIGHT);
+  // Looking at more outfits takes longer, so only where the same top or dress would be worn day after day.
+  if (options.style === 'LIGHT' && mostWorn(picks) > 2) picks = plan(PACK);
   const packed = new Map<number, PackItem>();
   picks.forEach((o, d) => o?.items.forEach((it) => {
     const p = packed.get(it.id) ?? { item: it, days: [] };

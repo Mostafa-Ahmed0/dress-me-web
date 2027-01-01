@@ -1,7 +1,7 @@
 // Trip planner (engine/trip.ts); the same cases run on Android in TripPlannerTest.kt.
 import { describe, expect, it } from 'vitest';
-import { emptyProfile, isComplete, makeOutfit, type Outfit } from '../src/engine/model';
-import { choose, FRESH, MAX_DROP, planTrip, rewornTops } from '../src/engine/trip';
+import { emptyProfile, isComplete, makeOutfit, slotOf, type Outfit } from '../src/engine/model';
+import { choose, FRESH, MAX_DROP, PACK, planTrip, rewornTops } from '../src/engine/trip';
 import { parseTripForecast, tripForecastUrl } from '../src/data/weather';
 import { wardrobe, weather, whiteTee, navyTee, greyTee } from './fixtures';
 
@@ -36,6 +36,21 @@ describe('trip planner', () => {
     expect(tops(5).map((id, _i, all) => all.filter((x) => x === id).length).sort()).toEqual([1, 2, 2, 2, 2]);
     expect(rewornTops(choose(Array(3).fill(tees), FRESH))).toBe(0);
     expect(rewornTops(choose(Array(5).fill(tees), FRESH))).toBe(2);
+  });
+  it('packing light, nothing worn next to the skin is worn a third day while something else will do', () => {
+    // A dress that suits best, and two tops a good deal behind it, each needing trousers in the bag too.
+    const dress = scored(makeOutfit([{ ...whiteTee, id: 901, category: 'DRESS' }]), 90);
+    const trousers = { ...whiteTee, id: 902, category: 'TROUSERS' as const };
+    const others = [navyTee, greyTee].map((t) => scored(makeOutfit([t, trousers]), 78));
+    const days = (n: number) => choose(Array(n).fill([dress, ...others]), PACK).filter((o) => o === dress).length;
+    expect(days(2)).toBe(2);
+    expect(days(4)).toBe(2);
+    expect(choose(Array(4).fill([dress]), PACK)).toEqual(Array(4).fill(dress)); // there is nothing else
+  });
+  it('a trip of four cold days is not four times the same outfit', () => {
+    const days = [0, 1, 2, 3].map((i) => ({ date: `2026-12-${16 + i}`, weather: weather(3, { min: 0, max: 5 }) }));
+    const worn = planTrip(wardrobe, emptyProfile(), days).packing.filter((p) => ['TOP', 'ONE_PIECE'].includes(slotOf(p.item.category)));
+    expect(Math.max(...worn.map((p) => p.days.length))).toBeLessThanOrEqual(2);
   });
   it('plans for the occasion of the trip', () => {
     const days = [0, 1].map((i) => ({ date: `2026-12-${16 + i}`, weather: weather(18, { min: 13, max: 21 }) }));

@@ -76,6 +76,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   "Shoes (4)" to select those alike. On the device, from an inner layer of the background model, so 19 KB more and no second model. Weights fitted to "Clothing dataset small" (CC0):
   87 % right on its test photos, 97 % where it is sure. It only offers; the user decides.
 - **Winter and summer clothes together**, such as a down jacket with shorts, lose their place in the order (`src/engine/clash.ts`); scores are unchanged.
+- **A trip packed light** wears no top or dress on a third day if anything else will do (`PACK` in `src/engine/trip.ts`; the web only, Android may repeat one outfit every day).
 
 ## Next
 

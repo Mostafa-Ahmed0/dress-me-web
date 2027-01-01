@@ -103,7 +103,7 @@ export function TripScreen({ data }: { data: AppData }) {
             </div>
             {clipped && <p className="body-s muted">Forecasts only reach {dayLabel(lastStart)}, so the plan covers up to that day.</p>}
             <Segmented<PackingStyle> label="Packing" options={[['LIGHT', 'Pack light'], ['FRESH', 'Fresh tops']]} value={style} onChange={setStyle} />
-            <p className="body-s muted">{style === 'LIGHT' ? 'As few pieces as possible; tops may be worn twice.' : 'A different top or dress every day, if you have enough that suit.'}</p>
+            <p className="body-s muted">{style === 'LIGHT' ? 'Few pieces; tops and dresses are worn twice.' : 'A different top or dress every day, if you have enough that suit.'}</p>
             <label className="field">
               <span className="label-l">Occasion</span>
               <select className="select" value={occasion ?? ''} onChange={(e) => setOccasion((e.target.value || null) as Formality | null)}>

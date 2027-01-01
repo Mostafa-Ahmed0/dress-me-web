@@ -4,6 +4,7 @@ import { clash } from '../src/engine/clash';
 import { makeOutfit, newItem, type Category, type Outfit } from '../src/engine/model';
 import { choose } from '../src/engine/trip';
 import type { AppData } from '../src/ui/store';
+import { tasteRound } from '../src/ui/taste';
 import { localDay } from '../src/ui/wear';
 
 let id = 0;
@@ -50,6 +51,9 @@ describe('suggestions', () => {
   });
   it('look at more outfits when the wardrobe can clash', () => {
     expect(poolSize(data)).toBeGreaterThan(poolSize({ ...data, items: [piece('T_SHIRT'), piece('SHORTS')] }));
+  });
+  it('are not asked about either, when the app learns the taste', () => {
+    expect(tasteRound([odd, good], [], 12)).toEqual([good]);
   });
   it('hold for the days of a week or a trip too', () => {
     expect(kinds(choose([[odd, good]])[0])).toEqual(kinds(good));

@@ -1,5 +1,6 @@
 // Learning the user's taste from thumbs up and down. As with the wear log, the engine's scores stay untouched
 // (they match the Android app); only the order of the suggestions changes.
+import { clash } from '../engine/clash';
 import { nameOf } from '../engine/analyzer';
 import { displayName, dominantColor, idsKey, itemSlot, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot } from '../engine/model';
 
@@ -96,11 +97,11 @@ export function learned(items: ClothingItem[], ratings: Rating[]): { more: strin
   return { more: pick(1), less: pick(-1) };
 }
 
-/** Up to [count] outfits to rate: the best one, then always the one that shares least with those already chosen. */
+/** Up to [count] outfits to rate, none of winter and summer clothes together: the best one, then always the one that shares least with those already chosen. */
 export function tasteRound(pool: Outfit[], ratings: Rating[], count: number): Outfit[] {
   const done = new Set(ratings.map((r) => keyOf(r.itemIds)));
   const seen = new Map<number, number>();
-  let left = [...new Map(pool.map((o) => [idsKey(o.items), o])).values()].filter((o) => !done.has(outfitKey(o)));
+  let left = [...new Map(pool.map((o) => [idsKey(o.items), o])).values()].filter((o) => !done.has(outfitKey(o)) && !clash(o.items));
   const out: Outfit[] = [];
   while (out.length < count && left.length) {
     const cost = (o: Outfit) => o.items.reduce((sum, i) => sum + PIECE_POINTS[itemSlot(i)] * (seen.get(i.id) ?? 0), 0);
