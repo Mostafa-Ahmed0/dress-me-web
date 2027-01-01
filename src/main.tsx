@@ -6,7 +6,7 @@ import { requestPersistence } from './data/db';
 import { reloadWhenSafe, updateOnReturn } from './ui/reload';
 import { startAccount } from './sync/account';
 import { whenPhotosArrive } from './sync/local';
-import { clearByItself, clearOnReturn } from './ui/clear';
+import { clearByItself, clearOnReturn, notWhenLeft } from './ui/clear';
 import { drawOnReturn, drawShopPictures, shareOldMarks, shopSince } from './ui/shop';
 import './styles.css';
 
@@ -25,3 +25,4 @@ shopSince(); // what is added from here on gets a shop picture by itself
 void shareOldMarks().catch(() => undefined).then(startAccount).then(drawShopPictures);
 drawOnReturn();
 clearOnReturn();
+notWhenLeft();

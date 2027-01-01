@@ -38,7 +38,19 @@ let queue: string[] = [];
 /** What was given up when the model could not be had, e.g. without a connection: goes on with the next piece or the connection. */
 let waiting: string[] = [];
 let tries = 0;
-const remember = () => writeJsonValue(LEFT_KEY, { ids: queue, tries } satisfies Left);
+/** The app was closed or put away by the user or the phone: if it ends now, that was no crash. */
+let away = false;
+const remember = () => writeJsonValue(LEFT_KEY, { ids: queue, tries: away ? Math.max(0, tries - 1) : tries } satisfies Left);
+/** Closing the app during the work does not count as a try; before, a photo was left alone for good after the second time. */
+export function notWhenLeft(win: Window = window, doc: Document = document) {
+  const set = (left: boolean) => () => {
+    away = left;
+    if (running) remember();
+  };
+  win.addEventListener('pagehide', set(true));
+  win.addEventListener('pageshow', set(false));
+  doc.addEventListener('visibilitychange', () => set(doc.visibilityState === 'hidden')());
+}
 const listeners = new Set<() => void>();
 function tell() {
   if (job) job = { ...job };
