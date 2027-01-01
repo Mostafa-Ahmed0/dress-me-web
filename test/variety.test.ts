@@ -90,4 +90,23 @@ describe('wearing the first suggestion every day', () => {
     expect(await bareDays(18)).toBeLessThanOrEqual(4);
     expect(await bareDays(25)).toBeGreaterThanOrEqual(6);
   });
+
+  it('keeps to the occasion: nothing sporty for a formal one, however often the suit was worn', async () => {
+    const kinds: Category[] = ['T_SHIRT', 'T_SHIRT', 'SHIRT', 'SHIRT', 'HOODIE', 'BLAZER', 'SHORTS', 'JEANS', 'CHINOS', 'TROUSERS', 'SNEAKERS', 'BOOTS', 'DRESS_SHOES'];
+    const items = kinds.map((category, i) => newItem({ id: i + 1, category, colors: [{ argb: Object.values(C)[i % 8] | 0, proportion: 1 }] }));
+    for (const t of [12, 25]) {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const sky = { ...weather, temperatureC: t, feelsLikeC: t } as WeatherSnapshot;
+      const wears: WearEntry[] = [], seen = new Set<Category>();
+      for (let d = 0; d < 10; d++) {
+        vi.setSystemTime(new Date(2027, 4, 1 + d, 9));
+        const data = { items, owned: items, wears, ratings: [], saved: [] } as unknown as AppData;
+        const first = ui.rank(await ui.pool(data, items, (from, n) => engine.outfitsForWeather(from, { ...ctx, weather: sky, targetFormality: 'FORMAL' }, n), sky), data, 'FORMAL', sky)[0];
+        first.items.forEach((i) => seen.add(i.category));
+        wears.push({ id: d + 1, date: wear.localDay(), itemIds: first.items.map((i) => i.id), createdAt: d });
+      }
+      vi.useRealTimers();
+      for (const c of ['T_SHIRT', 'HOODIE', 'SHORTS', 'SNEAKERS'] as Category[]) expect([...seen], `${c} at ${t} degrees`).not.toContain(c);
+    }
+  });
 });

@@ -1,7 +1,7 @@
 // Web only: winter and summer clothes in one outfit, such as a down jacket over shorts, and bare legs or feet on a cool
 // day. The score, which is the same as on Android, looks at the warmth of the whole outfit and can like both (a hoodie
 // makes up for shorts); here they only lose their place in the order.
-import { itemSlot, type Category, type ClothingItem, type WeatherSnapshot } from './model';
+import { formalityLevel, itemSlot, type Category, type ClothingItem, type Formality, type WeatherSnapshot } from './model';
 import { WeatherNeeds } from './weather';
 
 const SUMMERY: Category[] = ['SHORTS', 'SANDALS'];
@@ -21,3 +21,8 @@ export function clash(items: ClothingItem[], weather?: WeatherSnapshot | null): 
   const cool = weather ? Math.min(POINTS, Math.max(0, WARM_C - new WeatherNeeds(weather).dressTempC) * PER_DEGREE) : 0;
   return Math.max(items.some(isWintry) ? POINTS : 0, cool);
 }
+
+const PER_MISFIT = 18;
+/** Points off for pieces that are two steps too casual or too dressy for [occasion], such as trainers for a formal one. */
+export const outOfPlace = (items: ClothingItem[], occasion: Formality | null): number =>
+  (occasion ? PER_MISFIT * items.filter((i) => itemSlot(i) !== 'ACCESSORY' && Math.abs(formalityLevel(i.formality) - formalityLevel(occasion)) >= 2).length : 0);

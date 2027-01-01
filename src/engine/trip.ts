@@ -2,7 +2,7 @@
 // engine worker. For each day it asks the engine for weather outfits, then picks one outfit per day so
 // that the suitcase stays small: a new item costs points, re-wearing a top on several days costs a few,
 // and no day may drop far below its best possible outfit.
-import { clash } from './clash';
+import { clash, outOfPlace } from './clash';
 import { outfitsForWeather } from './engine';
 import { isComplete, itemSlot, type ClothingItem, type Formality, type Outfit, type UserProfile, type WeatherSnapshot } from './model';
 
@@ -75,12 +75,11 @@ function cost(o: Outfit, worth: number, packed: Map<number, number>, best: numbe
   return c;
 }
 
-/** Picks one outfit per day from [candidates] (best first), whose weather is [skies]; deterministic. Exported for tests. */
-export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT, skies: WeatherSnapshot[] = []): (Outfit | null)[] {
+/** Picks one outfit per day from [candidates] (best first), with [off] points less than their score; deterministic. Exported for tests. */
+export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT, off: (o: Outfit, day: number) => number = (o) => clash(o.items)): (Outfit | null)[] {
   const n = candidates.length;
   const pools = candidates.map((all, day) => {
-    // The score, less for clothes that do not go together or leave too much bare for that day.
-    const list = all.map((o) => ({ o, worth: o.score.total - clash(o.items, skies[day]) }));
+    const list = all.map((o) => ({ o, worth: o.score.total - off(o, day) }));
     const best = list.length ? Math.max(...list.map((x) => x.worth)) : 0;
     return { best, list: list.filter((x) => x.worth >= best - rules.maxDrop) };
   });
@@ -133,7 +132,7 @@ export function planTrip(wardrobe: ClothingItem[], profile: UserProfile, days: T
   const plan = (rules: PackingRules) => choose(days.map((d) =>
     // Where shorts or sandals cost points, there have to be others to choose from.
     outfitsForWeather(wardrobe, { profile, weather: d.weather, targetFormality: options.occasion }, clash(wardrobe, d.weather) ? Math.max(rules.candidates, PACK.candidates) : rules.candidates)
-      .filter(isComplete)), rules, days.map((d) => d.weather));
+      .filter(isComplete)), rules, (o, day) => clash(o.items, days[day].weather) + outOfPlace(o.items, options.occasion));
   let picks = plan(options.style === 'FRESH' ? FRESH : LIGHT);
   // Looking at more outfits takes longer, so only where the same top or dress would be worn day after day.
   if (options.style === 'LIGHT' && mostWorn(picks) > 2) picks = plan(PACK);

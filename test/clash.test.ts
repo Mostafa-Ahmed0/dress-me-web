@@ -1,6 +1,6 @@
 // Winter and summer clothes do not go together, whatever the score says.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { clash } from '../src/engine/clash';
+import { clash, outOfPlace } from '../src/engine/clash';
 import { makeOutfit, newItem, type Category, type Outfit, type WeatherSnapshot } from '../src/engine/model';
 import { choose } from '../src/engine/trip';
 import type { AppData } from '../src/ui/store';
@@ -51,11 +51,31 @@ describe('bare legs and feet when it is cool', () => {
     const day = (t: number) => ({ date: '2027-04-01', occasion: null, candidates: [shorts, jeans], fixed: null, skipped: [], weather: at(t) });
     const own = { items: [], ratings: [], wears: [] };
     expect([16, 24].map((t) => kinds(chooseWeek([day(t)], own)[0])![1])).toEqual(['JEANS', 'SHORTS']);
-    expect([16, 24].map((t) => kinds(choose([[shorts, jeans]], undefined, [at(t)])[0])![1])).toEqual(['JEANS', 'SHORTS']);
+    expect([16, 24].map((t) => kinds(choose([[shorts, jeans]], undefined, (o) => clash(o.items, at(t)))[0])![1])).toEqual(['JEANS', 'SHORTS']);
   });
   it('nor is a down jacket over shorts in the week', () => {
     const odd = of(82, 'PUFFER', 'T_SHIRT', 'SHORTS'), good = of(76, 'PUFFER', 'T_SHIRT', 'JEANS');
     expect(chooseWeek([{ date: '2027-04-01', occasion: null, candidates: [odd, good], fixed: null, skipped: [] }], { items: [], ratings: [], wears: [] })).toEqual([good]);
+  });
+});
+
+describe('an occasion', () => {
+  it('has no place for what is two steps too casual or too dressy', () => {
+    const suit = of(90, 'SHIRT', 'TROUSERS', 'DRESS_SHOES').items, sporty = of(81, 'T_SHIRT', 'JEANS', 'SNEAKERS').items;
+    const dressy = suit.filter((i) => i.formality === 'FORMAL').length, casual = sporty.filter((i) => i.formality === 'CASUAL').length;
+    expect([dressy > 0, casual > 1]).toEqual([true, true]);
+    expect(outOfPlace(suit, 'FORMAL')).toBe(0);
+    expect(outOfPlace(sporty, 'FORMAL')).toBeGreaterThan(15);
+    expect(outOfPlace(suit, 'CASUAL')).toBeGreaterThan(0);
+    expect([outOfPlace(sporty, 'SMART_CASUAL'), outOfPlace(sporty, null)]).toEqual([0, 0]);
+  });
+  it('does not mind a casual scarf', () => {
+    expect(outOfPlace([{ ...piece('SCARF'), formality: 'CASUAL' }], 'FORMAL')).toBe(0);
+  });
+  it('comes before variety in the week and on a trip', () => {
+    const suit = of(90, 'SHIRT', 'TROUSERS', 'DRESS_SHOES'), sporty = of(84, 'T_SHIRT', 'JEANS', 'SNEAKERS');
+    const days = ['2027-04-01', '2027-04-02'].map((date) => ({ date, occasion: 'FORMAL' as const, candidates: [suit, sporty], fixed: null, skipped: [] }));
+    expect(chooseWeek(days, { items: [], ratings: [], wears: [] })).toEqual([suit, suit]);
   });
 });
 

@@ -99,6 +99,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **What's missing says what it is worth:** each suggestion counts the good outfits it would add, instead of "Medium priority" on all of them.
 - **Shorts and sandals on cool days** lose their place below 20 °C, more with each degree (`src/engine/clash.ts`; scores unchanged): at 16 to 18 °C every second day had bare legs,
   because a hoodie made up for them in the score. In My week, winter coats over shorts do too now, as on Today and on trips.
+- **The occasion comes before variety** (`outOfPlace` in `src/engine/clash.ts`): with Formal chosen, a T-shirt with shorts or a hoodie with jeans came first once the better clothes had been worn.
 - **"Wear this" says what it is for** the first three times (asked by the user).
 
 ## Next

@@ -1,6 +1,6 @@
 // The order in which outfits are suggested: the engine's score, less for clothes worn in the last two weeks or that
 // do not go together, and the user's own taste.
-import { clash } from '../engine/clash';
+import { clash, outOfPlace } from '../engine/clash';
 import { outfitKey, type ClothingItem, type Formality, type Outfit, type WeatherSnapshot } from '../engine/model';
 import { rateOutfit } from '../data/db';
 import { toast, type AppData } from './store';
@@ -26,7 +26,7 @@ export function rank(outfits: Outfit[], data: AppData, occasion: Formality | nul
   const season = weather === null ? seasonAt(new Date()) : null;
   const stats = wearStats(data.wears);
   const today = localDay();
-  const ordered = byTaste(outfits, data.owned, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + repeatPenalty(o.items, data.wears, today) + seasonPenalty(o.items, season) + clash(o.items, weather));
+  const ordered = byTaste(outfits, data.owned, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + repeatPenalty(o.items, data.wears, today) + seasonPenalty(o.items, season) + clash(o.items, weather) + outOfPlace(o.items, occasion));
   // What is worn today stays on the list, however far down it is.
   return ordered.filter((o, i) => i < SHOWN || wornOn(data.wears, o.items.map((x) => x.id), today));
 }
