@@ -6,7 +6,7 @@ import * as D from '../src/data/db';
 
 const model = vi.hoisted(() => ({ there: false }));
 vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, cutOut: async () => { if (!model.there) throw new Error('offline'); return new Blob(['cut']); } }));
-vi.mock('../src/ui/shop', () => ({ askAbout: () => undefined, forgetRefusal: () => undefined, drawShopPictures: async () => undefined }));
+vi.mock('../src/ui/shop', () => ({ addedHere: () => undefined, askAbout: () => undefined, forgetRefusal: () => undefined, drawShopPictures: async () => undefined }));
 
 beforeEach(async () => {
   await D.clearAll();

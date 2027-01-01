@@ -18,6 +18,7 @@ const MARKS_KEY = 'wm.shopMarks';
 const SINCE_KEY = 'wm.shopSince';
 const ASK_KEY = 'wm.shopAsk';
 const WHOLE_KEY = 'wm.shopWhole';
+const HERE_KEY = 'wm.shopHere';
 /** Longest edge of what is sent: the service takes no more. */
 const SENT_EDGE = 500;
 
@@ -35,6 +36,12 @@ export function shopSince(): number {
   if (known == null) writeJsonValue(SINCE_KEY, Date.now());
   return known ?? Date.now();
 }
+/** Pieces whose photo was taken with this device. The others are left to the device they came from, or both would draw them. */
+const here = () => readJsonValue<string[]>(HERE_KEY) ?? [];
+export const addedHere = (imageIds: string[]) => writeJsonValue(HERE_KEY, [...new Set([...here(), ...imageIds])]);
+/** That device may have been closed in the middle of it. */
+const LEAVE_MS = 60 * 60_000;
+const ours = (i: ClothingItem, mine = here()) => mine.includes(i.imageId) || Date.now() - i.createdAt > LEAVE_MS;
 const from = () => drawnFrom(choice(), shopSince());
 /** The older pieces that stay as they are until asked for. */
 export const olderPieces = (items: ClothingItem[], hasCutout: (imageId: string) => boolean) => (choice() == null ? leftToDraw(items, hasCutout, marks()).filter((i) => i.createdAt < from()) : []);
@@ -179,6 +186,16 @@ export async function drawShopPictures(): Promise<void> {
   if (running || enough === day() || !shopOn() || !ready()) return;
   running = true;
   again = false;
+  try {
+    await inTurn(drawAll);
+  } catch {
+    running = false; // another window has been at it for long
+  }
+}
+/** One window at a time: the app and the website may both be open. */
+const inTurn = (run: () => Promise<void>): Promise<unknown> => (navigator.locks ? navigator.locks.request('wm-shop-pictures', { signal: AbortSignal.timeout(TURN_MS) }, run) : run());
+const TURN_MS = 10 * 60_000;
+async function drawAll(): Promise<void> {
   const release = holdReload();
   let stopped: Drawing['stopped'] = null;
   let inRow = 0;
@@ -188,10 +205,11 @@ export async function drawShopPictures(): Promise<void> {
       const has = (id: string) => cuts.has(cutoutId(id));
       const known = marks();
       const whole = wholeAllowed() ? toAsk(items).filter((i) => !has(i.imageId)) : [];
-      const left = [...leftToDraw(items, has, known, from()), ...whole].filter((i) => (failures.get(i.imageId) ?? 0) < Math.min(round, MOST_TRIES));
+      const left = [...leftToDraw(items, has, known, from()), ...whole].filter((i) => ours(i) && (failures.get(i.imageId) ?? 0) < Math.min(round, MOST_TRIES));
       const item = left[0];
       tell({ left: left.length, stopped });
       if (!item) {
+        writeJsonValue(HERE_KEY, here().filter((id) => !items.some((i) => i.imageId === id && markOf(i, known))).slice(-500)); // one added this moment may not be in [items]
         writeJsonValue(MARKS_KEY, Object.fromEntries(Object.entries(known).filter(([id]) => items.some((i) => i.imageId === id)))); // not of pieces that are gone
         break;
       }

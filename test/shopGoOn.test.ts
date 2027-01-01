@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { newItem, type Category } from '../src/engine/model';
 import * as D from '../src/data/db';
-import { drawShopPictures, shopMark, drawOnReturn } from '../src/ui/shop';
+import { addedHere, drawShopPictures, shopMark, drawOnReturn } from '../src/ui/shop';
 
 const service = vi.hoisted(() => ({ asked: [] as string[], fails: (_: string): boolean => false }));
 vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, cutOut: async () => new Blob(['cut']) }));
@@ -18,6 +18,7 @@ vi.mock('../src/sync/account', () => ({
 
 beforeEach(async () => {
   await D.clearAll();
+  createdAt = 0;
   service.asked = [];
   service.fails = () => false;
   const mem = new Map([['wm.shopPictures', '1']]);
@@ -29,9 +30,10 @@ beforeEach(async () => {
     async convertToBlob() { return new Blob(['jpeg']); }
   });
 });
+let createdAt = 0;
 const add = async (...kinds: Category[]) => {
   for (const category of kinds) {
-    const item = (await D.getItem(await D.addItem(newItem({ category }), new Blob(['photo']))))!;
+    const item = (await D.getItem(await D.addItem({ ...newItem({ category }), createdAt }, new Blob(['photo']))))!;
     await D.setCutout(item.imageId, new Blob(['cut']));
   }
 };
@@ -79,4 +81,32 @@ it('goes on when the connection is back', async () => {
   service.fails = () => false;
   on.online();
   await vi.waitFor(async () => expect(await made()).toEqual(['SWEATER']));
+});
+
+it('a piece from another device is left to that device at first', async () => {
+  localStorage.removeItem('wm.shopPictures');
+  localStorage.setItem('wm.shopSince', '0');
+  createdAt = Date.now();
+  await add('SWEATER', 'JEANS');
+  const [jumper] = (await D.allItems()).filter((i) => i.category === 'SWEATER');
+  addedHere([jumper.imageId]);
+  await drawShopPictures();
+  expect(service.asked).toEqual(['sweater']);
+  // That device may have been closed in the middle of it.
+  const real = Date.now;
+  Date.now = () => real() + 61 * 60_000;
+  await drawShopPictures();
+  Date.now = real;
+  expect(service.asked).toEqual(['sweater', 'jeans']);
+});
+
+it('two open windows do not both draw the same piece', async () => {
+  let last: Promise<unknown> = Promise.resolve();
+  const request = (_: string, __: unknown, run: () => Promise<unknown>) => (last = last.then(run));
+  vi.stubGlobal('navigator', { onLine: true, locks: { request } });
+  await add('SWEATER', 'JEANS');
+  vi.resetModules();
+  const other = await import('../src/ui/shop');
+  await Promise.all([drawShopPictures(), other.drawShopPictures()]);
+  expect(service.asked.sort()).toEqual(['jeans', 'sweater']);
 });

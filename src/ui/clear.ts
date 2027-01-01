@@ -5,7 +5,7 @@ import type { ClothingItem } from '../engine/model';
 import { getFlag, getImage, readJsonValue, setFlag, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { holdReload } from './reload';
-import { askAbout, drawShopPictures, forgetRefusal } from './shop';
+import { addedHere, askAbout, drawShopPictures, forgetRefusal } from './shop';
 import { changeCutout, hasCutout } from './store';
 
 const KEPT_KEY = 'wm.photosAsTheyAre';
@@ -135,6 +135,9 @@ async function work(): Promise<Job> {
   return result;
 }
 
-/** For pieces that are new here, unless the user went back to photos everywhere. [first]: someone is waiting to see it. */
-export const clearByItself = (items: ClothingItem[], first = false) => { if (canCutOut() && !getFlag(OFF_KEY)) void clearBackgrounds(items, first); };
+/** For pieces that are new here, unless the user went back to photos everywhere. [first]: its photo was just added here, and someone is waiting to see it. */
+export const clearByItself = (items: ClothingItem[], first = false) => {
+  if (first) addedHere(items.map((i) => i.imageId));
+  if (canCutOut() && !getFlag(OFF_KEY)) void clearBackgrounds(items, first);
+};
 export const setByItself = (on: boolean) => setFlag(OFF_KEY, !on);
