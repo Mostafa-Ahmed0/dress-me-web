@@ -9,10 +9,10 @@ vi.mock('../src/worker/client', () => ({ engine: { extractColors: async (text: s
 const seen = vi.hoisted(() => ({ answer: null as unknown }));
 vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, guess: async () => seen.answer }));
 
-import { addItem, clearAll, getItem } from '../src/data/db';
+import { addItem, clearAll, cutoutId, getImage, getItem, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 import { truer, under } from '../src/image/truer';
-import { rightColours } from '../src/ui/colours';
+import { rightColours, rightOlder } from '../src/ui/colours';
 import { lookAt } from '../src/ui/looks';
 
 it('the colours of the piece count where those of the photo are of something else', () => {
@@ -51,6 +51,19 @@ it('unless the user chose other ones, or they were right', async () => {
   const right = await save(NAVY, RED);
   await rightColours(right.imageId, photoOf(NAVY, RED), photoOf(NAVY));
   expect((await getItem(right.id))!.colors).toEqual(c(NAVY, RED));
+});
+it('pieces from before this was known get them too, once, and the app says so', async () => {
+  const mem = new Map<string, string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) });
+  const [tie, chosen, open] = [await save(FLOOR, NAVY), await save(RED), await save(FLOOR, NAVY)];
+  for (const i of [tie, chosen]) await setCutout(i.imageId, photoOf(NAVY));
+  expect(await rightOlder()).toBe(1);
+  const main = async (i: { id: number }) => (await getItem(i.id))!.colors[0].argb;
+  expect([await main(tie), await main(chosen), await main(open)]).toEqual([NAVY, RED, FLOOR]);
+  expect(await getImage(cutoutId(open.imageId))).toBeFalsy();
+  const later = await save(FLOOR, NAVY);
+  await setCutout(later.imageId, photoOf(NAVY));
+  expect(await rightOlder()).toBe(0);
 });
 it('looking at a photo tells them right away, but not for several pieces on one', async () => {
   const told = vi.fn();

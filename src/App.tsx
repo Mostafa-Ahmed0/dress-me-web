@@ -1,10 +1,11 @@
 import { Component, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isWaitingForOtherTab } from './data/db';
 import { EmptyState, Icon } from './ui/components';
-import { currentRoute, go, scrollFor, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
+import { currentRoute, go, scrollFor, setToastHandler, toast as say, useAppData, useRoute, type ToastAction } from './ui/store';
 import { watchShared } from './ui/arrive';
 import { tidy } from './ui/batch';
 import { resumeClearing } from './ui/clear';
+import { rightOlder } from './ui/colours';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
 import { BuildScreen } from './ui/screens/Build';
@@ -81,6 +82,8 @@ export function App() {
     if (!started) return;
     resumeClearing([...data.owned, ...data.wanted]);
     void tidy();
+    // Not while the app is being opened, and after an account has brought what is new.
+    setTimeout(() => void rightOlder().then((n) => n && say(`Corrected the colours of ${n === 1 ? '1 piece' : `${n} pieces`}.`)).catch(() => undefined), 20_000);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with what there is when the app opens
   }, [started]);
 
