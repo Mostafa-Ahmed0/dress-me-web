@@ -279,7 +279,7 @@ function ChangePhotoButton({ id }: { id: number }) {
       const p = await importPhoto(file);
       await replacePhoto(id, p.jpeg);
       const changed = await getItem(id);
-      if (changed) clearByItself([changed]);
+      if (changed) clearByItself([changed], true);
       const recolour = async () => {
         const colors = await engine.extractColors(p.analysis.pixels, p.analysis.width, p.analysis.height);
         const now = await getItem(id);

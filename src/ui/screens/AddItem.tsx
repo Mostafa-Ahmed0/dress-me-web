@@ -167,7 +167,7 @@ function AddOne({ onMany, wish = false, photo: given }: { onMany: (files: File[]
     setStage('saving');
     try {
       const id = await addItem({ ...Draft.toItem(draft), ...(wish ? { wanted: true } : {}) }, photo.jpeg);
-      void getItem(id).then((i) => i && clearByItself([i]));
+      void getItem(id).then((i) => i && clearByItself([i], true));
       if (gone.current) return;
       setStage('choose');
       if (wish) return goInstead(`item/${id}`); // Back leads to the wish list

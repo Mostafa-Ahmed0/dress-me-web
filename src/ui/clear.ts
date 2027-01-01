@@ -51,10 +51,10 @@ export function useClearing(): Job | null {
 }
 
 let running: Promise<Job> | null = null;
-/** Starts, or adds to what is being done. Resolves when nothing is left to do. */
-export function clearBackgrounds(items: ClothingItem[]): Promise<Job> {
+/** Starts, or adds to what is being done. Resolves when nothing is left to do. [first]: before all that waits. */
+export function clearBackgrounds(items: ClothingItem[], first = false): Promise<Job> {
   const more = items.map((i) => i.imageId).filter((id) => !queue.includes(id) && !hasCutout(id));
-  queue.push(...more);
+  queue.splice(first ? (running ? 1 : 0) : queue.length, 0, ...more);
   remember();
   writeJsonValue(KEPT_KEY, kept().filter((id) => !more.includes(id))); // asked for now
   job ??= { done: 0, of: 0, made: 0, failed: false };
@@ -103,6 +103,7 @@ async function work(): Promise<Job> {
       }
       job!.done++;
       tell();
+      void drawShopPictures(); // it need not wait for the others
     }
   } catch {
     job!.failed = true; // e.g. offline on first use: tried again the next time the app opens
@@ -114,11 +115,10 @@ async function work(): Promise<Job> {
     job = null;
     release();
     tell();
-    void drawShopPictures();
   }
   return result;
 }
 
-/** For pieces just photographed, unless the user went back to photos everywhere. */
-export const clearByItself = (items: ClothingItem[]) => { if (canCutOut() && !getFlag(OFF_KEY)) void clearBackgrounds(items); };
+/** For pieces that are new here, unless the user went back to photos everywhere. [first]: someone is waiting to see it. */
+export const clearByItself = (items: ClothingItem[], first = false) => { if (canCutOut() && !getFlag(OFF_KEY)) void clearBackgrounds(items, first); };
 export const setByItself = (on: boolean) => setFlag(OFF_KEY, !on);

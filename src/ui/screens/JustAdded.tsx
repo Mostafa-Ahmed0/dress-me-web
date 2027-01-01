@@ -7,7 +7,7 @@ import { forgetAdded, useAdded } from '../added';
 import { useClearing } from '../clear';
 import { Icon, Photo } from '../components';
 import { titleOf } from '../format';
-import { allowWhole, drawOne, drawShopPictures, shopMark, shopOn, stopAsking, toAsk, useDrawing, type Sent } from '../shop';
+import { allowWhole, drawOne, drawShopPictures, shopMark, shopOn, stopAsking, toAsk, useDrawing, wholeAllowed, type Sent } from '../shop';
 import { go, hasCutout, toast, type AppData } from '../store';
 import { AskShopPicture } from './ItemDetail';
 
@@ -29,13 +29,16 @@ export function JustAdded({ data }: { data: AppData }) {
   const waiting = added.some((i) => !hasCutout(i.imageId) && !open.includes(i));
   const one = shown.length === 1 ? shown[0] : null;
   let status: string, working = false;
-  if (busy || (drawing.left > 0 && added.some((i) => !shopMark(i)))) [status, working] = ['Making the shop picture. Only the piece is sent to Cloudflare; you can switch it off in your profile.', true];
+  const drawn = added.filter((i) => hasCutout(i.imageId) && !shopMark(i));
+  if (busy || (drawing.left > 0 && wholeAllowed() && ask)) [status, working] = ['Making the shop picture…', true];
+  else if (drawing.left > 0 && drawn.length) [status, working] = ['Making the shop picture. Only the cut-out piece is sent.', true];
   else if (clearing && waiting) [status, working] = ['Taking the background away…', true];
   else if (ask) status = `The app couldn't cut ${one ? 'it' : `${open.length === 1 ? 'one piece' : `${open.length} pieces`}`} out. A shop picture needs the whole photo.`;
   else if (wanted && !acct.user) status = 'Sign in, and your clothes get pictures as in a shop by themselves.';
   else if (drawing.stopped === 'today') status = 'No more shop pictures today. The rest follow when you open the app tomorrow.';
   else if (drawing.stopped === 'failed') status = "Couldn't reach the service for shop pictures. It goes on the next time you open the app.";
   else if (added.some((i) => shopMark(i) === 'refused')) status = "The shop picture didn't look like your piece, so your own picture stays.";
+  else if (added.some((i) => shopMark(i) === 'made')) status = one ? 'Its shop picture is ready.' : 'The shop pictures are ready.';
   else status = 'Your outfits below already count with what is new.';
 
   const signIn = !ask && wanted && !acct.user;

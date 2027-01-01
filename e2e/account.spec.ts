@@ -199,7 +199,7 @@ test.describe.serial('Accounts and sync', () => {
     await add(one, 'Shop tee');
     await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Making the shop picture', { timeout: 60_000 });
     await expect.poll(() => server.shop.asked.length, { timeout: 30_000 }).toBeGreaterThan(first);
-    await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Your outfits below', { timeout: 60_000 });
+    await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Its shop picture is ready', { timeout: 60_000 });
     await go(one, 'profile');
     const on = one.getByRole('switch', { name: /Shop-style pictures/ });
     await expect(on).toBeChecked();

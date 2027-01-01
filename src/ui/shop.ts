@@ -161,10 +161,17 @@ async function draw(item: ClothingItem, { picture, whole }: Sent): Promise<Outco
 
 const ready = () => canCutOut() && navigator.onLine && accountState().user != null;
 let running = false;
+/** Something became ready to draw while it was busy, perhaps just after it had looked. */
+let again = false;
+/** The day on which there were no more: no use asking for every piece. */
+let enough = '';
+const day = () => new Date().toISOString().slice(0, 10); // as the service counts
 /** Draws what is still to be drawn, one after the other, unless the user does not want that. Goes on the next time the app opens. */
 export async function drawShopPictures(): Promise<void> {
-  if (running || !shopOn() || !ready()) return;
+  if (running) again = true;
+  if (running || enough === day() || !shopOn() || !ready()) return;
   running = true;
+  again = false;
   const release = holdReload();
   let stopped: Drawing['stopped'] = null;
   try {
@@ -185,6 +192,7 @@ export async function drawShopPictures(): Promise<void> {
       const outcome = picture ? await draw(item, { picture, whole: asked }) : 'gone';
       if (outcome === 'today') {
         stopped = 'today';
+        enough = day();
         break;
       }
       if (asked) stopAsking([item.imageId]);
@@ -196,6 +204,7 @@ export async function drawShopPictures(): Promise<void> {
     running = false;
     release();
     tell({ left: 0, stopped });
+    if (again && !stopped) void drawShopPictures();
   }
 }
 

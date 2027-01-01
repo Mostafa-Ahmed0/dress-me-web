@@ -36,7 +36,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
     setSaving(true);
     try {
       const items = await savePieces();
-      clearByItself(items);
+      clearByItself(items, true);
       const saved = `Saved ${items.length === 1 ? '1 item' : `${items.length} items`}.`;
       if (open.length || arriving) toast(open.length ? `${saved} ${photos(open.length)} left to sort.` : saved);
       else {
