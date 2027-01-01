@@ -4,7 +4,7 @@ import {
   SLOTS, SLOT_NAME, slotOrdinal, displayName, gapTitle, itemSlot, outfitKey,
   type ClothingItem, type GapSuggestion, type ItemColor, type Outfit, type ScoreReason, type Slot,
 } from '../engine/model';
-import { components, cssColor, isUnscored, matchesSearch, missingText, orderedItems, palette, pieceCount, priorityLabel, scoreLabel, scoreTier, titleOf } from './format';
+import { components, cssColor, isUnscored, matchesSearch, missingText, orderedItems, palette, pieceCount, plainReasons, priorityLabel, scoreLabel, scoreTier, titleOf } from './format';
 import { go, hasCutout, toast, usePictureUrl } from './store';
 import { FILLED, LINES } from './icons';
 import { layOut, outfitName } from './lay';
@@ -466,7 +466,7 @@ export function OutfitStage({ outfit, title, saved, onToggleSave, wornToday, onT
             <p className="grow">{[scored ? scoreLabel(outfit.score.total) : null, pieceCount(outfit)].filter(Boolean).join(', ')}</p>
           </div>
           {pal.length > 0 && <ColorBar colors={pal} height={8} label="Colour palette of the outfit" />}
-          <ReasonList reasons={outfit.score.reasons} />
+          <ReasonList reasons={plainReasons(outfit.score.reasons)} />
           {scored && <Breakdown score={outfit.score} />}
           <div className="actions">
             <button className="btn action" onClick={onToggleSave} aria-pressed={saved}><Icon name={saved ? 'bookmark' : 'bookmarkOutline'} /> {saved ? 'Remove from saved outfits' : 'Save outfit'}</button>
@@ -506,6 +506,7 @@ export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onTo
 }) {
   const [expanded, setExpanded] = useState(false);
   const score = outfit.score;
+  const reasons = plainReasons(score.reasons);
   const scored = !isUnscored(score);
   const missing = missingText(outfit);
   const regionId = useId();
@@ -531,7 +532,7 @@ export function OutfitCard({ outfit, title, saved, onToggleSave, wornToday, onTo
           <Icon name="warning" size={16} /> {missing}, so not a full outfit yet
         </p>
       )}
-      {score.reasons.length > 0 && <ReasonList reasons={expanded ? score.reasons : score.reasons.slice(0, maxCollapsed)} />}
+      {reasons.length > 0 && <ReasonList reasons={expanded ? reasons : reasons.slice(0, maxCollapsed)} />}
       {((wornToday != null && onToggleWorn) || rating) && (
         <div className="wear-row">
           {celebrate && <Burst colors={palette(outfit)} />}

@@ -1,6 +1,6 @@
 // "What if I bought this?": the number of good new outfits a piece would make with the user's own clothes,
 // compared across colours.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { distance } from '../../engine/color';
 import { CATEGORIES, CATEGORY, SLOTS, SLOT_NAME, categoriesForSlot, displayName, dominantColor, shortName, slotOf, type Category, type Slot } from '../../engine/model';
@@ -25,6 +25,12 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
   const latest = useRef(data);
   latest.current = data;
   useEffect(() => setSlot(slotOf(kind)), [kind]);
+  // The chosen slot is in full view, in the middle where the row allows it.
+  const slots = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = slots.current, chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && chip) row.scrollLeft += chip.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - chip.offsetWidth) / 2;
+  }, [slot]);
 
   const palette = WEARABLE.filter((c) => COLOURS.includes(c.name)).map((c) => c.argb >>> 0);
   // A suggested colour that is not on the list comes first.
@@ -84,7 +90,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
       <TopBar title="What if I bought…" onBack={() => back('suggestions')} />
       <main className="content col gap16">
         <div className="col gap8">
-          <div className="chips-row scroll-x" role="group" aria-label="Slot">
+          <div ref={slots} className="chips-row scroll-x" role="group" aria-label="Slot">
             {PIECE_SLOTS.map((s) => <Chip key={s} selected={s === slot} onClick={() => setSlot(s)}>{SLOT_NAME[s]}</Chip>)}
           </div>
           <div className="row wrap gap8" role="group" aria-label="Kind">

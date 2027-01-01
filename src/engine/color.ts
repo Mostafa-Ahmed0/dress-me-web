@@ -151,11 +151,12 @@ export const COLOR_NAMES: NameEntry[] = RAW_NAMES.map(entry);
 /**
  * Extra names used only for naming (never suggested as palette or gap colours): muted tones that real
  * photos of garments produce and that the main table would otherwise call a neutral (dark leather ->
- * "charcoal", a light-blue shirt in shade -> "grey", sand cargo trousers -> "khaki green").
+ * "charcoal", a light-blue shirt in shade -> "grey", sand cargo trousers -> "khaki green"), or a
+ * grey-green shirt that "dark brown" would otherwise take.
  * Checked against real photos (web test/realphotos.test.ts).
  */
 const NAMING_ONLY: [string, number][] = [
-  ['dark brown', 0x4a3a32], ['grey blue', 0x76869c], ['dark khaki', 0x9b7d4a],
+  ['dark brown', 0x4a3a32], ['grey blue', 0x76869c], ['dark khaki', 0x9b7d4a], ['dark grey', 0x4a4b48],
 ];
 const NAMING_TABLE: NameEntry[] = [...COLOR_NAMES, ...NAMING_ONLY.map(entry)];
 

@@ -7,6 +7,7 @@ import { changeDraft, removePieces, savePieces, setKind, type Arriving, type Pie
 import { clearByItself } from '../clear';
 import { Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
 import { Draft } from '../draft';
+import { kindLabel } from '../format';
 import { back, go, toast, usePhotoUrl, useUnsavedWork } from '../store';
 import { PhotoInputs } from './AddItem';
 import { AddSteps, KindChoices, SlotChoices, StepsFooter, useSteps, whichKind } from './AddSteps';
@@ -48,7 +49,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
       {list.map((p) => {
         const on = picked.includes(p.id);
         const main = p.draft.colors[0];
-        const kind = p.draft.category && (p.draft.name.trim() || CATEGORY[p.draft.category].displayName);
+        const kind = p.draft.category && (p.draft.name.trim() || kindLabel(p.draft.category));
         const colour = main ? nameOf(main.argb) : 'no colour found';
         return (
           <li key={p.id}>

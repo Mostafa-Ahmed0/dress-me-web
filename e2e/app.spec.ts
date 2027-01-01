@@ -479,6 +479,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'What if I bought…' }).click();
     const panel = page.getByTestId('whatif');
     await expect(panel).toContainText('navy blazer');
+    await expect(page.getByRole('button', { name: 'Mid layer', exact: true })).toBeInViewport({ ratio: 1 }); // what is chosen is not cut off
     await page.getByRole('button', { name: 'Bottom', exact: true }).click();
     await page.getByRole('button', { name: 'Trousers (dress / suit)' }).or(page.getByRole('button', { name: /^Trousers/ })).first().click();
     await expect(panel).toContainText(/navy trousers\s*\+[1-9]/);

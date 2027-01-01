@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { nameOf, personalPalette } from '../src/engine/analyzer';
 import { emptyProfile, newItem } from '../src/engine/model';
-import { titleOf } from '../src/ui/format';
+import { kindLabel, plainReasons, titleOf } from '../src/ui/format';
 
 const c = (rgb: number) => (0xff000000 | rgb) >>> 0;
 
@@ -11,6 +11,9 @@ describe('naming-only colours', () => {
     expect(nameOf(c(0x4a3933))).toBe('dark brown'); // brown leather boots on white
     expect(nameOf(c(0x768499))).toBe('grey blue'); // light-blue tee in shade
     expect(nameOf(c(0x957743))).toBe('dark khaki'); // sand cargo trousers
+    expect(nameOf(c(0x464a45))).toBe('dark grey'); // a grey-green shirt, which is anything but brown
+    expect(nameOf(c(0x4c4c4c))).toBe('dark grey');
+    expect(nameOf(c(0x413732))).toBe('dark brown'); // wool trousers
   });
   it('leave table colours unchanged', () => {
     expect(nameOf(c(0x3a3b3d))).toBe('charcoal');
@@ -34,5 +37,21 @@ describe('the title of a piece', () => {
     expect(titleOf(newItem({ category: 'SWEATER', colors: [{ argb: 0xff1b2a4a, proportion: 1 }] }))).toBe('Navy jumper');
     expect(titleOf(newItem({ category: 'SHIRT', name: ' ' }))).toBe('Shirt');
     expect(titleOf(newItem({ category: 'SHIRT', name: "Dad's" }))).toBe("Dad's");
+  });
+});
+
+describe('words on small labels and cards', () => {
+  it('calls a kind by its everyday name, which fits below a small photo', () => {
+    expect(kindLabel('SHIRT')).toBe('Shirt');
+    expect(kindLabel('HOODIE')).toBe('Hoodie');
+    expect(kindLabel('T_SHIRT')).toBe('T-shirt');
+  });
+
+  it('does not say twice which colours an outfit has', () => {
+    const neutral = { text: 'An all-neutral palette of navy, stone and black is easy to wear', impact: 'POSITIVE' as const };
+    const simple = { text: 'Keeps to a simple palette of stone, navy and black', impact: 'NEUTRAL' as const };
+    const casual = { text: 'Everything is casual', impact: 'NEUTRAL' as const };
+    expect(plainReasons([neutral, simple, casual])).toEqual([neutral, casual]);
+    expect(plainReasons([simple, casual])).toEqual([simple, casual]);
   });
 });

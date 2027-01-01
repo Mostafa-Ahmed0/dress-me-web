@@ -2,7 +2,7 @@
 import { nameOf } from '../engine/analyzer';
 import {
   CATEGORY, SLOT_NAME, capFirst, categoriesForSlot, fromCelsius, itemSlot, itemColor, missingSlots, shortName, UNIT_SYMBOL,
-  type Category, type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type Slot, type TemperatureUnit,
+  type Category, type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type ScoreReason, type Slot, type TemperatureUnit,
 } from '../engine/model';
 
 export const SLOT_ORDER: Slot[] = ['OUTERWEAR', 'MID_LAYER', 'TOP', 'ONE_PIECE', 'BOTTOM', 'SHOES', 'ACCESSORY'];
@@ -111,3 +111,10 @@ export const kindsIn = (slot: Slot): Category[] => [...categoriesForSlot(slot), 
 
 /** What a piece is called on the screen: its name, or "Navy jumper" rather than "Jumper / pullover / sweater". */
 export const titleOf = (i: ClothingItem): string => i.name?.trim() || capFirst([i.colors.length ? nameOf(i.colors[0].argb) : '', shortName(i.category)].join(' ').trim());
+
+/** The kind alone, for small labels: "Shirt" rather than "Shirt (button-up)". */
+export const kindLabel = (c: Category): string => capFirst(shortName(c));
+
+/** The reasons without the one that only repeats the colours the "all-neutral palette" has just named. */
+export const plainReasons = (reasons: ScoreReason[]): ScoreReason[] =>
+  reasons.some((r) => r.text.startsWith('An all-neutral palette of ')) ? reasons.filter((r) => !r.text.startsWith('Keeps to a simple palette of ')) : reasons;
