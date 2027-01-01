@@ -81,6 +81,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **A trip packed light** wears no top or dress on a third day if anything else will do (`PACK` in `src/engine/trip.ts`; the web only, Android may repeat one outfit every day).
 - **The whole wardrobe gets its turn** (`pool` in `src/ui/rank.ts`, `rested` in `src/ui/wear.ts`): wearing the first suggestion every day for six weeks gave two to six
   different outfits, even from 150 pieces. Clothes now rest for up to two weeks, and a second search goes without those worn lately: 17 outfits from 15 pieces, for under 3 points of score a day.
+- **Wear today** on the page of a piece logs it by itself, without an outfit (Indyx users miss that).
 
 ## Next
 

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, wearable, type ClothingItem } from '../../engine/model';
+import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
 import { deleteItem, getImage, getItem, replacePhoto, setAway, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
-import { relativeDay, wearStats } from '../wear';
+import { localDay, relativeDay, toggleWornToday, wearStats, wornOn } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
 import { warmthLabel, titleOf } from '../format';
 import { clearByItself, keepPhotos, useClearing } from '../clear';
@@ -69,6 +69,9 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   };
 
   const worn = wearStats(data.wears).get(item.id);
+  // By itself, or not worn today yet. With an outfit it is logged on Today.
+  const alone = wornOn(data.wears, [item.id], localDay()) != null;
+  const canWear = !item.wanted && (alone || worn?.last !== localDay());
   const each = costPerWear(item, worn?.count ?? 0);
   const bought = async () => {
     try {
@@ -179,6 +182,11 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
           ) : (
             <>
               {item.wanted && <button className="btn tonal grow" onClick={() => void bought()}>I bought it</button>}
+              {canWear && (
+                <button className="btn tonal grow" aria-pressed={alone} onClick={() => void toggleWornToday(makeOutfit([item]), data.wears)}>
+                  {alone && <Icon name="check" size={18} />} {alone ? 'Worn today' : 'Wear today'}
+                </button>
+              )}
               <button className="btn filled grow" onClick={() => go(`match/${item.id}`)}>Match this</button>
             </>
           )}

@@ -367,6 +367,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
   });
 
+  test('one piece is logged as worn from its own page, and taken back', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    await page.getByRole('button', { name: 'Wear today' }).click();
+    await expect(page.getByText('Worn once, last today')).toBeVisible();
+    await shot(page, '45_worn_today');
+    await page.getByRole('button', { name: 'Worn today' }).click();
+    await expect(page.getByText('Not worn yet')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Wear today' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
   test('clothes in the wash are not suggested until they are back', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Jeans,/ }).click();
