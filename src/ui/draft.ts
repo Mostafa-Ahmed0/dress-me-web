@@ -66,4 +66,6 @@ export const Draft = {
     waterResistant: d.waterResistant,
     seasons: d.seasons,
   }),
+  /** Whether saving would change anything about [i]. */
+  changes: (d: ItemDraft, i: ClothingItem): boolean => JSON.stringify(Draft.applyTo(d, i)) !== JSON.stringify(Draft.applyTo(Draft.from(i), i)),
 };

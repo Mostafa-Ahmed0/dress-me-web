@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, SLOT_NAME, dominantColor, itemSlot, wearable, type ClothingItem } from '../../engine/model';
+import { CATEGORY, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, wearable, type ClothingItem } from '../../engine/model';
 import { deleteItem, getImage, getItem, replacePhoto, setAway, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
@@ -27,7 +27,9 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const url = usePhotoUrl(item?.imageId);
   useTint(item ? dominantColor(item) : null);
-  useUnsavedWork(edit != null && item != null, () => setConfirmDiscard(true));
+  // Asks only if there is something to lose.
+  const stopEditing = () => (edit && item && Draft.changes(edit, item) ? setConfirmDiscard(true) : setEdit(null));
+  useUnsavedWork(edit != null && item != null, stopEditing);
 
   if (!data.loaded) return <div className="screen"><TopBar title="Item" onBack={() => back()} /><Loading text="Loading item…" /></div>;
   if (!item)
@@ -83,7 +85,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   return (
     <div className="screen">
       {edit ? (
-        <TopBar title="Edit item" onBack={() => setConfirmDiscard(true)} />
+        <TopBar title="Edit item" onBack={stopEditing} />
       ) : (
         <TopBar
           clear
@@ -143,7 +145,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
             <section className="card">
               <h2>Details</h2>
               <div>
-              {attr('Category', `${CATEGORY[item.category].displayName} (${SLOT_NAME[itemSlot(item)]})`)}
+              {attr('Kind', CATEGORY[item.category].displayName)}
               {attr('Warmth', `${item.warmth} of 5 · ${warmthLabel(item.warmth)}`)}
               {attr('Formality', FORMALITY_NAME[item.formality])}
               {attr('Pattern', PATTERN_NAME[item.pattern])}
@@ -171,7 +173,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
         <div className="row gap12 end">
           {edit ? (
             <>
-              <button className="btn text" onClick={() => setConfirmDiscard(true)} disabled={saving}>Cancel</button>
+              <button className="btn text" onClick={stopEditing} disabled={saving}>Cancel</button>
               <button className="btn filled grow" onClick={saveEdit} disabled={!edit.category || saving}>{saving ? 'Saving…' : 'Save changes'}</button>
             </>
           ) : (

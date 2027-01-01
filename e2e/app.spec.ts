@@ -420,6 +420,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: /^Jeans,/ }).click();
     await page.getByRole('button', { name: 'Edit item' }).click();
     const name = page.getByLabel('Name (optional)');
+    // Only looked at: nothing to lose, so nothing is asked.
+    await name.fill('x');
+    await name.fill('');
+    await page.goBack();
+    await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
+    await expect(ask).toHaveCount(0);
+    await page.getByRole('button', { name: 'Edit item' }).click();
     await name.fill('Half-typed');
     await page.goBack();
     await expect(ask).toContainText('Discard changes?');

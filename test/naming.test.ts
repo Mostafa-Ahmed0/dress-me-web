@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { nameOf, personalPalette } from '../src/engine/analyzer';
 import { emptyProfile, newItem } from '../src/engine/model';
+import { Draft } from '../src/ui/draft';
 import { kindLabel, plainReasons, titleOf } from '../src/ui/format';
 
 const c = (rgb: number) => (0xff000000 | rgb) >>> 0;
@@ -53,5 +54,17 @@ describe('words on small labels and cards', () => {
     const casual = { text: 'Everything is casual', impact: 'NEUTRAL' as const };
     expect(plainReasons([neutral, simple, casual])).toEqual([neutral, casual]);
     expect(plainReasons([simple, casual])).toEqual([simple, casual]);
+  });
+});
+
+describe('an item that is being edited', () => {
+  const item = newItem({ id: 3, category: 'JEANS', colors: [{ argb: c(0x33435f), proportion: 0.7 }, { argb: c(0x141414), proportion: 0.3 }], seasons: ['WINTER'] });
+  it('has changes only if something would be saved differently', () => {
+    const draft = Draft.from(item);
+    expect(Draft.changes(draft, item)).toBe(false);
+    expect(Draft.changes({ ...draft, name: ' ' }, item)).toBe(false);
+    expect(Draft.changes({ ...draft, name: 'Old ones' }, item)).toBe(true);
+    expect(Draft.changes(Draft.removeColor(draft, 1), item)).toBe(true);
+    expect(Draft.changes({ ...draft, seasons: [] }, item)).toBe(true);
   });
 });
