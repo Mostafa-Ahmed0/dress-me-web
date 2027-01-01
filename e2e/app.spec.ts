@@ -720,7 +720,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await part.getByRole('button', { name: 'Shoes' }).click();
     await expect(pieces).toHaveCount(8);
     await expect(pieces.first()).toBeInViewport({ ratio: 0.9 }); // from the start of the list
-    await page.getByRole('button', { name: /^Sneakers .*, (?!cobalt)/ }).click();
+    await page.getByRole('button', { name: /^(?!cobalt).* sneakers$/i }).click();
     await part.getByRole('button', { name: 'All' }).click();
     await page.getByRole('searchbox', { name: 'Search your clothes' }).fill('red jeans');
     await expect(pieces).toHaveCount(1);
