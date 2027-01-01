@@ -4,11 +4,12 @@ import { expect, it, vi } from 'vitest';
 import { newItem } from '../src/engine/model';
 
 const order = vi.hoisted(() => [] as string[]);
+const first = vi.hoisted(() => { let end = () => {}; const done = new Promise<void>((r) => (end = r)); return { done, end: () => end() }; });
 vi.mock('../src/image/cutoutClient', () => ({
   canCutOut: () => true,
   cutOut: async (photo: Blob) => {
     order.push(await photo.text());
-    await new Promise((r) => setTimeout(r, 20));
+    if (order.length === 1) await first.done; // until the new piece is there, however slow the machine
     return new Blob(['cut']);
   },
 }));
@@ -25,6 +26,7 @@ it('a piece just added does not wait for the photos of a whole wardrobe, and is 
   const all = clearBackgrounds(old);
   const fresh = await add('new');
   clearByItself([fresh], true);
+  first.end();
   await all;
   expect(order).toHaveLength(4);
   expect(order.indexOf('new')).toBe(1); // after the one that was being done
