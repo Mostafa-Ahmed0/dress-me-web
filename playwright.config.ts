@@ -31,7 +31,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
-    trace: 'retain-on-failure',
+    trace: 'off',
     serviceWorkers: 'allow',
   },
   projects: [
