@@ -6,12 +6,6 @@ const top = () => sh(`ps -eo rss,comm --sort=-rss | head -4 | awk '{printf "%s %
 const SEED = fileURLToPath(new URL('./seed.json', import.meta.url));
 const VARIANTS: Record<string, (p: Page) => Promise<unknown>> = {
   base: async () => {},
-  noTransitions: (p) => p.addInitScript(() => { delete (Document.prototype as never as Record<string, unknown>).startViewTransition; }),
-  reducedMotion: (p) => p.emulateMedia({ reducedMotion: 'reduce' }),
-  noBlur: (p) => p.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;mask:none!important;-webkit-mask:none!important}'); document.adoptedStyleSheets = [s]; })),
-  noPhotos: (p) => p.addInitScript(() => { Object.defineProperty(HTMLImageElement.prototype, 'src', { set() {}, get() { return ''; } }); }),
-  gc: async () => {},
-  still: async () => {},
 };
 test.skip(({ browserName }) => browserName !== 'webkit', 'experiment');
 for (const [name, prepare] of Object.entries(VARIANTS)) test(name, async ({ browser }) => {
