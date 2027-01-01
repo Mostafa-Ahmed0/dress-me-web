@@ -33,7 +33,7 @@ vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, splitPhoto:
 import { addItem, allItems, clearAll, db, getImage } from '../src/data/db';
 import { exportBackup, importBackup } from '../src/data/backup';
 import { newItem } from '../src/engine/model';
-import { addPhotos, changeDraft, lookAtPhotos, missedText, pieces, removePieces, savePieces, setKind, setKinds, sortable, splitPieces, tidy } from '../src/ui/batch';
+import { addEach, addPhotos, changeDraft, lookAtPhotos, missedText, pieces, removePieces, savePieces, setKind, setKinds, sortable, splitPieces, tidy } from '../src/ui/batch';
 import { photoUrl, prunePhotoUrls } from '../src/ui/store';
 
 const files = (...names: string[]) => names.map((n) => new File(['x'], n));
@@ -62,6 +62,13 @@ describe('many photos at once', () => {
     expect(pieces()).toHaveLength(4);
     expect(await getImage(heap)).toBeUndefined();
     expect(several()).toEqual([]);
+  });
+
+  it('adds no pieces of a photo once that is not wanted any more', async () => {
+    expect(await addEach(new Blob(['heap']), () => false)).toBe(false);
+    expect(pieces()).toEqual([]);
+    expect(await addEach(new Blob(['heap']))).toBe(true);
+    expect(pieces()).toHaveLength(2);
   });
 
   it('photos chosen while others are still arriving join them', async () => {

@@ -130,10 +130,10 @@ export const setKinds = (kinds: Map<string, Kind | null>) => update((l) => l.map
 export const changeDraft = (id: string, change: (d: ItemDraft) => ItemDraft) => update((l) => l.map((p) => (p.id === id ? { ...p, draft: change(p.draft) } : p)));
 export const setKind = (ids: string[], kind: Kind) => update((l) => l.map((p) => (ids.includes(p.id) ? { ...p, draft: Draft.withCategory(p.draft, kind) } : p)));
 
-/** Makes a photo of its own of each piece on [photo], and adds them. False if they can't be told apart. Throws if it could not look. */
-export async function addEach(photo: Blob): Promise<boolean> {
+/** Makes a photo of its own of each piece on [photo], and adds them. False if they can't be told apart or are not [wanted] any more. Throws if it could not look. */
+export async function addEach(photo: Blob, wanted = () => true): Promise<boolean> {
   const each = await splitPhoto(photo);
-  if (each.length < 2) return false;
+  if (each.length < 2 || !wanted()) return false;
   const missed = await addPhotos(each.map((b, i) => new File([b], `piece-${i + 1}.jpg`, { type: 'image/jpeg' })));
   if (missed.noRoom) throw new DOMException('', 'QuotaExceededError');
   return true;

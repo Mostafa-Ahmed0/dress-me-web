@@ -17,7 +17,7 @@ import { back, goInstead, toast, useUnsavedWork, type AppData } from '../store';
 import { AddManyScreen, PieceScreen, SPLIT_FAILED } from './AddMany';
 import { AddSteps, StepsFooter, useSteps } from './AddSteps';
 import { CopyLookScreen } from './CopyLook';
-import { colourAt } from './ReviewForm';
+import { colourAt, GarmentPhoto } from './ReviewForm';
 
 export const IMPORT_FAILED = "Couldn't open that photo. It may be unavailable or not an image.";
 
@@ -124,8 +124,9 @@ function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany:
   const leave = () => back(like ? `item/${like.id}` : wish ? 'wishes' : 'wardrobe');
   // Until the photo is saved, Back leads to the question before, and asks before it drops the photo.
   const goBack = () => {
-    if (stage === 'saving' || stage === 'splitting') return; // finishes in a moment and moves on by itself
-    if (stage === 'choose') leave();
+    if (stage === 'saving') return; // finishes in a moment and moves on by itself
+    if (stage === 'splitting') stopSplitting();
+    else if (stage === 'choose') leave();
     else if (at.step > at.first) at.previous();
     else setConfirmDiscard(true);
   };
@@ -173,16 +174,21 @@ function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany:
     if (c != null) setDraft((d) => Draft.addColor(d, c));
   };
 
+  const round = useRef(0);
+  const stopSplitting = () => (round.current++, setStage('review'));
   const split = async () => {
+    const mine = ++round.current, wanted = () => mine === round.current && !gone.current;
     setStage('splitting');
     try {
-      if (await addEach(original.current!)) return onSplit?.(); // the grid of new photos takes over
+      if (await addEach(original.current!, wanted)) return onSplit?.(); // the grid of new photos takes over
+      if (!wanted()) return;
       toast("Couldn't tell the pieces apart. Leave some space between them, or take a photo of each.");
       setLooks(null);
     } catch (e) {
+      if (!wanted()) return;
       toast(isFull(e) ? DEVICE_FULL : SPLIT_FAILED);
     }
-    if (!gone.current) setStage('review');
+    setStage('review');
   };
 
   const save = async () => {
@@ -215,15 +221,21 @@ function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany:
           <div className="source-chooser">
             <Icon name="camera" size={64} className="primary" />
             <h2 className="headline-s">{like ? 'The same in another colour' : wish ? 'Add to your wish list' : 'Add clothes'}</h2>
-            <p className="body-m muted">{like ? `Everything but the colour is filled in from ${titleOf(like)}. Just add a photo of the other one.` : wish ? 'Take a photo in the shop, or choose a picture you saved from an online shop. You then see what it would go with.' : 'One piece per photo, laid flat or hung up against a plain background, in good light. The app then takes the background away, right on this device.' + (drawn ? ' An AI then redraws the piece, and only that, as in an online shop.' : '')}</p>
+            <p className="body-m muted">{like ? `Everything but the colour is filled in from ${titleOf(like)}. Just add a photo of the other one.` : wish ? 'Take a photo in the shop, or choose a picture you saved from an online shop. You then see what it would go with.' : 'Lay it flat or hang it up against a plain background, in good light. The app then takes the background away, right on this device.' + (drawn ? ' An AI then redraws the piece, and only that, as in an online shop.' : '')}</p>
             <button className="btn filled wide" onClick={() => cameraRef.current?.click()}><Icon name="camera" /> Take photo</button>
             <button className="btn tonal wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
-            {!wish && !like && <p className="body-s muted">Choose as many photos as you like. You then sort them together: all T-shirts at once, all jeans at once. Quicker still: lay several pieces next to each other on one photo, with some space between them.</p>}
+            {!wish && !like && <p className="body-s muted">Many clothes? Choose as many photos as you like, or lay several pieces next to each other on one photo, with some space between them. You then sort them together.</p>}
             {!wish && !like && <button className="btn text" onClick={() => goInstead('add/wish')}>Not yours yet? Put it on your wish list</button>}
           </div>
         )}
         {stage === 'importing' && <Loading text="Preparing photo…" />}
-        {stage === 'splitting' && <Loading text="Finding the pieces…" />}
+        {stage === 'splitting' && (
+          <div className="add-steps">
+            <div className="looking"><GarmentPhoto url={url} /></div>
+            <Loading text="Finding the pieces…" />
+            <button className="btn text" onClick={stopSplitting}>Cancel</button>
+          </div>
+        )}
         {reviewing && <AddSteps at={at} looks={looks} onSplit={wish || like ? undefined : () => void split()} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
       </main>
       {reviewing && <StepsFooter at={at} stop={wish ? 'Save to wish list' : 'Save to wardrobe'} onStop={() => void save()} busy={stage === 'saving'} />}
