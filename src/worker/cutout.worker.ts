@@ -2,7 +2,8 @@
 // Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
-import { CUTOUT_EDGE, MODEL_EDGE, agree, clearGaps, garmentBox, mirror, tidy, toAlpha, toModelInput } from '../image/cutout';
+import { CUTOUT_EDGE, MODEL_EDGE, agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, tidy, toAlpha, toModelInput } from '../image/cutout';
+import type { How } from '../image/cutoutClient';
 
 const CACHE = 'wm-cutout-1';
 const FILES = { model: 'models/u2netp.onnx.gz', runtime: 'models/ort-wasm.gz' };
@@ -53,8 +54,8 @@ function lift(garment: OffscreenCanvas): OffscreenCanvas {
   return out;
 }
 
-/** Null where no garment is found or, unless [anyway], where it is not sure. */
-async function cutOut(photo: Blob, anyway: boolean): Promise<Blob | null> {
+/** Null where no garment is found or, unless [how] is 'anyway', where it is not sure. 'drawn': a picture on plain white. */
+async function cutOut(photo: Blob, how: How): Promise<Blob | null> {
   const s = await getSession();
   const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   try {
@@ -69,8 +70,15 @@ async function cutOut(photo: Blob, anyway: boolean): Promise<Blob | null> {
     const seen = await look(rgba);
     // Sleeves that it misses are often found in the mirrored picture.
     const again = mirror(await look(mirror(rgba, 4)), 1);
-    if (!anyway && !agree(seen, again)) return null;
-    const alpha = tidy(clearGaps(seen.map((a, i) => Math.max(a, again[i])), rgba));
+    const sure = how === 'anyway' || agree(seen, again);
+    let found = sure ? clearGaps(seen.map((a, i) => Math.max(a, again[i])), rgba) : null;
+    if (how === 'drawn') {
+      // The model makes cleaner edges, but may miss a cuff even on plain white.
+      const white = offWhite(rgba, seen, again);
+      if (white && (!found || lacksPart(found, white))) found = white;
+    }
+    if (!found) return null;
+    const alpha = tidy(found);
     const box = garmentBox(alpha);
     if (!box) return null;
 
@@ -97,9 +105,9 @@ async function cutOut(photo: Blob, anyway: boolean): Promise<Blob | null> {
 
 // One photo at a time: several at once would only compete for memory.
 let last: Promise<unknown> = Promise.resolve();
-self.onmessage = (e: MessageEvent<{ id: number; photo: Blob; anyway: boolean }>) => {
-  const { id, photo, anyway } = e.data;
-  last = last.then(() => cutOut(photo, anyway)).then(
+self.onmessage = (e: MessageEvent<{ id: number; photo: Blob; how: How }>) => {
+  const { id, photo, how } = e.data;
+  last = last.then(() => cutOut(photo, how)).then(
     (cut) => self.postMessage({ id, cut }),
     (err) => self.postMessage({ id, error: String((err as Error)?.message ?? err) }),
   );

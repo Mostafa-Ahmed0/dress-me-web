@@ -59,6 +59,43 @@ export function agree(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
   return both > either * 0.86;
 }
 
+/** The white that the image model draws on, and most of the soft shadow on it. */
+const isWhite = (rgba: Uint8ClampedArray, i: number) => {
+  const [r, g, b] = [rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]];
+  return Math.min(r, g, b) >= 226 && Math.max(r, g, b) - Math.min(r, g, b) <= 8;
+};
+/**
+ * A piece drawn on plain white, found without the model: what the white does not reach from the edge of the picture.
+ * Null if it is not on white, or if the white runs into what both looks of the model ([a], [b]) found: a white piece.
+ */
+export function offWhite(rgba: Uint8ClampedArray, a: Uint8ClampedArray, b: Uint8ClampedArray, edge = MODEL_EDGE): Uint8ClampedArray | null {
+  const n = edge * edge;
+  const out = new Uint8ClampedArray(n).fill(255);
+  const queue: number[] = [];
+  let border = 0;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = [i % edge, Math.floor(i / edge)];
+    if (x > 0 && y > 0 && x < edge - 1 && y < edge - 1) continue;
+    border++;
+    if (isWhite(rgba, i)) { out[i] = 0; queue.push(i); }
+  }
+  if (queue.length < border * 0.97) return null;
+  while (queue.length) for (const j of around(queue.pop()!, edge)) if (out[j] && isWhite(rgba, j)) { out[j] = 0; queue.push(j); }
+  let sure = 0;
+  let lost = 0;
+  for (let i = 0; i < n; i++) if (a[i] > 127 && b[i] > 127) { sure++; if (!out[i]) lost++; }
+  if (lost > sure * 0.04) return null;
+  // Soft edges: each pixel as its neighbourhood.
+  return out.map((v, i) => { const near = around(i, edge); return near.reduce((sum, j) => sum + out[j], v * 2) / (near.length + 2); });
+}
+
+/** Whether [found] is without a part of the piece that [all] has, such as a cuff. Not meant: a rim of a few pixels, a shadow. */
+export function lacksPart(found: Uint8ClampedArray, all: Uint8ClampedArray, edge = MODEL_EDGE): boolean {
+  let missed = Uint8Array.from(all, (a, i) => (a > 127 && found[i] < 128 ? 1 : 0));
+  for (let k = 0; k < 3; k++) missed = missed.map((v, i) => (v && around(i, edge).every((j) => missed[j]) ? 1 : 0));
+  return missed.reduce((n, v) => n + v, 0) > all.reduce((n, a) => n + (a > 127 ? 1 : 0), 0) * 0.002;
+}
+
 export interface Box {
   /** Fractions of the photo's width and height. */
   left: number;

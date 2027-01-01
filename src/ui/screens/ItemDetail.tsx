@@ -362,7 +362,7 @@ function CutOutButton({ imageId }: { imageId: string }) {
     setBusy(true);
     try {
       const photo = await getImage(imageId);
-      const blob = photo ? await cutOut(photo, true) : null;
+      const blob = photo ? await cutOut(photo, 'anyway') : null;
       if (!live.current) return;
       if (blob) setCut({ blob, url: URL.createObjectURL(blob) });
       else toast("Couldn't tell the garment from its background. The photo stays as it is.");

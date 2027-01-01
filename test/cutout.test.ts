@@ -1,7 +1,7 @@
 // The steps around the cut-out model, and where cut-outs are kept. The model itself runs in the browser tests.
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { agree, clearGaps, garmentBox, mirror, tidy, toAlpha, toModelInput } from '../src/image/cutout';
+import { agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, tidy, toAlpha, toModelInput } from '../src/image/cutout';
 import { addItem, allCutouts, cutoutId, deleteItem, getImage, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 
@@ -27,6 +27,36 @@ describe('cutting a garment out', () => {
   it('finds the garment with a small margin', () => {
     expect(garmentBox(mask(100, 20, 10, 80, 90), 100)).toEqual({ left: 0.18, top: 0.08, right: 0.82, bottom: 0.92 });
     expect(garmentBox(mask(100, 0, 0, 100, 60), 100)).toMatchObject({ left: 0, top: 0, right: 1 });
+  });
+  describe('a drawn piece on plain white, when the model is not sure', () => {
+    const E = 60;
+    const drawn = (garment: number[], around = [255, 255, 255]) => {
+      const rgba = new Uint8ClampedArray(E * E * 4);
+      for (let y = 0; y < E; y++) for (let x = 0; x < E; x++) rgba.set([...(x >= 15 && x < 45 && y >= 10 && y < 50 ? garment : around), 255], (y * E + x) * 4);
+      return rgba;
+    };
+    const whole = mask(E, 15, 10, 45, 50);
+    const half = mask(E, 15, 10, 45, 28); // what one look at it found
+    it('is everything that the white around it does not reach', () => {
+      const found = offWhite(drawn([205, 205, 208]), half, whole, E)!;
+      expect(found[30 * E + 30]).toBe(255);
+      expect(found[45 * E + 30]).toBe(255);
+      expect(found[5 * E + 5]).toBe(0);
+    });
+    it('keeps white parts inside', () => {
+      const rgba = drawn([90, 60, 50]);
+      rgba.set([255, 255, 255], (30 * E + 30) * 4);
+      expect(offWhite(rgba, half, whole, E)![30 * E + 30]).toBeGreaterThan(200);
+    });
+    it('tells a missing cuff from the rim of a shadow', () => {
+      const rim = mask(E, 13, 10, 47, 51);
+      expect(lacksPart(whole, rim, E)).toBe(false);
+      expect(lacksPart(mask(E, 15, 10, 45, 43), rim, E)).toBe(true);
+    });
+    it('gives up on a white piece, and on a picture that is not on white', () => {
+      expect(offWhite(drawn([252, 252, 252]), half, whole, E)).toBeNull();
+      expect(offWhite(drawn([90, 60, 50], [180, 150, 120]), half, whole, E)).toBeNull();
+    });
   });
   describe('background left inside the mask', () => {
     const E = 60;

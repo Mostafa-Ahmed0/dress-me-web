@@ -100,7 +100,7 @@ async function draw(item: ClothingItem, { picture, whole }: Sent): Promise<Outco
   if (answer.status === 429) return 'today';
   if (answer.status === 422) return 'refused';
   if (!answer.ok) throw new Error(`shop-photo ${answer.status}`);
-  const drawn = await cutOut(await answer.blob());
+  const drawn = await cutOut(await answer.blob(), 'drawn');
   const own = whole ? lookOfColours(item) : await averageLook(picture);
   if (!drawn || (own && !sameLook(own, await averageLook(drawn)))) return 'refused';
   if (!(await getImage(id))) return 'gone'; // deleted, or its photo was changed

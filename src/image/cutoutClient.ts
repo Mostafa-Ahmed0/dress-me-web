@@ -24,11 +24,13 @@ function getWorker() {
 /** Whether this browser can do it. */
 export const canCutOut = () => typeof OffscreenCanvas !== 'undefined' && typeof DecompressionStream !== 'undefined' && typeof WebAssembly !== 'undefined';
 
+/** 'sure': only if it is sure. 'anyway': its best guess. 'drawn': of a picture that an image model drew on plain white. */
+export type How = 'sure' | 'anyway' | 'drawn';
 /** The garment without its background; null if none could be made out. Fails offline on first use. */
-export function cutOut(photo: Blob, anyway = false): Promise<Blob | null> {
+export function cutOut(photo: Blob, how: How = 'sure'): Promise<Blob | null> {
   const id = ++seq;
   return new Promise((resolve, reject) => {
     waiting.set(id, { resolve, reject });
-    getWorker().postMessage({ id, photo, anyway });
+    getWorker().postMessage({ id, photo, how });
   });
 }
