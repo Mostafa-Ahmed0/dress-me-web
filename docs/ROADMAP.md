@@ -106,6 +106,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   What cannot be cut out is asked about on Today, once or for good (`toAsk`, `allowWhole` in `src/ui/shop.ts`); before, nothing happened and nobody said why.
 - **A new piece goes first:** its background and shop picture no longer wait for the photos of the whole account on a new device (over a minute, found by trying it with the real service).
 - **Pictures go on by themselves** after a failure: one piece that keeps failing no longer holds up all others, and a lost connection no longer stops everything until the app is restarted (`drawOnReturn` in `src/ui/shop.ts`, `clearOnReturn` in `src/ui/clear.ts`).
+- **Deleting offers "Put it away" too**, on the item page and for several: what is only no longer worn keeps its history.
+- **"What if I bought…" in plain words:** "+2, score 87" instead of "+2 ø 87".
 
 ## Next
 

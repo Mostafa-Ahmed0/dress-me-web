@@ -596,13 +596,14 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .whatif-row.on { background: var(--accent-soft); color: var(--on-accent-soft); }
 .whatif-row.on .muted { color: inherit; }
 .whatif-row .bar { margin: 0; }
+.whatif-count .label-s { display: block; font-weight: 400; }
 .whatif-name { width: 92px; flex: none; }
 .shares li { display: flex; align-items: center; gap: 12px; min-height: 36px; }
 .shares .bar { margin: 0; }
 .share-name { width: 128px; flex: none; }
 .swatch + .share-name { width: 96px; }
 .share-count { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
-.whatif-count { min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+.whatif-count { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- movement (see motion.ts) */
 @media (prefers-reduced-motion: no-preference) {

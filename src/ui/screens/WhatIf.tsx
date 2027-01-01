@@ -120,7 +120,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
 
         <section className="col gap8" aria-labelledby="col-h">
           <h2 id="col-h" className="title-l">Compare colours</h2>
-          <p className="body-s muted">Outfits that score 80 or more on a cold, cool, mild or hot day, with at most one layer. ø is their average score.</p>
+          <p className="body-s muted">How many good outfits each colour would add, and how well they match on average, out of 100.</p>
           <ul className="col">
             {listed.map((c) => {
               const r = results.get(c);
@@ -130,7 +130,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
                     <Swatch argb={c} size={28} />
                     <span className="body-m whatif-name">{name(c)}</span>{' '}
                     <span className="bar grow" aria-hidden="true"><span style={{ width: `${r ? (100 * worth(r)) / most : 0}%` }} /></span>
-                    <span className="label-l whatif-count">{r ? `+${r.added}` : '…'}{r && r.added > 0 && <span className="label-s muted"> ø {Math.round(r.average)}</span>}</span>
+                    <span className="label-l whatif-count">{r ? `+${r.added}` : '…'}{r && r.added > 0 && <>{' '}<span className="label-s muted">score {Math.round(r.average)}</span></>}</span>
                   </button>
                 </li>
               );

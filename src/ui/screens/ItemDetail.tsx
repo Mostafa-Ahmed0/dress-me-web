@@ -44,6 +44,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
     );
 
   const toggleFav = () => updateItem({ ...item, favorite: !item.favorite }).catch(() => toast("Couldn't update favourite."));
+  const putAway = (on: boolean) => void setStored([item.id], on).catch(() => toast("Couldn't save that. Please try again."));
   const doDelete = async () => {
     setConfirmDelete(false);
     try {
@@ -154,7 +155,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 <span className="title-s">Put away</span>
                 <span className="body-s muted">In storage, lent or no longer worn. Keeps its history, but isn't suggested.</span>
               </span>
-              <input type="checkbox" role="switch" checked={!!item.stored} onChange={(e) => setStored([item.id], e.target.checked).catch(() => toast("Couldn't save that. Please try again."))} />
+              <input type="checkbox" role="switch" checked={!!item.stored} onChange={(e) => putAway(e.target.checked)} />
             </label>}
             <section className="card">
               <h2>Details</h2>
@@ -217,7 +218,8 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
       {confirmDelete && (
         <Confirm
           title={`Delete ${titleOf(item)}?`}
-          message={item.wanted ? "It will be removed from your wish list. This can't be undone." : "It will be removed from your wardrobe and from any saved outfits. This can't be undone."}
+          message={item.wanted ? "It will be removed from your wish list. This can't be undone." : "It will be removed from your wardrobe and from any saved outfits. This can't be undone." + (item.stored ? '' : ' If you only stopped wearing it, put it away: it keeps its history.')}
+          instead={item.wanted || item.stored ? undefined : { label: 'Put it away', run: () => (setConfirmDelete(false), putAway(true)) }}
           confirmLabel="Delete"
           onConfirm={doDelete}
           onCancel={() => setConfirmDelete(false)}

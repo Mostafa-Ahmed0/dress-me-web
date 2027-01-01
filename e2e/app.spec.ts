@@ -444,8 +444,15 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: /^Jeans,/ }).click();
     await page.getByRole('button', { name: 'Wear today' }).click();
     await expect(page.getByRole('button', { name: 'Worn today' })).toBeVisible();
-    await page.getByRole('switch', { name: /Put away/ }).click();
+    // Who is about to delete it is told that it can also be put away.
+    await page.getByRole('button', { name: 'Delete item' }).click();
+    await shot(page, '55_delete_or_put_away');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Put it away' }).click();
     await expect(page.getByText('Put away. Worn')).toBeVisible();
+    await expect(page.getByRole('switch', { name: /Put away/ })).toBeChecked();
+    await page.getByRole('button', { name: 'Delete item' }).click();
+    await expect(page.getByRole('alertdialog').getByRole('button', { name: 'Put it away' })).toHaveCount(0);
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('switch', { name: /In the wash/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Wear today' })).toHaveCount(0);
     await nav(page, 'Wardrobe');
@@ -691,7 +698,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Trousers (dress / suit)' }).or(page.getByRole('button', { name: /^Trousers/ })).first().click();
     await expect(panel).toContainText(/navy trousers\s*\+[1-9]/);
     const charcoal = page.getByRole('button', { name: /^charcoal/ });
-    await expect(charcoal).toContainText('+');
+    await expect(charcoal).toContainText(/\+\d+\s*score \d+/);
     await expect(page.getByRole('button', { name: /^mustard/ })).toContainText('+');
     await charcoal.click();
     await expect(panel).toContainText('charcoal trousers');

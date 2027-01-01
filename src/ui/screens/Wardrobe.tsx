@@ -236,7 +236,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
       )}
       {changing && picked && <ChangeSheet title={`Change ${label(picked.length)}`} items={picked} onSave={(c) => void changeAll(c)} onPutAway={allPut ? undefined : () => void change(setStored, 'stored', true, 'Put away.')} onClose={() => setChanging(false)} />}
       {deleting && picked && (
-        <Confirm title={`Delete ${label(picked.length)}?`} message="They will be removed from your wardrobe and from any saved outfits. This can't be undone." confirmLabel="Delete"
+        <Confirm title={`Delete ${label(picked.length)}?`} message="They will be removed from your wardrobe and from any saved outfits. This can't be undone." instead={allPut ? undefined : { label: picked.length === 1 ? 'Put it away' : 'Put them away', run: () => (setDeleting(false), void change(setStored, 'stored', true, 'Put away.')) }} confirmLabel="Delete"
           onConfirm={() => void remove()} onCancel={() => setDeleting(false)} />
       )}
     </div>

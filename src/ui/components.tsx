@@ -331,8 +331,9 @@ export function Sheet({ title, onClose, children, labelledBy }: { title: string;
   );
 }
 
-export function Confirm({ title, message, confirmLabel, cancelLabel = 'Cancel', onConfirm, onCancel }: {
-  title: string; message?: string; confirmLabel: string; cancelLabel?: string; onConfirm: () => void; onCancel: () => void;
+/** [instead]: a gentler way that fits many who get here. */
+export function Confirm({ title, message, confirmLabel, cancelLabel = 'Cancel', instead, onConfirm, onCancel }: {
+  title: string; message?: string; confirmLabel: string; cancelLabel?: string; instead?: { label: string; run: () => void }; onConfirm: () => void; onCancel: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -343,8 +344,9 @@ export function Confirm({ title, message, confirmLabel, cancelLabel = 'Cancel', 
     <dialog ref={ref} className="alert" role="alertdialog" aria-label={title} onCancel={(e) => { e.preventDefault(); onCancel(); }}>
       <h2 className="title-l">{title}</h2>
       {message && <p className="body-m muted">{message}</p>}
-      <div className="row end gap8">
+      <div className="row end wrap gap8">
         <button className="btn text" onClick={onCancel}>{cancelLabel}</button>
+        {instead && <button className="btn text" onClick={instead.run}>{instead.label}</button>}
         <button className="btn text danger" onClick={onConfirm}>{confirmLabel}</button>
       </div>
     </dialog>
