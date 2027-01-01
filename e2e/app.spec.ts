@@ -1399,7 +1399,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const several = page.getByRole('button', { name: 'Several pieces? Make an item of each' });
     await several.click({ timeout: 60_000 });
     // It takes some seconds: the photo stays in sight, and one can think better of it.
-    await expect(page.getByRole('status')).toContainText('Finding the pieces');
+    await expect(page.getByText('Finding the pieces…')).toBeVisible();
     await expect(page.getByRole('img', { name: 'Garment photo' })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
