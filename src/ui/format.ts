@@ -107,4 +107,4 @@ export function colorSortKey(argb: number | null): number {
 }
 
 /** The kinds to choose from. What is worn as a top just as often is offered there too, though it can go over one. */
-export const kindsIn = (slot: Slot): Category[] => [...categoriesForSlot(slot), ...(slot === 'TOP' ? (['SWEATER', 'HOODIE', 'CARDIGAN'] as const) : [])];
+export const kindsIn = (slot: Slot): Category[] => [...categoriesForSlot(slot), ...(slot === 'TOP' ? (['SWEATER', 'HOODIE'] as const) : [])];
