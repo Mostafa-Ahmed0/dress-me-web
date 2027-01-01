@@ -6,7 +6,7 @@ import { rateOutfit } from '../data/db';
 import { toast, type AppData } from './store';
 import { byTaste, ratingOf } from './taste';
 import { seasonAt, seasonPenalty } from './season';
-import { localDay, preferFresh, recencyPenalty, wearStats } from './wear';
+import { localDay, preferFresh, recencyPenalty, wearStats, wornOn } from './wear';
 
 const SHOWN = 10;
 /** With thumbs given, the season to go by or clothes that clash, more outfits are fetched, so that good ones can move up and others drop off. */
@@ -18,7 +18,9 @@ export function rank(outfits: Outfit[], data: AppData, occasion: Formality | nul
   if (!data.ratings.length && !seasonal && !clash(data.items)) return preferFresh(outfits, data.wears);
   const stats = wearStats(data.wears);
   const today = localDay();
-  return byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + seasonPenalty(o.items, season) + clash(o.items)).slice(0, SHOWN);
+  const ordered = byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + seasonPenalty(o.items, season) + clash(o.items));
+  // What is worn today stays on the list, however far down it is.
+  return ordered.filter((o, i) => i < SHOWN || wornOn(data.wears, o.items.map((x) => x.id), today));
 }
 
 /** The thumbs of an outfit card. */

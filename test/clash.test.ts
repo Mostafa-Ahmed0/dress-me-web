@@ -4,6 +4,7 @@ import { clash } from '../src/engine/clash';
 import { makeOutfit, newItem, type Category, type Outfit } from '../src/engine/model';
 import { choose } from '../src/engine/trip';
 import type { AppData } from '../src/ui/store';
+import { localDay } from '../src/ui/wear';
 
 let id = 0;
 const piece = (category: Category) => newItem({ id: ++id, category });
@@ -35,16 +36,23 @@ describe('suggestions', () => {
     vi.stubGlobal('indexedDB', undefined);
     ({ rank, poolSize } = await import('../src/ui/rank'));
   });
-  const odd = of(90, 'PUFFER', 'T_SHIRT', 'SHORTS'), good = of(84, 'PUFFER', 'T_SHIRT', 'JEANS');
+  const odd = of(82, 'PUFFER', 'T_SHIRT', 'SHORTS'), good = of(76, 'PUFFER', 'T_SHIRT', 'JEANS');
   const data = { items: [...odd.items, ...good.items], ratings: [], wears: [] } as unknown as AppData;
   it('put the outfit without a clash first, scores unchanged', () => {
-    expect(rank([odd, good], data, null).map((o) => o.score.total)).toEqual([84, 90]);
+    expect(rank([odd, good], data, null).map((o) => o.score.total)).toEqual([76, 82]);
+  });
+  it('keep the outfit worn today, however far down it is', () => {
+    const many = Array.from({ length: 12 }, (_, i) => of(80 - i, 'PUFFER', 'T_SHIRT', 'JEANS'));
+    const wears = [{ id: 1, date: localDay(), itemIds: odd.items.map((i) => i.id), createdAt: 1 }];
+    const shown = rank([odd, ...many], { ...data, wears } as AppData, null);
+    expect(shown).toContain(odd);
+    expect(rank([odd, ...many], data, null)).not.toContain(odd);
   });
   it('look at more outfits when the wardrobe can clash', () => {
     expect(poolSize(data)).toBeGreaterThan(poolSize({ ...data, items: [piece('T_SHIRT'), piece('SHORTS')] }));
   });
   it('hold for the days of a week or a trip too', () => {
     expect(kinds(choose([[odd, good]])[0])).toEqual(kinds(good));
-    expect(kinds(choose([[odd, of(78, 'PUFFER', 'T_SHIRT', 'JEANS')]])[0])).toContain('JEANS'); // also when it scores much less
+    expect(kinds(choose([[odd, of(70, 'PUFFER', 'T_SHIRT', 'JEANS')]])[0])).toContain('JEANS'); // also when it scores much less
   });
 });
