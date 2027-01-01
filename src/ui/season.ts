@@ -7,12 +7,16 @@ function offset(at: Date, zone?: string): number {
   return (part(zone) - part('UTC')) / 60_000;
 }
 const NORTH: Season[] = ['WINTER', 'WINTER', 'SPRING', 'SPRING', 'SPRING', 'SUMMER', 'SUMMER', 'SUMMER', 'AUTUMN', 'AUTUMN', 'AUTUMN', 'WINTER'];
-/** Told from the clock change: clocks are ahead in summer. Null where they never change; there the seasons may not matter. */
-export function seasonAt(now: Date, zone?: string): Season | null {
+/** Nearer to the equator than this, winter is no reason to leave the shorts at home. */
+const HAS_WINTER = 28;
+const season = (now: Date, north: boolean) => NORTH[(now.getMonth() + (north ? 0 : 6)) % 12];
+/** Told from the user's place, if there is one, and else from the clock change: clocks are ahead in summer. Null where neither says; there the seasons may not matter. */
+export function seasonAt(now: Date, zone?: string, latitude?: number): Season | null {
+  if (latitude != null) return Math.abs(latitude) < HAS_WINTER ? null : season(now, latitude > 0);
   try {
     const [january, july] = [0, 6].map((m) => offset(new Date(Date.UTC(now.getFullYear(), m, 15)), zone));
     if (january === july) return null;
-    return NORTH[(now.getMonth() + (january < july ? 0 : 6)) % 12];
+    return season(now, january < july);
   } catch {
     return null;
   }

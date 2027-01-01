@@ -213,7 +213,7 @@ export function TodayScreen({ data }: { data: AppData }) {
   const noWeather = !snapshot && session.decided && !ask && (
     <section className="card">
       <h2 className="title-m">No weather yet</h2>
-      <p>{seasonAt(new Date()) ? 'Outfits go by colour, style and the time of year for now.' : 'Outfits are ranked on colour and style only for now.'}</p>
+      <p>{seasonAt(new Date(), undefined, data.profile.location?.latitude) ? 'Outfits go by colour, style and the time of year for now.' : 'Outfits are ranked on colour and style only for now.'}</p>
       {problem}
       <div className="row wrap gap8">
         <button className="btn tonal" onClick={() => refresh()} disabled={refreshing}>Refresh</button>

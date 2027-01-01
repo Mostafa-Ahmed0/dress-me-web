@@ -23,7 +23,7 @@ export async function pool(data: AppData, items: ClothingItem[], find: (from: Cl
 
 /** [weather]: null if there is none to go by, so that the time of year [on] that day counts; left out if it should not matter. */
 export function rank(outfits: Outfit[], data: AppData, occasion: Formality | null, weather?: WeatherSnapshot | null, on = new Date()): Outfit[] {
-  const season = weather === null ? seasonAt(on) : null;
+  const season = weather === null ? seasonAt(on, undefined, data.profile.location?.latitude) : null;
   const stats = wearStats(data.wears);
   const today = localDay();
   const ordered = byTaste(outfits, data.owned, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + repeatPenalty(o.items, data.wears, today) + seasonPenalty(o.items, season) + clash(o.items, weather) + outOfPlace(o.items, occasion));
