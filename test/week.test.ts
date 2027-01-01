@@ -30,7 +30,13 @@ describe('a day at a glance', () => {
   it('shows what was worn instead of what was planned', () => {
     const days = { [dates[0]]: { itemIds: [t1.id, b1.id, shoes.id] }, [dates[1]]: { itemIds: [t2.id, b2.id, shoes.id, 999] } };
     const wears = [{ id: 1, date: dates[0], itemIds: [t3.id, b2.id, shoes.id], createdAt: 0 }, { id: 2, date: dates[2], itemIds: [t1.id, b2.id, shoes.id], createdAt: 0 }];
-    expect(dates.map((d) => onDay(d, days, wears, items).map((i) => i.id))).toEqual([[t3.id, b2.id, shoes.id], [t2.id, b2.id, shoes.id], [t1.id, b2.id, shoes.id], []]);
+    expect(dates.map((d) => onDay(d, days, wears, items).map((i) => i.id))).toEqual([[t3.id, b2.id, shoes.id], [], [t1.id, b2.id, shoes.id], []]);
+  });
+  it('shows what was worn even if a piece was put away since, but plans nothing with it', () => {
+    const planned = { [dates[1]]: { itemIds: [t1.id, b1.id, shoes.id] } };
+    const wears = [{ id: 1, date: dates[0], itemIds: [t1.id, b1.id, shoes.id], createdAt: 0 }];
+    const inUse = items.filter((i) => i !== t1);
+    expect(dates.slice(0, 2).map((d) => onDay(d, planned, wears, inUse, items).length)).toEqual([3, 0]);
   });
   it('shows what there is of an outfit that lost pieces', () => {
     expect(shown(shoes)).toEqual(['SNEAKERS']);

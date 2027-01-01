@@ -431,6 +431,26 @@ describe('sync format', () => {
     expect((await D.getItem(id))!.away).toBe(false);
   });
 
+  it('what is put away syncs both ways, and a device that does not know of it leaves it there', async () => {
+    const user = crypto.randomUUID();
+    await D.clearAll();
+    local.setState({ userId: null, cursors: {} });
+    const id = await D.addItem(item('ski jacket', 0x222222), photo('p'));
+    await D.setStored([id], true);
+    await runSync(local, server.remote(user), user);
+    const { uid } = (await D.getItem(id))!;
+    expect(server.get(user, 'items', uid!)!.data).toMatchObject({ stored: true });
+    const elsewhere = (data: object, ms: number) => server.remote(user).push('items', [{ id: uid!, data, deleted: false, modified_at: later(ms), photo_path: photoPath(user, uid!) }]);
+    const { stored: _stored, ...older } = encodeItem((await D.getItem(id))!);
+    void _stored;
+    await elsewhere({ ...older, name: 'renamed' }, 60_000);
+    await runSync(local, server.remote(user), user);
+    expect(await D.getItem(id)).toMatchObject({ name: 'renamed', stored: true });
+    await elsewhere({ ...older, stored: false }, 120_000);
+    await runSync(local, server.remote(user), user);
+    expect((await D.getItem(id))!.stored).toBe(false);
+  });
+
   it('the price syncs both ways, and a device that does not know prices does not lose it', async () => {
     const user = crypto.randomUUID();
     await D.clearAll();

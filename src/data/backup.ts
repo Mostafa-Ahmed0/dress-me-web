@@ -100,6 +100,7 @@ function repairItem(i: ClothingItem): ClothingItem {
     uid: i.uid,
     ...(isNumber(i.photoAt) ? { photoAt: i.photoAt } : {}),
     ...(i.away === true ? { away: true } : {}),
+    ...(i.stored === true ? { stored: true } : {}),
     ...(i.wanted === true ? { wanted: true } : {}),
     ...(isPrice(i.price) ? { price: i.price } : {}),
     ...(typeof i.note === 'string' ? { note: i.note.slice(0, MAX_NOTE) } : {}),

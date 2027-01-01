@@ -147,6 +147,8 @@ export interface ClothingItem {
   shopAt?: number;
   /** In the wash (or lent out): not suggested until it is back. */
   away?: boolean;
+  /** Put away: in storage, lent for long, outgrown. Kept with its history, but counts for nothing. Missing: never was. */
+  stored?: boolean;
   /** What it cost, in whatever currency the user thinks in; 0 once it was taken out again. */
   price?: number;
   /** Whatever the user wants to remember: brand, size, where it is from. Empty once it was taken out again. */

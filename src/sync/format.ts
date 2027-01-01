@@ -43,6 +43,8 @@ export interface ItemData {
   shopAt?: number;
   /** In the wash. Missing if it never was, or if Android saved the item: then devices keep what they have. */
   away?: boolean;
+  /** Put away for long. Missing as with [away]. */
+  stored?: boolean;
   /** Missing if there never was one, or if a device saved the item that does not know prices: then devices keep theirs. */
   price?: number;
   /** What the user wrote down about it. Missing as with [price]; '' if it was taken out. */
@@ -111,6 +113,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     ...(it.photoAt ? { photoAt: it.photoAt } : {}),
     ...(it.shopAt != null ? { shopAt: it.shopAt } : {}),
     ...(it.away != null ? { away: it.away } : {}),
+    ...(it.stored != null ? { stored: it.stored } : {}),
     ...(it.wanted != null ? { wanted: it.wanted } : {}),
     ...(it.price != null ? { price: it.price } : {}),
     ...(it.note != null ? { note: it.note } : {}),
@@ -139,6 +142,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       ...(typeof d.photoAt === 'number' ? { photoAt: d.photoAt } : {}),
       ...(typeof d.shopAt === 'number' ? { shopAt: d.shopAt } : {}),
       ...(typeof d.away === 'boolean' ? { away: d.away } : {}),
+      ...(typeof d.stored === 'boolean' ? { stored: d.stored } : {}),
       ...(typeof d.wanted === 'boolean' ? { wanted: d.wanted } : {}),
       ...(isPrice(d.price) ? { price: d.price } : {}),
       ...(typeof d.note === 'string' ? { note: d.note.slice(0, MAX_NOTE) } : {}),

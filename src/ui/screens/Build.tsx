@@ -21,7 +21,7 @@ export function BuildScreen({ data, id }: { data: AppData; id: number | null }) 
   }, [data.loaded, picked, saved]);
   useUnsavedWork(changed, () => setLeaving(true));
 
-  const items = (picked ?? []).map((x) => data.items.find((i) => i.id === x)).filter((i): i is ClothingItem => i != null);
+  const items = (picked ?? []).map((x) => data.owned.find((i) => i.id === x)).filter((i): i is ClothingItem => i != null);
   const weather = data.weather.override ?? data.weather.fetched;
   const [scored] = useAsync<Outfit>(items.length ? JSON.stringify([data.rev, items.map((i) => i.id)]) : null,
     async () => makeOutfit(items, await engine.scoreOutfit(makeOutfit(items), { profile: data.profile, weather, targetFormality: null })), "Couldn't score this outfit.");
@@ -45,7 +45,7 @@ export function BuildScreen({ data, id }: { data: AppData; id: number | null }) 
       <TopBar title={saved ? 'Edit outfit' : 'Your own outfit'} onBack={() => (changed ? setLeaving(true) : back('plan'))} />
       <main className="content col gap16">
         {outfit ? <OutfitCard outfit={outfit} maxCollapsed={2} /> : <p className="body-m muted">Pick pieces below. The score and tips appear here.</p>}
-        <PickGrid items={data.items} picked={picked} onPick={(i) => { setChanged(true); setPicked((p) => pickPiece(p ?? [], i, data.items)); }} />
+        <PickGrid items={data.owned.filter((i) => !i.stored || picked.includes(i.id))} picked={picked} onPick={(i) => { setChanged(true); setPicked((p) => pickPiece(p ?? [], i, data.owned)); }} />
         <label className="field">
           <span className="label-l">Name (optional)</span>
           <input type="text" value={name} maxLength={MAX_NAME} placeholder="e.g. Friday office" autoCapitalize="sentences" enterKeyHint="done" onChange={(e) => { setChanged(true); setName(e.target.value); }} />

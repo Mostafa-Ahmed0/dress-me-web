@@ -16,6 +16,7 @@ Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Ko
   "seasons": ["SUMMER"], "favorite": false, "createdAt": 1765800000000,
   "photoAt": 1765900000000 }   // only if the photo was changed later: a device whose own photoAt is lower fetches the photo again
 // optional "away": true = in the wash, not suggested. Missing: the reader keeps what it has (Android leaves it out)
+// optional "stored": true = put away for long: kept with its history, never counted or suggested. Missing: as with "away"
 // outfits
 { "v": 1, "name": null, "items": ["<item uid>", ...], "createdAt": 1765800000000 }
 // wears

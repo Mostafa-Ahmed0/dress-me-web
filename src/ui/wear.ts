@@ -136,6 +136,13 @@ let justWorn = { key: '', at: 0 };
 /** Whether the outfit was logged a moment ago, for the little celebration on its card. */
 export const isJustWorn = (key: string) => justWorn.key === key && Date.now() - justWorn.at < CELEBRATE_MS;
 
+/** The answer to "Wear this". The first times it says what that is good for. */
+export function wornText(before: { date: string }[], today = localDay()): string {
+  if (before.length < 3) return "Enjoy it! These clothes now rest for a while, so you'll see others.";
+  const days = daysLogged([...before, { date: today }], today);
+  return days > 1 ? `Enjoy it! Logged on ${days} of the last 7 days.` : 'Enjoy it! Logged as worn today.';
+}
+
 /** Logs the outfit as worn today, or removes today's entry if it is already logged. */
 export async function toggleWornToday(o: Outfit, wears: WearEntry[]): Promise<void> {
   const ids = o.items.map((i) => i.id);
@@ -148,8 +155,7 @@ export async function toggleWornToday(o: Outfit, wears: WearEntry[]): Promise<vo
     } else {
       justWorn = { key: outfitKey(o), at: Date.now() };
       await logWear(ids, today);
-      const days = daysLogged([...wears, { date: today }], today);
-      toast(days > 1 ? `Enjoy it! Logged on ${days} of the last 7 days.` : 'Enjoy it! Logged as worn today.');
+      toast(wornText(wears, today));
     }
   } catch {
     toast("Couldn't update your wear log. Please try again.");

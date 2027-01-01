@@ -52,6 +52,11 @@ describe('importing a backup', () => {
     expect((await allItems()).map((i) => i.note?.length).sort()).toEqual([500, 8, undefined]);
   });
 
+  it('keeps what is put away apart', async () => {
+    await importBackup(file({ items: [{ ...tee(), stored: true }, { ...tee(), id: 2, uid: undefined, stored: 'yes' }] }));
+    expect((await allItems()).filter((i) => i.stored != null).map((i) => i.stored)).toEqual([true]);
+  });
+
   it('keeps what is only wished for apart', async () => {
     await importBackup(file({ items: [{ ...tee(), wanted: true }, { ...tee(), id: 2, uid: undefined, wanted: 'yes' }] }));
     expect((await allItems()).filter((i) => i.wanted != null).map((i) => i.wanted)).toEqual([true]);

@@ -79,7 +79,7 @@ export function WeekScreen({ data }: { data: AppData }) {
       const occasion = week.occasions[parseDay(date).getDay()] ?? null;
       const ctx = { profile, weather, targetFormality: occasion };
       const there = availableOn(date, today, data.items);
-      const worn = wornOutfit(data.wears, data.items, date);
+      const worn = wornOutfit(data.wears, data.owned, date);
       const kept = worn ?? own(week.days[date]?.itemIds, there);
       const candidates = kept ? [] : (await engine.outfitsForWeather(there, ctx, POOL)).filter(isComplete); // the long part
       const fixed = kept ? makeOutfit(kept, await engine.scoreOutfit(makeOutfit(kept), ctx)) : null;
@@ -213,7 +213,7 @@ export function PlannedToday({ data, weather }: { data: AppData; weather: Weathe
   const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, week.days[today].itemIds, occasion]) : null,
     async () => makeOutfit(items!, await engine.scoreOutfit(makeOutfit(items!), { profile: data.profile, weather, targetFormality: occasion })), '');
   if (!items || outfit.state !== 'ready') return null;
-  const worn = wornOutfit(data.wears, data.items, today);
+  const worn = wornOutfit(data.wears, data.owned, today);
   if (worn && outfitKey(makeOutfit(worn)) !== outfitKey(outfit.value)) return null; // it turned out otherwise
   const o = outfit.value;
   return (

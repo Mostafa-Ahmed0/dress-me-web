@@ -86,9 +86,9 @@ export function ProfileScreen({ data }: { data: AppData }) {
           <Segmented<TemperatureUnit> label="Temperature unit" options={[['CELSIUS', UNIT_SYMBOL.CELSIUS], ['FAHRENHEIT', UNIT_SYMBOL.FAHRENHEIT]]}
             value={p.temperatureUnit} onChange={(u) => update((x) => ({ ...x, temperatureUnit: u }))} />
         </Section>
-        {data.items.length > 0 && canCutOut() && <PicturesCard data={data} />}
+        {data.owned.length > 0 && canCutOut() && <PicturesCard data={data} />}
         <InstallCard hasClothes={data.items.length > 0} />
-        <DataCard count={data.items.length} />
+        <DataCard count={data.owned.length} />
       </main>
       {sheet && (
         <ColorGridSheet
@@ -389,7 +389,7 @@ function ColorGridSheet({ kind, selected, other, onToggle, onClose }: { kind: 'F
 
 function PicturesCard({ data }: { data: AppData }) {
   const job = useClearing();
-  const open = data.items.filter((i) => !hasCutout(i.imageId));
+  const open = data.owned.filter((i) => !hasCutout(i.imageId));
   const run = async () => {
     setByItself(true);
     const { made, of, failed } = await clearBackgrounds(open);
@@ -398,8 +398,8 @@ function PicturesCard({ data }: { data: AppData }) {
   };
   const undo = async () => {
     setByItself(false);
-    keepPhotos(data.items.map((i) => i.imageId));
-    for (const i of data.items) if (hasCutout(i.imageId)) await changeCutout(i.imageId, null);
+    keepPhotos(data.owned.map((i) => i.imageId));
+    for (const i of data.owned) if (hasCutout(i.imageId)) await changeCutout(i.imageId, null);
   };
   return (
     <Section title="Pictures" subtitle="Show your clothes without the background. It happens on this device, for this device only, and your photos are kept.">
@@ -412,7 +412,7 @@ function PicturesCard({ data }: { data: AppData }) {
       ) : (
         <div className="row wrap gap8">
           {open.length > 0 && <button className="btn outlined" onClick={run}><Icon name="sparkle" size={18} /> Remove {open.length === 1 ? '1 background' : `${open.length} backgrounds`}</button>}
-          {open.length < data.items.length && <button className="btn text" onClick={() => void undo()}>Show all photos again</button>}
+          {open.length < data.owned.length && <button className="btn text" onClick={() => void undo()}>Show all photos again</button>}
         </div>
       )}
       <p className="body-s muted">The first time, about 8 MB are downloaded. Clothes laid flat on a plain background work best.</p>

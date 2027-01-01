@@ -25,7 +25,7 @@ export function SuggestionsScreen({ data }: { data: AppData }) {
         {data.wanted.length > 0 && <span className="label-l muted">{data.wanted.length}</span>}
         <Icon name="next" size={20} />
       </button>
-      <Taught {...learned(data.items, data.ratings)} />
+      <Taught {...learned(data.owned, data.ratings)} />
     </>
   );
   let body;

@@ -1,6 +1,6 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { FORMALITIES, FORMALITY_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
-import { PROMPT_KEY, changeItems, deleteItems, getFlag, setAway, setFavorite, setFlag, type Change } from '../../data/db';
+import { PROMPT_KEY, changeItems, deleteItems, getFlag, setAway, setStored, setFavorite, setFlag, type Change } from '../../data/db';
 import { Chip, Confirm, EmptyState, Icon, ItemThumb, Loading, Sheet, TopBar, useDismiss } from '../components';
 import { CUT_FAILED } from './ItemDetail';
 import { colorSortKey, matchesSearch, warmthLabel } from '../format';
@@ -48,6 +48,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const [slot, setSlotS] = useState<Slot | null>(() => readUi('wm.slot', null));
   const [fav, setFavS] = useState<boolean>(() => readUi('wm.fav', false));
   const [washS, setWashS] = useState<boolean>(() => readUi('wm.wash', false));
+  const [putS, setPutS] = useState<boolean>(() => readUi('wm.put', false));
   const [sort, setSortS] = useState<Sort>(() => readUi('wm.sort', 'NEWEST'));
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useDismiss<HTMLDivElement>(sortOpen, () => setSortOpen(false));
@@ -57,6 +58,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const setSlot = (s: Slot | null) => (setSlotS(s), writeUi('wm.slot', s));
   const setFav = (v: boolean) => (setFavS(v), writeUi('wm.fav', v));
   const setWash = (v: boolean) => (setWashS(v), writeUi('wm.wash', v));
+  const setPut = (v: boolean) => (setPutS(v), writeUi('wm.put', v));
   const setSort = (v: Sort) => (setSortS(v), writeUi('wm.sort', v), setSortOpen(false));
 
   // null: nothing is being selected.
@@ -65,23 +67,33 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   const [changing, setChanging] = useState(false);
   const stop = () => (setChosen(null), setDeleting(false), setChanging(false));
   useUnsavedWork(chosen != null, stop, true);
-  const picked = chosen && data.items.filter((i) => chosen.includes(i.id)); // some may have gone in a sync
+  const picked = chosen && data.owned.filter((i) => chosen.includes(i.id)); // some may have gone in a sync
   const hold = useHold(chosen == null, (id) => setChosen([id]));
 
   const showPrompt = !data.profile.onboardingComplete && !getFlag(PROMPT_KEY);
+  const putAway = data.owned.filter((i) => i.stored);
+  // If everything is put away, that is what there is to see.
+  const put = putAway.length > 0 && (putS || !data.items.length);
   const total = data.items.length;
-  const searchable = total >= SEARCH_FROM;
+  const searchable = data.owned.length >= SEARCH_FROM;
   const search = searchable ? query.trim() : '';
   const inWash = data.items.filter((i) => i.away);
-  const wash = washS && inWash.length > 0;
-  const items = filterAndSort((search ? data.items.filter((i) => matchesSearch(i, search)) : data.items).filter((i) => !wash || i.away), slot, fav, sort);
-  const present = new Set(data.items.map(itemSlot));
+  const wash = washS && !put && inWash.length > 0;
+  // A list that ran empty is left for good: the next piece to go there must not open it again.
+  useEffect(() => {
+    if (!data.loaded) return;
+    if (putS && !putAway.length) setPut(false);
+    if (washS && !inWash.length) setWash(false);
+  });
+  const items = filterAndSort((put ? putAway : search ? data.owned : data.items).filter((i) => !search || matchesSearch(i, search)).filter((i) => !wash || i.away), slot, fav, sort);
+  const present = new Set((put ? putAway : data.items).map(itemSlot));
   const label = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 
   const allAway = !!picked?.length && picked.every((i) => i.away);
+  const allPut = !!picked?.length && picked.every((i) => i.stored);
   const allFav = !!picked?.length && picked.every((i) => i.favorite);
-  const change = async (set: typeof setAway, on: boolean, done: string) => {
-    const before = picked!.filter((i) => !!(set === setAway ? i.away : i.favorite) !== on).map((i) => i.id);
+  const change = async (set: typeof setAway, of: 'away' | 'stored' | 'favorite', on: boolean, done: string) => {
+    const before = picked!.filter((i) => !!i[of] !== on).map((i) => i.id);
     stop();
     try {
       await set(before, on);
@@ -132,7 +144,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         } />
       ) : <TopBar
         title="Wardrobe"
-        actions={total > 0 && (<>
+        actions={data.owned.length > 0 && (<>
           {searchable && <button className="icon-btn" aria-label="Search" aria-expanded={searching} onClick={() => (setSearching(!searching), searching && setQuery(''))}><Icon name={searching ? 'close' : 'search'} /></button>}
           <div className="menu-wrap" ref={sortRef}>
             <button className="icon-btn" aria-haspopup="menu" aria-expanded={sortOpen} aria-label={`Sort, currently by ${SORT_LABEL[sort].toLowerCase()}`} onClick={() => setSortOpen(!sortOpen)}>
@@ -157,7 +169,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
           <Loading text="Loading wardrobe…" />
         ) : data.error ? (
           <EmptyState icon="warning" title={data.error} />
-        ) : total === 0 ? (
+        ) : data.owned.length === 0 ? (
           <>
             {prompt}
             <WaitingCard />
@@ -172,9 +184,9 @@ export function WardrobeScreen({ data }: { data: AppData }) {
         ) : (
           <>
             {!picked && <>
-              {prompt || <BackupReminder items={data.items} />}
+              {prompt || <BackupReminder items={data.owned} />}
               <WaitingCard />
-              <ClearCard items={data.items} />
+              <ClearCard items={data.owned} />
             </>}
             {searchable && searching && (
               <label className="input-wrap">
@@ -183,16 +195,17 @@ export function WardrobeScreen({ data }: { data: AppData }) {
               </label>
             )}
             <div className="tabs-row scroll-x" role="group" aria-label="Filters">
-              <Chip selected={slot == null && !wash && !fav} onClick={() => (setSlot(null), setWash(false), setFav(false))}>All</Chip>
-              {inWash.length > 0 && <Chip selected={wash} onClick={() => setWash(!wash)}>In the wash ({inWash.length})</Chip>}
+              <Chip selected={slot == null && !wash && !fav && !put} onClick={() => (setSlot(null), setWash(false), setFav(false), setPut(false))}>All</Chip>
+              {inWash.length > 0 && <Chip selected={wash} onClick={() => (setWash(!wash), setPut(false))}>In the wash ({inWash.length})</Chip>}
               {SLOTS.filter((s) => present.has(s) || s === slot).map((s) => (
                 <Chip key={s} selected={slot === s} onClick={() => setSlot(slot === s ? null : s)}>{SLOT_NAME[s]}</Chip>
               ))}
               <Chip selected={fav} onClick={() => setFav(!fav)} >Favourites</Chip>
+              {putAway.length > 0 && <Chip selected={put} onClick={() => (setPut(!put), setWash(false), setSlot(null))}>Put away ({putAway.length})</Chip>}
             </div>
             {wash && !picked && <button className="btn outlined" onClick={() => void setAway(inWash.map((i) => i.id), false)}><Icon name="check" size={18} /> Everything is back from the wash</button>}
             {items.length === 0 ? (
-              <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setWash(false), setQuery(''), setSearching(false))} />
+              <EmptyState icon="search" title={search ? `Nothing matches “${search}”` : 'Nothing matches these filters'} actionLabel="Show everything" onAction={() => (setSlot(null), setFav(false), setWash(false), setPut(false), setQuery(''), setSearching(false))} />
             ) : (
               <div className="grid" {...hold}>
                 {items.map((i) => (picked
@@ -200,7 +213,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
                   : <ItemThumb key={i.id} item={i} />))}
               </div>
             )}
-            <p className="muted center-text" aria-live="polite">{slot || fav || search || wash ? `${items.length} of ${label(total)}` : label(total)}</p>
+            <p className="muted center-text" aria-live="polite">{put ? `${label(items.length)} put away` : slot || fav || search || wash ? `${items.length} of ${label(total)}` : label(total)}</p>
           </>
         )}
       </main>
@@ -209,13 +222,15 @@ export function WardrobeScreen({ data }: { data: AppData }) {
           <div className="row gap8 center-v">
             <button className="icon-btn round" disabled={!picked.length} aria-label={`Delete ${label(picked.length)}`} onClick={() => setDeleting(true)}><Icon name="trash" /></button>
             <button className="icon-btn round" disabled={!picked.length} aria-label={allFav ? 'Remove from favourites' : 'Add to favourites'}
-              onClick={() => void change(setFavorite, !allFav, allFav ? 'No longer favourites.' : 'Added to your favourites.')}><Icon name={allFav ? 'heart' : 'heartOutline'} /></button>
+              onClick={() => void change(setFavorite, 'favorite', !allFav, allFav ? 'No longer favourites.' : 'Added to your favourites.')}><Icon name={allFav ? 'heart' : 'heartOutline'} /></button>
             <button className="icon-btn round" disabled={!picked.length} aria-label={`Change ${label(picked.length)}`} onClick={() => setChanging(true)}><Icon name="edit" /></button>
-            <button className="btn filled grow" disabled={!picked.length} onClick={() => void change(setAway, !allAway, allAway ? 'Back from the wash.' : 'In the wash.')}>{allAway ? 'Wash is done' : 'Put in the wash'}</button>
+            {allPut || put
+              ? <button className="btn filled grow" disabled={!picked.length} onClick={() => void change(setStored, 'stored', false, 'Back in the wardrobe.')}>Back in the wardrobe</button>
+              : <button className="btn filled grow" disabled={!picked.length} onClick={() => void change(setAway, 'away', !allAway, allAway ? 'Back from the wash.' : 'In the wash.')}>{allAway ? 'Wash is done' : 'Put in the wash'}</button>}
           </div>
         </footer>
       )}
-      {changing && picked && <ChangeSheet title={`Change ${label(picked.length)}`} items={picked} onSave={(c) => void changeAll(c)} onClose={() => setChanging(false)} />}
+      {changing && picked && <ChangeSheet title={`Change ${label(picked.length)}`} items={picked} onSave={(c) => void changeAll(c)} onPutAway={allPut ? undefined : () => void change(setStored, 'stored', true, 'Put away.')} onClose={() => setChanging(false)} />}
       {deleting && picked && (
         <Confirm title={`Delete ${label(picked.length)}?`} message="They will be removed from your wardrobe and from any saved outfits. This can't be undone." confirmLabel="Delete"
           onConfirm={() => void remove()} onCancel={() => setDeleting(false)} />
@@ -225,7 +240,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
 }
 
 /** What all of these have in common is chosen at first; what is not touched stays as it is with each piece. */
-function ChangeSheet({ title, items, onSave, onClose }: { title: string; items: ClothingItem[]; onSave: (c: Change) => void; onClose: () => void }) {
+function ChangeSheet({ title, items, onSave, onPutAway, onClose }: { title: string; items: ClothingItem[]; onSave: (c: Change) => void; onPutAway?: () => void; onClose: () => void }) {
   const [change, setChange] = useState<Change>({});
   const same = <K extends 'warmth' | 'formality' | 'seasons'>(k: K): ClothingItem[K] | undefined =>
     items.every((i) => String(i[k]) === String(items[0][k])) ? items[0][k] : undefined;
@@ -250,6 +265,12 @@ function ChangeSheet({ title, items, onSave, onClose }: { title: string; items: 
       {group('How dressy are they?', FORMALITIES.map((f) => <Chip key={f} selected={now.formality === f} onClick={() => set({ formality: f })}>{FORMALITY_NAME[f]}</Chip>))}
       {group('How warm are they?', [1, 2, 3, 4, 5].map((w) => <Chip key={w} selected={now.warmth === w} onClick={() => set({ warmth: w })}>{warmthLabel(w).replace(/^./, (c) => c.toUpperCase())}</Chip>))}
       <button className="btn filled" disabled={!Object.keys(change).length} onClick={() => onSave(change)}>Save</button>
+      {onPutAway && (
+        <div className="col gap8">
+          <button className="btn outlined" onClick={onPutAway}><Icon name="box" size={18} /> {items.length === 1 ? 'Put it away' : 'Put them away'}</button>
+          <p className="body-s muted">For what is in storage, lent or no longer worn. It keeps its history, but isn't suggested.</p>
+        </div>
+      )}
     </Sheet>
   );
 }

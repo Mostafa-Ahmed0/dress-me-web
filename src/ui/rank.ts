@@ -26,7 +26,7 @@ export function rank(outfits: Outfit[], data: AppData, occasion: Formality | nul
   const season = seasonal ? seasonAt(new Date()) : null;
   const stats = wearStats(data.wears);
   const today = localDay();
-  const ordered = byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + repeatPenalty(o.items, data.wears, today) + seasonPenalty(o.items, season) + clash(o.items));
+  const ordered = byTaste(outfits, data.owned, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + repeatPenalty(o.items, data.wears, today) + seasonPenalty(o.items, season) + clash(o.items));
   // What is worn today stays on the list, however far down it is.
   return ordered.filter((o, i) => i < SHOWN || wornOn(data.wears, o.items.map((x) => x.id), today));
 }

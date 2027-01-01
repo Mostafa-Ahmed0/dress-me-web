@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, MAX_NOTE, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
-import { deleteItem, getImage, getItem, replacePhoto, setAway, setNote, setPrice, updateItem } from '../../data/db';
+import { deleteItem, getImage, getItem, replacePhoto, setAway, setStored, setNote, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
@@ -21,7 +21,7 @@ import { Draft, type ItemDraft } from '../draft';
 import { ReviewForm, colourAt } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
-  const item = [...data.items, ...data.wanted].find((i) => i.id === id);
+  const item = [...data.owned, ...data.wanted].find((i) => i.id === id);
   const [edit, setEdit] = useState<ItemDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [pricing, setPricing] = useState(false);
@@ -74,7 +74,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const worn = wearStats(data.wears).get(item.id);
   // By itself, or not worn today yet. With an outfit it is logged on Today.
   const alone = wornOn(data.wears, [item.id], localDay()) != null;
-  const canWear = !item.wanted && (alone || worn?.last !== localDay());
+  const canWear = !item.wanted && !item.stored && (alone || worn?.last !== localDay());
   const each = costPerWear(item, worn?.count ?? 0);
   const bought = async () => {
     try {
@@ -115,7 +115,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
             <Photo imageId={item.imageId} alt={`Photo of ${titleOf(item)}`} className="detail-photo" fit="contain" />
             <div>
               <h1 className="item-name">{titleOf(item)}</h1>
-              <p className="muted item-worn">{item.wanted ? 'On your wish list' : worn ? `Worn ${worn.count === 1 ? 'once' : `${worn.count} times`}, last ${relativeDay(worn.last)}` : 'Not worn yet'}</p>
+              <p className="muted item-worn">{item.wanted ? 'On your wish list' : (item.stored ? 'Put away. ' : '') + (worn ? `Worn ${worn.count === 1 ? 'once' : `${worn.count} times`}, last ${relativeDay(worn.last)}` : 'Not worn yet')}</p>
             </div>
             {item.wanted && <Alike item={item} data={data} />}
             {item.wanted && <Worth item={item} data={data} />}
@@ -142,12 +142,19 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
                 </>
               )}
             </section>
-            {!item.wanted && <label className="card row switch-row">
+            {!item.wanted && !item.stored && <label className="card row switch-row">
               <span className="col grow">
                 <span className="title-s">In the wash</span>
                 <span className="body-s muted">Not suggested until it's back.</span>
               </span>
               <input type="checkbox" role="switch" checked={!!item.away} onChange={(e) => setAway([item.id], e.target.checked).catch(() => toast("Couldn't save that. Please try again."))} />
+            </label>}
+            {!item.wanted && <label className="card row switch-row">
+              <span className="col grow">
+                <span className="title-s">Put away</span>
+                <span className="body-s muted">In storage, lent or no longer worn. Keeps its history, but isn't suggested.</span>
+              </span>
+              <input type="checkbox" role="switch" checked={!!item.stored} onChange={(e) => setStored([item.id], e.target.checked).catch(() => toast("Couldn't save that. Please try again."))} />
             </label>}
             <section className="card">
               <h2>Details</h2>
@@ -233,7 +240,7 @@ function Worth({ item, data }: { item: ClothingItem; data: AppData }) {
 
 /** What the user has already that is much like it: worth knowing before buying. */
 function Alike({ item, data }: { item: ClothingItem; data: AppData }) {
-  const found = alike(item, data.items);
+  const found = alike(item, data.owned);
   if (!found.length) return null;
   return (
     <section aria-labelledby="alike-h">

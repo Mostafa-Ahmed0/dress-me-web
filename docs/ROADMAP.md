@@ -93,6 +93,9 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **When the forecast turns**, My week plans only the days it no longer suits again, with one button at the top.
 - **A note on a piece** (`src/ui/note.ts`): brand, size, a link to the shop or own words; the search finds them (asked for in Whering's reviews). Syncs; devices that do not know notes do not lose them.
 - **Several pieces at once** in the wardrobe: hold one, or "Select several" in the menu, then the wash, favourites, delete, or seasons, dressiness and warmth for all of them.
+- **Put away** (`stored` on an item): clothes in storage, lent or no longer worn keep their history and saved outfits but are not counted or suggested. On the page of a piece,
+  or for several under "Change". `data.items` is what is in use, `data.owned` also what is put away. Before, the only way was to delete them and lose what was worn.
+- **"Wear this" says what it is for** the first three times (asked by the user).
 
 ## Next
 

@@ -12,7 +12,7 @@ import { back, go, toast, useAsync, type AppData } from '../store';
 type GapsState = { state: 'loading' } | { state: 'ready'; gaps: GapSuggestion[] } | { state: 'error' };
 
 export function MatchScreen({ id, data }: { id: number; data: AppData }) {
-  const anchor = [...data.items, ...data.wanted].find((i) => i.id === id);
+  const anchor = [...data.owned, ...data.wanted].find((i) => i.id === id);
   const owned = !anchor?.wanted; // what is only wished for cannot be worn or saved
   useTint(anchor ? dominantColor(anchor) : null);
   const weather = data.weather.override ?? data.weather.fetched;

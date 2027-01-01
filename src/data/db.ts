@@ -225,9 +225,11 @@ export async function updateItem(item: ClothingItem): Promise<void> {
 
 /** Puts items in the wash, or takes them out again. */
 export const setAway = (ids: number[], away: boolean) => changeItems(ids, { away });
+/** Puts items away for long, or back in use. */
+export const setStored = (ids: number[], stored: boolean) => changeItems(ids, { stored });
 export const setFavorite = (ids: number[], favorite: boolean) => changeItems(ids, { favorite });
 
-export type Change = Partial<Pick<ClothingItem, 'away' | 'favorite' | 'warmth' | 'formality' | 'seasons'>>;
+export type Change = Partial<Pick<ClothingItem, 'away' | 'stored' | 'favorite' | 'warmth' | 'formality' | 'seasons'>>;
 
 /** The same [change] for all of these. Pieces that are like that already stay as they are. */
 export async function changeItems(ids: number[], change: Change): Promise<void> {

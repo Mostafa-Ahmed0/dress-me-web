@@ -152,12 +152,13 @@ export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: str
 
 /** [picked]: it is there to be selected, and is or is not. */
 export function ItemThumb({ item, onClick, style, picked }: { item: ClothingItem; onClick?: () => void; style?: CSSProperties; picked?: boolean }) {
+  const sign = item.stored ? 'Put away' : item.away ? 'In the wash' : null;
   return (
-    <button data-item={item.id} style={style} className={'thumb' + (item.away ? ' away' : '') + (picked ? ' on' : '')} aria-pressed={picked} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}.${picked == null ? ' Opens the item.' : ''}`}>
+    <button data-item={item.id} style={style} className={'thumb' + (sign ? ' away' : '') + (picked ? ' on' : '')} aria-pressed={picked} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${sign ? `${sign.toLowerCase()}, ` : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}.${picked == null ? ' Opens the item.' : ''}`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && !picked && <Icon name="heart" size={18} className="thumb-fav" />}
       {picked && <span className="pick-check"><Icon name="check" size={16} /></span>}
-      {item.away && <span className="thumb-away label-s"><Icon name="refresh" size={14} /><span>In the wash</span></span>}
+      {sign && <span className="thumb-away label-s"><Icon name={item.stored ? 'box' : 'refresh'} size={14} /><span>{sign}</span></span>}
     </button>
   );
 }
@@ -242,7 +243,7 @@ export function PickOutfit({ items, saved, title, least = 1, action, onClose, on
 }) {
   const [picked, setPicked] = useState<number[]>([]);
   const known = new Map(items.map((i) => [i.id, i]));
-  const ready = saved.map((s) => s.itemIds.filter((id) => known.has(id))).filter((ids) => ids.length >= least);
+  const ready = saved.map((s) => s.itemIds).filter((ids) => ids.length >= least && ids.every((id) => known.has(id)));
   return (
     <Sheet title={title} onClose={onClose}>
       {ready.length > 0 && (

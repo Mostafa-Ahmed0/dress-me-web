@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeOutfit, newItem, type ClothingItem, type WearEntry } from '../src/engine/model';
-import { addDays, daysBetween, daysLogged, idleItems, recencyPenalty, relativeDay, rested, wearStats, wornFirst, wornOn } from '../src/ui/wear';
+import { addDays, daysBetween, daysLogged, idleItems, recencyPenalty, relativeDay, rested, wearStats, wornFirst, wornOn, wornText } from '../src/ui/wear';
 import { wardrobe } from './fixtures';
 
 const W = (id: number, date: string, itemIds: number[]): WearEntry => ({ id, date, itemIds, createdAt: id });
@@ -71,5 +71,14 @@ describe('wear log rules', () => {
     expect(relativeDay('2026-12-15', '2026-12-15')).toBe('today');
     expect(relativeDay('2026-12-14', '2026-12-15')).toBe('yesterday');
     expect(relativeDay('2026-12-12', '2026-12-15')).toBe('3 days ago');
+  });
+});
+
+describe('what is said after "Wear this"', () => {
+  const on = (...dates: string[]) => dates.map((date) => ({ date }));
+  it('says what it is good for the first times, then how regular it is', () => {
+    expect(wornText([], '2027-01-10')).toBe("Enjoy it! These clothes now rest for a while, so you'll see others.");
+    expect(wornText(on('2027-01-01', '2027-01-02', '2027-01-09'), '2027-01-10')).toBe('Enjoy it! Logged on 2 of the last 7 days.');
+    expect(wornText(on('2026-12-01', '2026-12-02', '2026-12-03'), '2027-01-10')).toBe('Enjoy it! Logged as worn today.');
   });
 });

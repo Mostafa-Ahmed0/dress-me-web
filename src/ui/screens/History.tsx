@@ -24,7 +24,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
     setShownToday(today);
     if (selected === shownToday) (setSelected(today), setMonth(today.slice(0, 7)));
   }
-  const byId = useMemo(() => new Map(data.items.map((i) => [i.id, i])), [data.items]);
+  const byId = useMemo(() => new Map(data.owned.map((i) => [i.id, i])), [data.owned]);
   const byDay = useMemo(() => {
     const m = new Map<string, typeof data.wears>();
     for (const w of data.wears) m.set(w.date, [...(m.get(w.date) ?? []), w]);
@@ -46,7 +46,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
   };
   const dayEntries = byDay.get(selected) ?? [];
   const most = [...stats.entries()].filter(([id]) => byId.has(id)).sort((a, b) => b[1].count - a[1].count).slice(0, 6);
-  const value = bestValue(data.items, stats);
+  const value = bestValue(data.owned, stats);
   const used = usage(data.items, data.wears, today);
   const idle = idleItems(data.items, data.wears, IDLE_DAYS, today);
   const firstThumb = (ids: number[]): ClothingItem | undefined => ids.map((id) => byId.get(id)).find(Boolean);
@@ -101,7 +101,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
               </div>
             </article>
           ))}
-          {data.items.length > 0 && <button className="btn outlined self-start" onClick={() => setLogging(true)}><Icon name="plus" size={18} /> Log what you wore</button>}
+          {data.owned.length > 0 && <button className="btn outlined self-start" onClick={() => setLogging(true)}><Icon name="plus" size={18} /> Log what you wore</button>}
         </section>
 
         {most.length > 0 && (
@@ -176,7 +176,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
         )}
       </main>
       {logging && (
-        <PickOutfit items={data.items} saved={data.saved} action={(n) => (n === 0 ? 'Pick what you wore' : `Log ${n} ${n === 1 ? 'piece' : 'pieces'}`)} title={selected === today ? 'What did you wear today?' : `What did you wear on ${parseDay(selected).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}?`}
+        <PickOutfit items={data.owned} saved={data.saved} action={(n) => (n === 0 ? 'Pick what you wore' : `Log ${n} ${n === 1 ? 'piece' : 'pieces'}`)} title={selected === today ? 'What did you wear today?' : `What did you wear on ${parseDay(selected).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}?`}
           onClose={() => setLogging(false)}
           onPick={(ids) => {
             setLogging(false);

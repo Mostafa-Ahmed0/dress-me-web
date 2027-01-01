@@ -168,6 +168,7 @@ export const browserLocalSync: LocalSync = {
         if (local?.shopAt != null && it.shopAt == null) it.shopAt = local.shopAt;
         if ((it.shopAt ?? 0) > 0 && !shop && it.shopAt !== local?.shopAt) it.shopAt = local?.shopAt ?? 0; // it is not there
         if (local?.away != null && it.away == null) it.away = local.away;
+        if (local?.stored != null && it.stored == null) it.stored = local.stored;
         if (local?.wanted != null && it.wanted == null) it.wanted = local.wanted;
         if (local?.price != null && it.price == null) it.price = local.price;
         if (local?.note != null && it.note == null) it.note = local.note;

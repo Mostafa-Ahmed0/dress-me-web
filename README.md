@@ -13,6 +13,7 @@ The mobile web version of Wardrobe Match, an outfit-matching app. It is a port o
 - **Profile.** Your skin tone on the Monk scale (or sampled from a selfie), your undertone, favourite colours and colours to avoid, and a personal palette.
 - **Your own outfits.** Put pieces together by hand with a live score, name the outfit and change it later.
 - **In the wash.** Mark clothes that cannot be worn right now; they are not suggested until they are back.
+- **Put away.** Clothes in storage or no longer worn keep their history, but are not counted or suggested.
 - **Notes.** Write down a brand, a size or a link to the shop on a piece's page; the wardrobe search finds it.
 - **Wear log.** Give a piece a price and the app shows what it costs each time you wear it. Tap *Wear this* on an outfit or *Wear today* on a single piece to log it, or pick what you wore on an earlier day in the history (Plan tab). History shows a calendar, what you wear most and what you haven't worn lately. Today and Match then move outfits with recently worn pieces further down.
 - **Your taste.** Thumbs up and down on outfits, or a quick round of swipes, teach the app which pieces and colour pairs you like. Suggestions are re-ordered; the scores stay the same.

@@ -26,9 +26,12 @@ export function wornOutfit(wears: WearEntry[], items: ClothingItem[], date: stri
   return null;
 }
 
-/** What a day has: the outfit worn, or else what was planned and is still there. */
-export function onDay(date: string, planned: Record<string, { itemIds: number[] }>, wears: WearEntry[], items: ClothingItem[]): ClothingItem[] {
-  return wornOutfit(wears, items, date) ?? (planned[date]?.itemIds ?? []).map((id) => items.find((i) => i.id === id)).filter((i) => i != null);
+/** What a day has: the outfit worn, or else what was planned if all of it can still be had. [owned]: also what is put away. */
+export function onDay(date: string, planned: Record<string, { itemIds: number[] }>, wears: WearEntry[], items: ClothingItem[], owned = items): ClothingItem[] {
+  const worn = wornOutfit(wears, owned, date);
+  if (worn) return worn;
+  const there = (planned[date]?.itemIds ?? []).map((id) => items.find((i) => i.id === id));
+  return there.every((i) => i != null) ? there : [];
 }
 
 /** The two pieces that tell an outfit from the next day's; the coat and the shoes are often the same. */

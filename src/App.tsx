@@ -77,7 +77,7 @@ export function App() {
   const started = data.loaded && !data.error;
   useEffect(() => {
     if (!started) return;
-    resumeClearing([...data.items, ...data.wanted]);
+    resumeClearing([...data.owned, ...data.wanted]);
     void tidy();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with what there is when the app opens
   }, [started]);

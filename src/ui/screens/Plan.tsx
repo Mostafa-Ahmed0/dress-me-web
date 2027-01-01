@@ -13,7 +13,7 @@ import { WEEK_DAYS, atAGlance, onDay } from '../week';
 
 export function PlanScreen({ data }: { data: AppData }) {
   const [openId, setOpenId] = useState<number | null>(null);
-  const byId = new Map(data.items.map((i) => [i.id, i]));
+  const byId = new Map(data.owned.map((i) => [i.id, i]));
   const saved = data.saved.map((s) => ({ id: s.id, name: s.name, items: s.itemIds.map((id) => byId.get(id)).filter((i) => i != null) })).filter((x) => x.items.length > 0);
   const open = saved.find((s) => s.id === openId);
   const today = localDay();
@@ -79,7 +79,7 @@ function MyWeek({ data }: { data: AppData }) {
   const { days } = loadWeek();
   const week = Array.from({ length: WEEK_DAYS }, (_, n) => {
     const date = addDays(today, n);
-    return { date, items: atAGlance(onDay(date, days, data.wears, data.items)) };
+    return { date, items: atAGlance(onDay(date, days, data.wears, data.items, data.owned)) };
   });
   const planned = week.filter((d) => d.items.length).length;
   return (

@@ -75,7 +75,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
   // Bars compare the outfits' worth: how many, and how far above "good" they are.
   const worth = (r: WhatIf | undefined) => (r ? r.added * (r.average - GOOD_FROM + 5) : 0);
   const most = Math.max(1, ...[...results.values()].map(worth));
-  const owned = data.items.find((i) => i.category === kind && dominantColor(i) != null && distance(dominantColor(i)!, colour) < SAME_COLOUR);
+  const owned = data.owned.find((i) => i.category === kind && dominantColor(i) != null && distance(dominantColor(i)!, colour) < SAME_COLOUR);
   const partners = (now?.goesWith ?? []).map((id) => data.items.find((i) => i.id === id)).filter((i) => i != null);
 
   if (data.loaded && data.items.length === 0)

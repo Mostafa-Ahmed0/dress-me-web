@@ -72,7 +72,7 @@ export function TasteScreen({ data }: { data: AppData }) {
     return () => window.removeEventListener('keydown', on);
   }, []);
 
-  const taught = learned(data.items, data.ratings);
+  const taught = learned(data.owned, data.ratings);
   let body;
   if (failed) body = <EmptyState icon="sparkle" title="Couldn't put outfits together" actionLabel="Try again" onAction={() => setRound((r) => r + 1)} />;
   else if (!cards) body = <Loading text="Putting outfits together…" />;

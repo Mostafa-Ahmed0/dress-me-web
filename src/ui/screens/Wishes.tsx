@@ -62,7 +62,7 @@ export function WishesScreen({ data }: { data: AppData }) {
                       <Photo imageId={i.imageId} alt="" className="mini-thumb" />
                       <span className="grow col">
                         <span className="title-s">{titleOf(i)}</span>{' '}
-                        <span className="body-s muted">{[alikeText(alike(i, data.items).length), w && worthText(w)].filter(Boolean).join('. ')}</span>
+                        <span className="body-s muted">{[alikeText(alike(i, data.owned).length), w && worthText(w)].filter(Boolean).join('. ')}</span>
                       </span>{' '}
                       {i.price ? <span className="label-l muted">{showMoney(i.price)}</span> : null}
                     </button>

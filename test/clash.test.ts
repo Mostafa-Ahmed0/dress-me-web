@@ -38,7 +38,8 @@ describe('suggestions', () => {
     ({ rank, poolSize } = await import('../src/ui/rank'));
   });
   const odd = of(82, 'PUFFER', 'T_SHIRT', 'SHORTS'), good = of(76, 'PUFFER', 'T_SHIRT', 'JEANS');
-  const data = { items: [...odd.items, ...good.items], ratings: [], wears: [] } as unknown as AppData;
+  const clothes = [...odd.items, ...good.items];
+  const data = { items: clothes, owned: clothes, ratings: [], wears: [] } as unknown as AppData;
   it('put the outfit without a clash first, scores unchanged', () => {
     expect(rank([odd, good], data, null).map((o) => o.score.total)).toEqual([76, 82]);
   });

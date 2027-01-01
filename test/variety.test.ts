@@ -31,7 +31,7 @@ describe('wearing the first suggestion every day', () => {
     let lost = 0;
     for (let d = 0; d < days; d++) {
       vi.setSystemTime(new Date(2027, 4, 1 + d, 9));
-      const data = { items, wears, ratings: [], saved: [] } as unknown as AppData;
+      const data = { items, owned: items, wears, ratings: [], saved: [] } as unknown as AppData;
       const list = async () => ui.rank(await ui.pool(data, items, (from, n) => engine.outfitsForWeather(from, ctx, n)), data, null);
       const first = (await list())[0];
       lost += engine.outfitsForWeather(items, ctx, 1)[0].score.total - first.score.total;
@@ -47,7 +47,8 @@ describe('wearing the first suggestion every day', () => {
   };
   it('moves what was worn lately down, scores unchanged', () => {
     const [a, b] = wardrobe().slice(0, 2).map((i, n) => ({ ...makeOutfit([i]), score: { ...makeOutfit([i]).score, total: 90 - 4 * n } }));
-    const data = { items: [...a.items, ...b.items], ratings: [], wears: [{ id: 1, date: wear.localDay(), itemIds: [a.items[0].id], createdAt: 1 }] } as unknown as AppData;
+    const clothes = [...a.items, ...b.items];
+    const data = { items: clothes, owned: clothes, ratings: [], wears: [{ id: 1, date: wear.localDay(), itemIds: [a.items[0].id], createdAt: 1 }] } as unknown as AppData;
     expect(ui.rank([a, b], data, null).map((o) => o.score.total)).toEqual([86, 90]);
     expect(ui.rank([a, b], { ...data, wears: [] }, null)).toEqual([a, b]);
   });

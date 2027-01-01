@@ -433,6 +433,52 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('button', { name: /In the wash/ })).toHaveCount(0);
   });
 
+  test('clothes that are put away keep their history and are not suggested', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    await page.getByRole('button', { name: 'Wear today' }).click();
+    await expect(page.getByRole('button', { name: 'Worn today' })).toBeVisible();
+    await page.getByRole('switch', { name: /Put away/ }).click();
+    await expect(page.getByText('Put away. Worn')).toBeVisible();
+    await expect(page.getByRole('switch', { name: /In the wash/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Wear today' })).toHaveCount(0);
+    await nav(page, 'Wardrobe');
+    await expect(page.getByText('5 items', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Jeans,/ })).toHaveCount(0);
+    await nav(page, 'Today');
+    await expect(page.getByRole('button', { name: /^Chinos,/ }).first()).toBeVisible();
+    await expect(page.locator('.outfit-card').getByRole('button', { name: /^Jeans,/ })).toHaveCount(0);
+    // An outfit that was worn is still whole in the history.
+    await nav(page, 'Plan');
+    await page.getByRole('button', { name: /^Wear history/ }).click();
+    await expect(page.getByRole('heading', { name: 'Most worn' }).locator('..').getByText('Jeans')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Not worn lately' }).locator('..').getByText('Jeans')).toHaveCount(0);
+
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: 'Put away (1)' }).click();
+    await expect(page.getByRole('button', { name: /^Jeans,.*put away/ })).toBeVisible();
+    await shot(page, '53_put_away');
+    // Back in use, and away again together with others.
+    const select = async (...names: RegExp[]) => {
+      await page.getByRole('button', { name: /^Sort, currently/ }).click();
+      await page.getByRole('menuitem', { name: 'Select several' }).click();
+      for (const name of names) await page.getByRole('button', { name }).click();
+    };
+    await select(/^Jeans,/);
+    await page.getByRole('button', { name: 'Back in the wardrobe' }).click();
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    await select(/^Jeans,/, /^Chinos,/);
+    await page.getByRole('button', { name: 'Change 2 items' }).click();
+    await page.getByRole('dialog', { name: 'Change 2 items' }).getByRole('button', { name: 'Put them away' }).click();
+    await expect(page.getByText('4 items', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    await page.getByRole('button', { name: 'Worn today' }).click(); // as it was
+    await expect(page.getByText('Not worn yet')).toBeVisible();
+    await page.goBack();
+  });
+
   test('several clothes are put in the wash together, and Back ends the selection', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Sort, currently/ }).click();
@@ -454,6 +500,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.setViewportSize(size);
     await page.getByRole('button', { name: 'Put in the wash' }).click();
     await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(2);
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible(); // all of them, not only those in the wash
     await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(0);

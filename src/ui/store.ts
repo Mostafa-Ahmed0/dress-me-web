@@ -20,8 +20,10 @@ export interface AppData {
   rev: number;
   loaded: boolean;
   error: string | null;
-  /** What the user owns: everything is counted and suggested from this. */
+  /** What is in use: everything is counted and suggested from this. */
   items: ClothingItem[];
+  /** That and what is put away: for looking up what was worn or saved. */
+  owned: ClothingItem[];
   /** The wish list, newest first. */
   wanted: ClothingItem[];
   saved: SavedOutfit[];
@@ -56,6 +58,7 @@ export function useAppData(): AppData {
     loaded: false,
     error: null,
     items: [],
+    owned: [],
     wanted: [],
     saved: [],
     wears: [],
@@ -70,9 +73,10 @@ export function useAppData(): AppData {
         if (!live) return;
         cutouts = cuts;
         prunePhotoUrls(new Set(all.flatMap((i) => [i.imageId, cutoutId(i.imageId)])));
-        const items = all.filter((i) => !i.wanted);
+        const owned = all.filter((i) => !i.wanted);
+        const items = owned.filter((i) => !i.stored);
         const wanted = all.filter((i) => i.wanted).sort((a, b) => b.createdAt - a.createdAt);
-        setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, wanted, saved, wears, ratings, profile: loadProfile(), weather: loadWeather() }));
+        setData((d) => ({ rev: d.rev + 1, loaded: true, error: null, items, owned, wanted, saved, wears, ratings, profile: loadProfile(), weather: loadWeather() }));
       })
       .catch(() => live && setData((d) => ({ ...d, loaded: true, error: "Couldn't load your wardrobe." })));
     return () => {
