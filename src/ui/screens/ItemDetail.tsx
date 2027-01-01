@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { kindName, kindOf, MAX_NOTE, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
+import { clash } from '../../engine/clash';
 import { DEVICE_FULL, deleteItem, getImage, getItem, isFull, replacePhoto, setAway, setStored, setNote, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
@@ -257,7 +258,8 @@ function Alike({ item, data }: { item: ClothingItem; data: AppData }) {
 function GoesWith({ item, data }: { item: ClothingItem; data: AppData }) {
   const weather = data.weather.override ?? data.weather.fetched;
   const [found] = useAsync<ClothingItem[]>(`${data.rev}|${item.id}`, async () => {
-    const outfits = await engine.outfitsAround(item, wearable(data.items), { profile: data.profile, weather, targetFormality: null }, 10);
+    const outfits = await engine.outfitsAround(item, wearable(data.items), { profile: data.profile, weather, targetFormality: null }, 20);
+    outfits.sort((a, b) => b.score.total - clash(b.items, weather) - (a.score.total - clash(a.items, weather)));
     return [...new Map(outfits.flatMap((o) => o.items).filter((i) => i.id !== item.id).map((i) => [i.id, i])).values()].slice(0, 8);
   }, '');
   if (found.state !== 'ready' || !found.value.length) return null;

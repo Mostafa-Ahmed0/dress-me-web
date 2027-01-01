@@ -24,6 +24,11 @@ export const mayAdd = (a: ClothingItem, items: ClothingItem[]): boolean => kindO
 const mismatch = (kinds: Set<Kind>): number =>
   (kinds.has('TIE') && !takesTie(kinds) ? POINTS : 0) + (kinds.has('DUNGAREES') && NOT_WITH_DUNGAREES.some((k) => kinds.has(k)) ? POINTS : 0) +
   (kinds.has('JOGGERS') && NOT_WITH_JOGGERS.some((k) => kinds.has(k)) ? POINTS : 0) + (kinds.has('WAISTCOAT') && !SHIRTS.some((k) => kinds.has(k)) ? POINTS : 0);
+/** Those of [list] in which nothing is worn with what it is not worn with; all, if there are none. */
+export function together<T>(list: T[], itemsOf: (x: T) => ClothingItem[]): T[] {
+  const fine = list.filter((x) => !mismatch(new Set(itemsOf(x).map(kindOf))));
+  return fine.length ? fine : list;
+}
 
 const isWintry = (i: ClothingItem) => (itemSlot(i) === 'OUTERWEAR' ? i.warmth >= 4 : WINTRY.includes(i.category) && i.warmth >= 3);
 const isSummery = (i: ClothingItem) => SUMMERY.includes(i.category);

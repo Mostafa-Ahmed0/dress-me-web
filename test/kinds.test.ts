@@ -1,8 +1,8 @@
 // Kinds that the engine does not tell apart: joggers count as trousers, but are called joggers.
 import { describe, expect, it } from 'vitest';
 import { Labels } from '../src/engine/scorer';
-import { emptyProfile, kindOf, newItem, shortName, type Category, type Formality } from '../src/engine/model';
-import { outfitsForWeather } from '../src/engine/engine';
+import { emptyProfile, kindOf, newItem, shortName, type Category, type ClothingItem, type Formality } from '../src/engine/model';
+import { outfitsAround, outfitsForWeather } from '../src/engine/engine';
 import { Draft, emptyDraft } from '../src/ui/draft';
 import { kindsIn, matchesSearch, titleOf } from '../src/ui/format';
 import { alike } from '../src/ui/like';
@@ -63,6 +63,30 @@ describe('a kind within a category', () => {
     expect(ties('SHIRT', null)).not.toContain(true);
     expect(ties('T_SHIRT').length).toBeGreaterThan(0);
     expect(ties('T_SHIRT')).not.toContain(true);
+  });
+  describe('to match one piece', () => {
+    const of = (id: number, category: Category, argb = 0xff808080, more = {}) => ({ ...newItem({ id, category, colors: [{ argb, proportion: 1 }] }), ...more });
+    const wardrobe = [
+      ...[0xffffffff, 0xff000000, 0xff1f2a44].flatMap((c, k) => [of(10 + k, 'T_SHIRT', c), of(20 + k, 'TROUSERS', c), of(30 + k, 'SWEATER', c)]),
+      of(40, 'SHIRT', 0xffc05a20), of(41, 'SNEAKERS', 0xffffffff), of(42, 'DRESS_SHOES', 0xff000000), of(43, 'SHORTS', 0xffd2b48c),
+    ];
+    const around = (anchor: ClothingItem, from: ClothingItem[] = wardrobe) => outfitsAround(anchor, [...from, anchor], { profile: emptyProfile(), weather: null, targetFormality: null, jumperAlone: true }, 10);
+    const all = (o: { items: ClothingItem[] }[]) => new Set(o.flatMap((x) => x.items.map((i) => i.category)));
+    it('a tie comes with a shirt and never with shorts, even where other tops suit its colour better', () => {
+      const found = around(of(1, 'BELT', 0xff1f2a44, { kind: 'TIE' }));
+      expect(found.length).toBeGreaterThan(0);
+      for (const o of found) expect(all([o])).toContain('SHIRT');
+      expect(all(found)).not.toContain('SHORTS');
+    });
+    it('joggers come without a shirt or dress shoes, and a waistcoat with a shirt', () => {
+      const casual = all(around(of(1, 'TROUSERS', 0xff808080, { kind: 'JOGGERS' })));
+      expect(casual).not.toContain('SHIRT');
+      expect(casual).not.toContain('DRESS_SHOES');
+      for (const o of around(of(1, 'CARDIGAN', 0xff808080, { kind: 'WAISTCOAT' }))) expect(all([o])).toContain('SHIRT');
+    });
+    it('where there is nothing better, the rest is shown all the same', () => {
+      expect(around(of(1, 'BELT', 0xff1f2a44, { kind: 'TIE' }), wardrobe.filter((i) => i.category !== 'SHIRT')).length).toBeGreaterThan(0);
+    });
   });
   it('dungarees are bottoms, worn with a top', () => {
     expect(kindsIn('BOTTOM')).toContain('DUNGAREES');

@@ -1,7 +1,7 @@
 // Port of domain/match/OutfitSearch.kt (OutfitSearch, Diversity).
 import { formalityLevel, idsKey, itemSlot, kindOf, wornAlone, type ClothingItem, type Slot } from './model';
 import { FACE_SLOTS, OutfitScorer } from './scorer';
-import { mayAdd } from './clash';
+import { mayAdd, together } from './clash';
 
 export class Candidate {
   readonly key: string;
@@ -79,6 +79,8 @@ export class OutfitSearch {
     let beam = this.bases(anchorSlot);
     if (this.anchor && anchorSlot === 'ACCESSORY') beam = beam.map((b) => [...b, this.anchor!]);
     if (beam.length === 0) return [];
+    // Now, or the few that go with a tie could drop out behind those that only match its colour.
+    if (this.anchor) beam = together(beam, (b) => (b.includes(this.anchor!) ? b : [...b, this.anchor!]));
     let ranked = this.prune(beam.map((b) => this.score(b)), BASE_BEAM, 6);
 
     const shoes = this.options('SHOES');

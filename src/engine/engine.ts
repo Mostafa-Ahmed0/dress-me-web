@@ -1,5 +1,6 @@
 // Port of domain/match/RealOutfitEngine.kt
 import { itemSlot, makeOutfit, UNSCORED, type ClothingItem, type GapSuggestion, type Outfit, type OutfitScore } from './model';
+import { together } from './clash';
 import { GapFinder } from './gaps';
 import { isCompleteItems, OutfitScorer, type MatchContext } from './scorer';
 import { Diversity, OutfitSearch, sameItem, type Candidate } from './search';
@@ -29,7 +30,7 @@ export function outfitsAround(anchor: ClothingItem, wardrobe: ClothingItem[], co
   if (limit <= 0) return [];
   const scorer = new OutfitScorer(context);
   const cands = new OutfitSearch(scorer, wardrobe, anchor).run().filter((c) => c.items.some((i) => sameItem(i, anchor)));
-  return finish(cands, scorer, limit, anchor);
+  return finish(together(cands, (c) => c.items), scorer, limit, anchor);
 }
 
 export function outfitsForWeather(wardrobe: ClothingItem[], context: MatchContext, limit = DEFAULT_LIMIT): Outfit[] {
