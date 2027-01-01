@@ -412,6 +412,15 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByText('1 of 6 items')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Jeans,.*in the wash/ })).toBeVisible();
     await shot(page, '23_in_the_wash');
+    // Where a piece is shown small, the label must not hide it.
+    await page.getByRole('button', { name: /^Jeans,.*in the wash/ }).click();
+    await page.getByRole('button', { name: 'Match this' }).click();
+    const small = page.locator('.outfit-card .thumb.away').first();
+    await expect(small).toBeVisible();
+    const [piece, label] = [await small.boundingBox(), await small.locator('.thumb-away').boundingBox()];
+    expect(label!.width * label!.height).toBeLessThan(0.2 * piece!.width * piece!.height);
+    await page.goBack();
+    await page.goBack();
     await page.getByRole('button', { name: 'Everything is back from the wash' }).click();
     await expect(page.getByText('6 items', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /In the wash/ })).toHaveCount(0);
@@ -434,6 +443,38 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(0);
+
+    // Seasons, dressiness and warmth of several pieces in one go.
+    const winter = async () => {
+      await page.getByRole('button', { name: /^Sort, currently/ }).click();
+      await page.getByRole('menuitem', { name: 'Select several' }).click();
+      await jeans.click();
+      await page.getByRole('button', { name: /^Chinos,/ }).click();
+      await page.getByRole('button', { name: 'Change 2 items' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Change 2 items' });
+      await expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
+      await sheet.getByRole('button', { name: 'Winter' }).click();
+      await shot(page, '50_change_several');
+      await sheet.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    };
+    const seasons = async (text: string) => {
+      await jeans.click();
+      await expect(page.locator('.attr', { hasText: 'Seasons' })).toContainText(text);
+      await page.goBack();
+    };
+    await winter();
+    await seasons('Winter');
+    await page.getByRole('button', { name: /^Sort, currently/ }).click();
+    await page.getByRole('menuitem', { name: 'Select several' }).click();
+    await jeans.click();
+    await page.getByRole('button', { name: /^Chinos,/ }).click();
+    await page.getByRole('button', { name: 'Change 2 items' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Any season' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await winter();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await seasons('Any season');
 
     // Holding a piece begins it too; the same touch does not open the piece.
     await jeans.click({ delay: 800 });

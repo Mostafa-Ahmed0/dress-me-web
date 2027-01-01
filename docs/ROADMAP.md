@@ -89,7 +89,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **The background model rests:** its worker ends half a minute after the last photo, which gives back 250 MB (`src/image/cutoutClient.ts`).
 - **When the forecast turns**, My week plans only the days it no longer suits again, with one button at the top.
 - **A note on a piece** (`src/ui/note.ts`): brand, size, a link to the shop or own words; the search finds them (asked for in Whering's reviews). Syncs; devices that do not know notes do not lose them.
-- **Several pieces at once** in the wardrobe: hold one, or "Select several" in the menu, then the wash, favourites or delete for all of them.
+- **Several pieces at once** in the wardrobe: hold one, or "Select several" in the menu, then the wash, favourites, delete, or seasons, dressiness and warmth for all of them.
 
 ## Next
 

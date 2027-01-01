@@ -363,6 +363,11 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .thumb.on .photo img { scale: .9; }
 .thumb.away .photo img { opacity: .45; }
 .thumb-away { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: var(--pill); background: var(--toast); color: var(--on-toast); }
+.thumb-away .icon { display: none; }
+/* Small pictures show a sign: the words would hide the piece. */
+:is(.garments, .shelf, .look, .anchor-thumb, .mini) .thumb-away { top: 4px; left: 4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; }
+:is(.garments, .shelf, .look, .anchor-thumb, .mini) .thumb-away .icon { display: block; }
+:is(.garments, .shelf, .look, .anchor-thumb, .mini) .thumb-away span { display: none; }
 :is(.garments, .shelf, .look, .anchor-thumb, .mini) .thumb-fav { display: none; }
 
 /* ---------------------------------------------------------------- outfits */

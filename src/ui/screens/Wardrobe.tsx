@@ -1,9 +1,9 @@
-import { useRef, useState, type PointerEvent } from 'react';
-import { SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
-import { PROMPT_KEY, deleteItems, getFlag, setAway, setFavorite, setFlag } from '../../data/db';
-import { Chip, Confirm, EmptyState, Icon, ItemThumb, Loading, TopBar, useDismiss } from '../components';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { FORMALITIES, FORMALITY_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
+import { PROMPT_KEY, changeItems, deleteItems, getFlag, setAway, setFavorite, setFlag, type Change } from '../../data/db';
+import { Chip, Confirm, EmptyState, Icon, ItemThumb, Loading, Sheet, TopBar, useDismiss } from '../components';
 import { CUT_FAILED } from './ItemDetail';
-import { colorSortKey, matchesSearch } from '../format';
+import { colorSortKey, matchesSearch, warmthLabel } from '../format';
 import { go, toast, useUnsavedWork, type AppData } from '../store';
 import { clearBackgrounds, keepPhotos, openPhotos, setByItself, useClearing } from '../clear';
 import { useArriving, usePieces } from '../batch';
@@ -62,7 +62,8 @@ export function WardrobeScreen({ data }: { data: AppData }) {
   // null: nothing is being selected.
   const [chosen, setChosen] = useState<number[] | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const stop = () => (setChosen(null), setDeleting(false));
+  const [changing, setChanging] = useState(false);
+  const stop = () => (setChosen(null), setDeleting(false), setChanging(false));
   useUnsavedWork(chosen != null, stop, true);
   const picked = chosen && data.items.filter((i) => chosen.includes(i.id)); // some may have gone in a sync
   const hold = useHold(chosen == null, (id) => setChosen([id]));
@@ -87,6 +88,19 @@ export function WardrobeScreen({ data }: { data: AppData }) {
       toast(done, { label: 'Undo', run: () => void set(before, !on).catch(() => toast("Couldn't undo that.")) });
     } catch {
       toast("Couldn't save that. Please try again.");
+    }
+  };
+  const changeAll = async (c: Change) => {
+    const before = picked!;
+    stop();
+    try {
+      await changeItems(before.map((i) => i.id), c);
+      const undo = async () => {
+        for (const i of before) await changeItems([i.id], { warmth: i.warmth, formality: i.formality, seasons: i.seasons });
+      };
+      toast('Changes saved.', { label: 'Undo', run: () => void undo().catch(() => toast("Couldn't undo that.")) });
+    } catch {
+      toast("Couldn't save changes.");
     }
   };
   const remove = async () => {
@@ -196,15 +210,47 @@ export function WardrobeScreen({ data }: { data: AppData }) {
             <button className="icon-btn round" disabled={!picked.length} aria-label={`Delete ${label(picked.length)}`} onClick={() => setDeleting(true)}><Icon name="trash" /></button>
             <button className="icon-btn round" disabled={!picked.length} aria-label={allFav ? 'Remove from favourites' : 'Add to favourites'}
               onClick={() => void change(setFavorite, !allFav, allFav ? 'No longer favourites.' : 'Added to your favourites.')}><Icon name={allFav ? 'heart' : 'heartOutline'} /></button>
-            <button className="btn filled grow" disabled={!picked.length} onClick={() => void change(setAway, !allAway, allAway ? 'Back from the wash.' : 'In the wash.')}>{allAway ? 'Back from the wash' : 'Put in the wash'}</button>
+            <button className="icon-btn round" disabled={!picked.length} aria-label={`Change ${label(picked.length)}`} onClick={() => setChanging(true)}><Icon name="edit" /></button>
+            <button className="btn filled grow" disabled={!picked.length} onClick={() => void change(setAway, !allAway, allAway ? 'Back from the wash.' : 'In the wash.')}>{allAway ? 'Wash is done' : 'Put in the wash'}</button>
           </div>
         </footer>
       )}
+      {changing && picked && <ChangeSheet title={`Change ${label(picked.length)}`} items={picked} onSave={(c) => void changeAll(c)} onClose={() => setChanging(false)} />}
       {deleting && picked && (
         <Confirm title={`Delete ${label(picked.length)}?`} message="They will be removed from your wardrobe and from any saved outfits. This can't be undone." confirmLabel="Delete"
           onConfirm={() => void remove()} onCancel={() => setDeleting(false)} />
       )}
     </div>
+  );
+}
+
+/** What all of these have in common is chosen at first; what is not touched stays as it is with each piece. */
+function ChangeSheet({ title, items, onSave, onClose }: { title: string; items: ClothingItem[]; onSave: (c: Change) => void; onClose: () => void }) {
+  const [change, setChange] = useState<Change>({});
+  const same = <K extends 'warmth' | 'formality' | 'seasons'>(k: K): ClothingItem[K] | undefined =>
+    items.every((i) => String(i[k]) === String(items[0][k])) ? items[0][k] : undefined;
+  const now = { warmth: same('warmth'), formality: same('formality'), seasons: same('seasons'), ...change };
+  const seasons = now.seasons;
+  const set = (c: Change) => setChange({ ...change, ...c });
+  const group = (name: string, chips: ReactNode) => (
+    <div className="col gap8" role="group" aria-label={name}>
+      <h3 className="title-s">{name}</h3>
+      <div className="row wrap gap8">{chips}</div>
+    </div>
+  );
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <p className="body-m muted">What you don't touch stays as it is.</p>
+      {group('When do you wear them?', <>
+        <Chip selected={seasons?.length === 0} onClick={() => set({ seasons: [] })}>Any season</Chip>
+        {SEASONS.map((s) => (
+          <Chip key={s} selected={!!seasons?.includes(s)} onClick={() => set({ seasons: SEASONS.filter((x) => (x === s ? !seasons?.includes(s) : seasons?.includes(x))) })}>{SEASON_NAME[s]}</Chip>
+        ))}
+      </>)}
+      {group('How dressy are they?', FORMALITIES.map((f) => <Chip key={f} selected={now.formality === f} onClick={() => set({ formality: f })}>{FORMALITY_NAME[f]}</Chip>))}
+      {group('How warm are they?', [1, 2, 3, 4, 5].map((w) => <Chip key={w} selected={now.warmth === w} onClick={() => set({ warmth: w })}>{warmthLabel(w).replace(/^./, (c) => c.toUpperCase())}</Chip>))}
+      <button className="btn filled" disabled={!Object.keys(change).length} onClick={() => onSave(change)}>Save</button>
+    </Sheet>
   );
 }
 

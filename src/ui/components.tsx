@@ -157,7 +157,7 @@ export function ItemThumb({ item, onClick, style, picked }: { item: ClothingItem
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
       {item.favorite && !picked && <Icon name="heart" size={18} className="thumb-fav" />}
       {picked && <span className="pick-check"><Icon name="check" size={16} /></span>}
-      {item.away && <span className="thumb-away label-s">In the wash</span>}
+      {item.away && <span className="thumb-away label-s"><Icon name="refresh" size={14} /><span>In the wash</span></span>}
     </button>
   );
 }

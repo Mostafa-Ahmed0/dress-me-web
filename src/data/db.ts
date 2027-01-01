@@ -224,16 +224,20 @@ export async function updateItem(item: ClothingItem): Promise<void> {
 }
 
 /** Puts items in the wash, or takes them out again. */
-export const setAway = (ids: number[], away: boolean) => setForAll(ids, 'away', away);
-export const setFavorite = (ids: number[], favorite: boolean) => setForAll(ids, 'favorite', favorite);
+export const setAway = (ids: number[], away: boolean) => changeItems(ids, { away });
+export const setFavorite = (ids: number[], favorite: boolean) => changeItems(ids, { favorite });
 
-async function setForAll(ids: number[], what: 'away' | 'favorite', value: boolean): Promise<void> {
+export type Change = Partial<Pick<ClothingItem, 'away' | 'favorite' | 'warmth' | 'formality' | 'seasons'>>;
+
+/** The same [change] for all of these. Pieces that are like that already stay as they are. */
+export async function changeItems(ids: number[], change: Change): Promise<void> {
+  const keys = Object.keys(change) as (keyof Change)[];
   const tx = (await db()).transaction(['items', 'pending'], 'readwrite');
   for (const id of ids) {
     const item = await tx.objectStore('items').get(id);
-    if (!item || !!item[what] === value) continue;
+    if (!item || keys.every((k) => String(item[k] ?? false) === String(change[k]))) continue;
     const modifiedAt = nextEditTime(item.modifiedAt);
-    await tx.objectStore('items').put({ ...item, [what]: value, modifiedAt });
+    await tx.objectStore('items').put({ ...item, ...change, modifiedAt });
     await markPending(tx, 'items', item.uid, false, modifiedAt);
   }
   await tx.done;

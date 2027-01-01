@@ -10,7 +10,7 @@ const mem = new Map<string, string>();
 };
 
 import { newItem, wearable } from '../src/engine/model';
-import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, saveOutfit, setAway, setCutout, setFavorite, deleteItems, toggleSavedOutfit } from '../src/data/db';
+import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, saveOutfit, setAway, setCutout, setFavorite, changeItems, deleteItems, toggleSavedOutfit } from '../src/data/db';
 import { pickPiece } from '../src/ui/pick';
 import { holdReload, reloadWhenSafe } from '../src/ui/reload';
 import { photoUrl, prunePhotoUrls, updateProfile } from '../src/ui/store';
@@ -138,6 +138,20 @@ describe('several clothes together', () => {
     await setFavorite(ids.slice(0, 1), false);
     await deleteItems(ids.slice(1));
     expect(await mine()).toEqual([['a', false]]);
+  });
+});
+
+describe('changing several clothes', () => {
+  it('sets only what was asked for, and leaves those alone that have it already', async () => {
+    const a = await addItem(newItem({ category: 'BELT', name: 'x', warmth: 4, formality: 'FORMAL' }), new Blob(['x']));
+    const b = await addItem(newItem({ category: 'BELT', name: 'y', warmth: 1, formality: 'CASUAL', seasons: ['SUMMER'] }), new Blob(['x']));
+    const at = async (id: number) => (await allItems()).find((i) => i.id === id)!;
+    const before = (await at(b)).modifiedAt;
+    await changeItems([a, b], { seasons: ['SUMMER'] });
+    expect(await at(a)).toMatchObject({ name: 'x', warmth: 4, formality: 'FORMAL', seasons: ['SUMMER'] });
+    expect((await at(b)).modifiedAt).toBe(before);
+    await changeItems([a, b], { formality: 'CASUAL', seasons: [] });
+    expect([(await at(a)).formality, (await at(b)).seasons]).toEqual(['CASUAL', []]);
   });
 });
 
