@@ -2,7 +2,7 @@
 // The photo is always kept, and whoever wants to see it again is not asked a second time.
 import { useSyncExternalStore } from 'react';
 import type { ClothingItem } from '../engine/model';
-import { getFlag, getImage, readJsonValue, setFlag, writeJsonValue } from '../data/db';
+import { getFlag, getImage, isFull, readJsonValue, setFlag, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { holdReload } from './reload';
 import { addedHere, askAbout, drawShopPictures, forgetRefusal, isFromHere, olderPieces, setShopOn } from './shop';
@@ -80,6 +80,9 @@ export function stopClearing() {
 }
 /** Its background is taken away later: the model could not be had. */
 export const clearsLater = (imageId: string) => waiting.includes(imageId);
+/** The last one could not be kept: the device is full. */
+export const noRoom = () => full;
+let full = false;
 /** Goes on with what was given up, when the connection is back. */
 export function clearOnReturn(win: Window = window) {
   win.addEventListener('online', () => { if (waiting.length) void start([], false); });
@@ -110,6 +113,7 @@ async function work(): Promise<Job> {
       remember();
       if (cut && (await getImage(id))) { // the item may be gone by now
         await changeCutout(id, cut);
+        full = false;
         forgetRefusal(id);
         job!.made++;
       } else if (photo && !cut) {
@@ -120,7 +124,8 @@ async function work(): Promise<Job> {
       tell();
       void drawShopPictures(); // it need not wait for the others
     }
-  } catch {
+  } catch (e) {
+    full = isFull(e);
     job!.failed = true; // e.g. offline on first use: tried again the next time the app opens
     tries = 0;
     remember();

@@ -3,7 +3,7 @@ import { estimateUndertone, nameOf } from '../../engine/analyzer';
 import { UNDERTONES, UNDERTONE_NAME, UNIT_SYMBOL, type NamedColor, type TemperatureUnit, type Undertone, type UserProfile } from '../../engine/model';
 import { importBackup } from '../../data/backup';
 import { markKept, saveBackupFile } from '../keep';
-import { requestPersistence } from '../../data/db';
+import { DEVICE_FULL, requestPersistence } from '../../data/db';
 import { canCutOut } from '../../image/cutoutClient';
 import { photoPixels } from '../../image/photo';
 import { circleToNormRect, fitImage } from '../../image/skin';
@@ -14,7 +14,7 @@ import { accountsConfigured, useAccount } from '../../sync/account';
 import { appVersion, here, inApp } from '../phone';
 import type { ClothingItem } from '../../engine/model';
 import { setShopOn, shopOn, useDrawing } from '../shop';
-import { clearBackgrounds, drawOlder, keepPhotos, olderOnes, setByItself, stopClearing, useClearing } from '../clear';
+import { clearBackgrounds, drawOlder, keepPhotos, noRoom, olderOnes, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
 import { CUT_FAILED } from './ItemDetail';
@@ -394,7 +394,7 @@ function PicturesCard({ data }: { data: AppData }) {
   const run = async () => {
     setByItself(true);
     const { made, of, failed } = await clearBackgrounds(open);
-    if (failed) toast(made ? `Stopped after ${made}. The others keep their photo.` : CUT_FAILED);
+    if (failed) toast(noRoom() ? DEVICE_FULL : made ? `Stopped after ${made}. The others keep their photo.` : CUT_FAILED);
     else toast(made === of ? 'Done. Check them in your wardrobe.' : `${made} of ${of} done. The others keep their photo.`);
   };
   const undo = async () => {
@@ -439,7 +439,7 @@ function ShopPictures({ items }: { items: ClothingItem[] }) {
       {!acct.user && <button className="btn text self-start" onClick={() => go('account')}>Sign in to use this</button>}
       {on && acct.user && (drawing.left > 0
         ? <p className="row center-v gap12 body-m" role="status"><span className="spinner small" aria-hidden="true" /> Drawing, {drawing.left} to go</p>
-        : drawing.stopped && <p className="body-s muted" role="status">{drawing.stopped === 'today' ? 'That was all for today. The others follow tomorrow.' : "Couldn't reach the service. The app tries again by itself."}</p>)}
+        : drawing.stopped && <p className="body-s muted" role="status">{drawing.stopped === 'today' ? 'That was all for today. The others follow tomorrow.' : drawing.stopped === 'full' ? DEVICE_FULL : "Couldn't reach the service. The app tries again by itself."}</p>)}
       {older.length > 0 && <button className="btn outlined self-start" onClick={() => void drawOlder(older)}><Icon name="sparkle" size={18} /> {older.length === 1 ? 'Also for the piece you had before' : `Also for the ${older.length} pieces you had before`}</button>}
     </div>
   );

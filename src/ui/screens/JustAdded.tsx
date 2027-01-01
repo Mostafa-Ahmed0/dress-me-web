@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { itemSlot, type ClothingItem } from '../../engine/model';
 import { canCutOut } from '../../image/cutoutClient';
 import { accountsConfigured, useAccount } from '../../sync/account';
-import { getFlag, setFlag } from '../../data/db';
+import { DEVICE_FULL, getFlag, isFull, setFlag } from '../../data/db';
 import { forgetAdded, useAdded } from '../added';
-import { clearsLater, drawOlder, olderOnes, useClearing } from '../clear';
+import { clearsLater, drawOlder, noRoom, olderOnes, useClearing } from '../clear';
 import { Icon, Photo } from '../components';
 import { titleOf } from '../format';
 import { allowWhole, drawOne, drawShopPictures, shopMark, shopOn, stopAsking, toAsk, useDrawing, wholeAllowed, type Sent } from '../shop';
@@ -34,6 +34,7 @@ export function JustAdded({ data }: { data: AppData }) {
   if (busy || (drawing.left > 0 && wholeAllowed() && ask)) [status, working] = ['Making the shop picture…', true];
   else if (drawing.left > 0 && drawn.length) [status, working] = ['Making the shop picture. Only the cut-out piece is sent.', true];
   else if (clearing && waiting) [status, working] = ['Taking the background away…', true];
+  else if (waiting && noRoom() || (drawn.length && drawing.stopped === 'full')) status = DEVICE_FULL;
   else if (added.some((i) => clearsLater(i.imageId))) status = 'No connection. The background goes away by itself once it is back.';
   else if (ask) status = `The app couldn't cut ${one ? 'it' : `${open.length === 1 ? 'one piece' : `${open.length} pieces`}`} out. A shop picture needs the whole photo.`;
   else if (wanted && !acct.user) status = 'Sign in, and your clothes get pictures as in a shop by themselves.';
@@ -59,8 +60,8 @@ export function JustAdded({ data }: { data: AppData }) {
       if (outcome === 'refused') toast('The shop picture did not look like your piece. Your own picture stays.');
       if (outcome === 'today') toast('No more shop pictures today. Try again tomorrow.');
       if (always) void drawShopPictures();
-    } catch {
-      toast("Couldn't reach the service for shop pictures. Try again later.");
+    } catch (e) {
+      toast(isFull(e) ? DEVICE_FULL : "Couldn't reach the service for shop pictures. Try again later.");
     }
     setBusy(false);
   };
@@ -104,6 +105,7 @@ function OlderOnes({ items }: { items: ClothingItem[] }) {
     : working && left.length ? `Making the shop pictures, ${left.length} to go. You can go on using the app.`
       : !left.length ? 'The shop pictures are ready.'
         : drawing.stopped === 'today' ? 'That was all for today. The others follow tomorrow.'
+          : drawing.stopped === 'full' || noRoom() ? DEVICE_FULL
           : "Couldn't reach the service. The app tries again by itself.";
   const close = () => {
     setFlag(LATER_KEY, true);

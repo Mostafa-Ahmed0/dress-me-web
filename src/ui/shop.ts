@@ -6,7 +6,7 @@
 // The drawn picture takes the place of the cut-out; the photo is kept, and the cut-out can be made again from it.
 import { useSyncExternalStore } from 'react';
 import type { ClothingItem } from '../engine/model';
-import { allCutouts, allItems, cutoutId, getFlag, getImage, readJsonValue, setFlag, setShopAt, writeJsonValue } from '../data/db';
+import { allCutouts, allItems, checkRoom, cutoutId, getFlag, getImage, isFull, readJsonValue, setFlag, setShopAt, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { accountState, callFunction } from '../sync/account';
 import { holdReload } from './reload';
@@ -86,8 +86,9 @@ export async function shareOldMarks(): Promise<void> {
 }
 
 /** [left]: how many pieces are still to be drawn, [stopped]: why no more are drawn for now. */
-export interface Drawing { left: number; stopped: 'today' | 'failed' | null }
+export interface Drawing { left: number; stopped: 'today' | 'failed' | 'full' | null }
 let now: Drawing = { left: 0, stopped: null };
+export const drawingNow = () => now;
 let version = 0;
 const listeners = new Set<() => void>();
 function tell(change: Partial<Drawing> = {}) {
@@ -147,9 +148,10 @@ export async function whatIsSent(item: ClothingItem): Promise<Sent | null> {
 }
 
 type Outcome = 'made' | 'refused' | 'today' | 'gone';
-/** Throws when the service cannot be reached. */
+/** Throws when the service cannot be reached, or the device is full: then it is not asked, for a picture that cannot be kept costs one of the day's too. */
 async function draw(item: ClothingItem, { picture, whole }: Sent): Promise<Outcome> {
   const id = item.imageId;
+  await checkRoom();
   const form = new FormData();
   const { kind, colour } = lookOf(item);
   form.set('kind', kind);
@@ -220,8 +222,9 @@ async function drawAll(): Promise<void> {
         const picture = await getImage(asked ? item.imageId : cutoutId(item.imageId));
         outcome = picture ? await draw(item, { picture, whole: asked }) : 'gone';
         inRow = 0;
-      } catch {
-        stopped = 'failed';
+      } catch (e) {
+        stopped = isFull(e) ? 'full' : 'failed';
+        if (stopped === 'full') break;
         failures.set(item.imageId, (failures.get(item.imageId) ?? 0) + 1);
         if (++inRow >= DOWN_AFTER) break;
         continue;
@@ -241,7 +244,7 @@ async function drawAll(): Promise<void> {
     running = false;
     release();
     tell({ left: 0, stopped });
-    if (again && stopped !== 'today') void drawShopPictures();
+    if (again && stopped !== 'today' && stopped !== 'full') void drawShopPictures();
   }
 }
 

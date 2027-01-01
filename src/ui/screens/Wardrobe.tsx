@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { FORMALITIES, FORMALITY_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
-import { PROMPT_KEY, changeItems, deleteItems, getFlag, setAway, setStored, setFavorite, setFlag, type Change } from '../../data/db';
+import { DEVICE_FULL, PROMPT_KEY, changeItems, deleteItems, getFlag, setAway, setStored, setFavorite, setFlag, type Change } from '../../data/db';
 import { Chip, Confirm, EmptyState, FilterRow, Icon, ItemThumb, Loading, Sheet, TopBar, useDismiss } from '../components';
 import { CUT_FAILED } from './ItemDetail';
 import { colorSortKey, matchesSearch, warmthLabel } from '../format';
 import { go, toast, useUnsavedWork, type AppData } from '../store';
-import { clearBackgrounds, keepPhotos, openPhotos, setByItself, useClearing } from '../clear';
+import { clearBackgrounds, keepPhotos, noRoom, openPhotos, setByItself, useClearing } from '../clear';
 import { useArriving, usePieces } from '../batch';
 import { canCutOut } from '../../image/cutoutClient';
 import { inApp } from '../phone';
@@ -331,7 +331,7 @@ function ClearCard({ items }: { items: ClothingItem[] }) {
   const start = async () => {
     setByItself(true);
     const { made, failed } = await clearBackgrounds(open);
-    if (failed) toast(CUT_FAILED);
+    if (failed) toast(noRoom() ? DEVICE_FULL : CUT_FAILED);
     else if (made < open.length) toast(`${made} of ${open.length} done. The others keep their photo.`);
   };
   return (

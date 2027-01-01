@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, type Category, type Slot } from '../../engine/model';
-import { getImage } from '../../data/db';
+import { DEVICE_FULL, getImage, isFull } from '../../data/db';
 import { changeDraft, removePieces, savePieces, setKind, setKinds, sortable, useLooking, type Arriving, type Piece } from '../batch';
 import { noteAdded } from '../added';
 import { clearByItself } from '../clear';
@@ -54,8 +54,8 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
         noteAdded(items.map((i) => i.id));
         go('today');
       }
-    } catch {
-      toast("Couldn't save the items. Please try again.");
+    } catch (e) {
+      toast(isFull(e) ? DEVICE_FULL : "Couldn't save the items. Please try again.");
     }
     setSaving(false);
   };

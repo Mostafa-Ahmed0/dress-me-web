@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { CATEGORY, MAX_NOTE, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
-import { deleteItem, getImage, getItem, replacePhoto, setAway, setStored, setNote, setPrice, updateItem } from '../../data/db';
+import { DEVICE_FULL, deleteItem, getImage, getItem, isFull, replacePhoto, setAway, setStored, setNote, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
@@ -290,8 +290,8 @@ function ChangePhotoButton({ id }: { id: number }) {
         else toast("Couldn't find colours in the new photo. The old ones stay.");
       };
       toast('Photo changed. The colours are still the old ones.', { label: 'Use new colours', run: () => void recolour().catch(() => toast("Couldn't update the colours.")) });
-    } catch {
-      toast("Couldn't open that photo. The old one stays.");
+    } catch (e) {
+      toast(isFull(e) ? DEVICE_FULL : "Couldn't open that photo. The old one stays.");
     } finally {
       setBusy(false);
     }
@@ -358,8 +358,8 @@ function ShopPicture({ item }: { item: ClothingItem }) {
       if (outcome === 'made' && !shopOn()) setShopOn(true);
       if (outcome === 'refused') toast('The shop picture did not look like your piece. Your own picture stays.');
       if (outcome === 'today') toast('No more shop pictures today. Try again tomorrow.');
-    } catch {
-      toast("Couldn't reach the service for shop pictures. Try again later.");
+    } catch (e) {
+      toast(isFull(e) ? DEVICE_FULL : "Couldn't reach the service for shop pictures. Try again later.");
     }
     setBusy(false);
   };

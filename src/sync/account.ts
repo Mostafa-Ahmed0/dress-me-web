@@ -6,7 +6,7 @@
 import { appLink, canOpenOutside, inApp, signInOutside, signedInLink } from '../ui/phone';
 import { useSyncExternalStore } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { KEPT_KEY, allItems, clearAll, clearProfile, notify, onChange, profileSyncState, writeJsonValue } from '../data/db';
+import { DEVICE_FULL, KEPT_KEY, allItems, clearAll, clearProfile, isFull, notify, onChange, profileSyncState, writeJsonValue } from '../data/db';
 import { fetchWithTimeout } from '../data/fetch';
 import { runSync } from './engine';
 import { browserLocalSync } from './local';
@@ -267,6 +267,7 @@ export async function startAccount() {
 
 /** A readable message for an error from Supabase or the network. */
 export function friendlyError(e: unknown): string {
+  if (isFull(e)) return DEVICE_FULL;
   const msg = e instanceof Error ? e.message : String(e);
   if (/failed to fetch|networkerror|load failed|network request failed|took too long|timed? ?out/i.test(msg)) {
     return "Couldn't reach the account server. Check your connection and try again.";

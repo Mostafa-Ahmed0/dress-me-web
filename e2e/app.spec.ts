@@ -69,6 +69,16 @@ async function shot(page: Page, name: string) {
   expect(overflow, `${name}: no horizontal scroll at 360px`).toBeLessThanOrEqual(0);
 }
 
+/** Every picture is refused as on a full device, until [full] is false or the page is loaded again. */
+const deviceFull = (page: Page, full: boolean) => page.evaluate((on) => {
+  const store = IDBObjectStore.prototype as IDBObjectStore & { whole?: IDBObjectStore['put'] };
+  const put = (store.whole ??= store.put);
+  store.put = on ? function (this: IDBObjectStore, ...a) {
+    if (this.name === 'images') throw new DOMException('', 'QuotaExceededError');
+    return put.apply(this, a);
+  } : put;
+}, full);
+
 async function nav(page: Page, label: string) {
   // Sub-screens (item, match, add) have no bottom bar: go back up with the Back button first.
   for (let i = 0; i < 5 && !(await page.getByRole('navigation', { name: 'Main' }).isVisible()); i++) {
@@ -352,6 +362,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByTestId('change-photo').setInputFiles(QA('03_tan_chinos_light.png'));
     await page.getByRole('button', { name: 'Use new colours' }).click();
     await expect(page.getByTestId('item-colours')).toContainText('tan');
+    await deviceFull(page, true);
+    await page.getByTestId('change-photo').setInputFiles(QA('07_burgundy_jumper_wood.png'));
+    await expect(page.locator('.snackbar')).toContainText('This device is full.');
+    await deviceFull(page, false);
   });
 
   test('logs what was worn on an earlier day', async () => {
@@ -660,6 +674,21 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('button', { name: 'Edit item' })).toBeVisible();
     await page.goBack(); // nothing unsaved any more: leaves at once
     await expect(page).toHaveURL(/#\/wardrobe$/);
+    // On a full device the answers stay, and it says what to do.
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
+    for (const answer of ['Top', 'T-shirt']) await page.getByRole('button', { name: answer, exact: true }).click();
+    await deviceFull(page, true);
+    await page.getByRole('button', { name: 'Save to wardrobe' }).click();
+    await expect(page.locator('.snackbar')).toHaveText('This device is full. Make some room on it, then try again.');
+    await expect(page.getByRole('button', { name: 'Save to wardrobe' })).toBeEnabled();
+    await deviceFull(page, false);
+    for (const before of ['Which kind of top?', 'What is it?']) {
+      await page.goBack();
+      await expect(page.getByRole('heading', { name: before })).toBeVisible();
+    }
+    await page.goBack();
+    await ask.getByRole('button', { name: 'Discard' }).click();
     // A photo not saved yet: Back asks before dropping it.
     await page.getByRole('button', { name: 'Add item' }).click();
     await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));

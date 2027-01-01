@@ -359,6 +359,16 @@ export async function setCutout(imageId: string, cut: Blob | null): Promise<void
   notify();
 }
 
+/** The browser has no room left for what was to be stored. */
+export const isFull = (e: unknown) => (e as Error | null)?.name === 'QuotaExceededError';
+export const DEVICE_FULL = 'This device is full. Make some room on it, then try again.';
+/** Throws if a picture could not be stored now. Told by storing one: what the browser says about its room is only a guess. */
+export async function checkRoom(): Promise<void> {
+  const d = await db();
+  await d.put('images', { id: 'room', bytes: new Uint8Array(500_000).map((_, i) => i * 7919 >> 5).buffer, type: '' });
+  await d.delete('images', 'room');
+}
+
 // ---------------------------------------------------------------- outfits
 
 export async function allSavedOutfits(): Promise<SavedOutfit[]> {

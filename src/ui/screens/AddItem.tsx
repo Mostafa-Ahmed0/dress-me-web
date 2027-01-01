@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addItem, getItem } from '../../data/db';
+import { DEVICE_FULL, addItem, getItem, isFull } from '../../data/db';
 import type { ClothingItem } from '../../engine/model';
 import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
@@ -179,9 +179,9 @@ function AddOne({ onMany, wish = false, photo: given, like }: { onMany: (files: 
       if (wish) return goInstead(`item/${id}`); // Back leads to the wish list
       noteAdded([id]);
       goInstead('today');
-    } catch {
+    } catch (e) {
       setStage('review');
-      toast("Couldn't save the item. Please try again.");
+      toast(isFull(e) ? DEVICE_FULL : "Couldn't save the item. Please try again.");
     }
   };
 

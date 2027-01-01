@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { newItem, type Category } from '../src/engine/model';
 import * as D from '../src/data/db';
-import { addedHere, drawShopPictures, shopMark, drawOnReturn } from '../src/ui/shop';
+import { addedHere, drawOne, drawShopPictures, drawingNow, shopMark, drawOnReturn } from '../src/ui/shop';
 
 const service = vi.hoisted(() => ({ asked: [] as string[], fails: (_: string): boolean => false }));
 vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, cutOut: async () => new Blob(['cut']) }));
@@ -109,4 +109,26 @@ it('two open windows do not both draw the same piece', async () => {
   const other = await import('../src/ui/shop');
   await Promise.all([drawShopPictures(), other.drawShopPictures()]);
   expect(service.asked.sort()).toEqual(['jeans', 'sweater']);
+});
+
+it('on a full device the service is not asked: the picture could not be kept, and would cost one of the day', async () => {
+  await add('SWEATER', 'JEANS');
+  const put = IDBObjectStore.prototype.put;
+  let full = true;
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...a: Parameters<typeof put>) {
+    if (full && this.name === 'images') throw new DOMException('', 'QuotaExceededError');
+    return put.apply(this, a);
+  });
+  await drawShopPictures();
+  expect(service.asked).toEqual([]);
+  expect(drawingNow().stopped).toBe('full');
+  const [item] = await D.allItems();
+  await expect(drawOne(item, { picture: new Blob(['cut']), whole: false })).rejects.toSatisfy(D.isFull);
+  // With room again they are made, and nothing of the trial is left behind.
+  full = false;
+  await drawShopPictures();
+  expect(await made()).toEqual(['JEANS', 'SWEATER']);
+  expect((await D.photoSizes()).size).toBeLessThanOrEqual(3);
+  expect([...(await D.photoSizes()).values()].flat()).toHaveLength(4);
+  vi.restoreAllMocks();
 });
