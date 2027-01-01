@@ -1,0 +1,33 @@
+// What can be said about shop-style pictures without drawing one (see shop.ts).
+import { nameOf } from '../engine/analyzer';
+import { shortName, type ClothingItem } from '../engine/model';
+
+/** 'own': the user went back to the photo. 'refused': the service would not, or the answer was no good. */
+export type Mark = 'made' | 'own' | 'refused';
+export type Marks = Record<string, Mark | undefined>;
+
+/** The next piece to draw: one without its background that has neither been drawn nor left alone. */
+export const nextToDraw = (items: ClothingItem[], hasCutout: (imageId: string) => boolean, marks: Marks) => items.find((i) => hasCutout(i.imageId) && !marks[i.imageId]);
+
+/** The piece in a few plain words. Colours drift without them. */
+export function lookOf(item: ClothingItem): { kind: string; colour: string } {
+  const names = [...new Set(item.colors.filter((c, i) => i === 0 || c.proportion >= 0.15).map((c) => nameOf(c.argb)))].slice(0, 2);
+  return { kind: shortName(item.category), colour: names.join(' and ') || 'multicoloured' };
+}
+
+export interface Look { l: number; a: number; b: number }
+/** CIELAB (D65), on which the limits below were measured; the engine's own colours are in OKLab. */
+export function cielab(r: number, g: number, b: number): Look {
+  const [x, y, z] = [r, g, b].map((v) => (v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const [X, Y, Z] = [f((0.4124 * x + 0.3576 * y + 0.1805 * z) / 0.9505), f(0.2126 * x + 0.7152 * y + 0.0722 * z), f((0.0193 * x + 0.1192 * y + 0.9505 * z) / 1.089)];
+  return { l: 116 * Y - 16, a: 500 * (X - Y), b: 200 * (Y - Z) };
+}
+/**
+ * Whether a drawn piece still has the colour of the [own] one, on average. In a shop's light things are brighter, but a
+ * dark piece that is much brighter has lost its colour.
+ */
+export function sameLook(own: Look, drawn: Look): boolean {
+  const brighter = drawn.l - own.l;
+  return Math.hypot(drawn.a - own.a, drawn.b - own.b) <= 20 && brighter >= -25 && brighter <= (own.l < 45 ? 14 : 30);
+}

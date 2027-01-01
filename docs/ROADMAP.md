@@ -58,6 +58,9 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Signing in with Google** goes back to where it began (`src/sync/wayBack.ts`), so Back no longer leads into Google's pages (reported by the user).
 
 - **Clothes that come from the account** lose their backgrounds by themselves too, on each device.
+- **Shop-style pictures** (`src/ui/shop.ts`, `supabase/functions/shop-photo`): an image model redraws a piece as in an online
+  shop, for those who switch it on. Only the cut-out is sent. Tried on ten sample photos: nine came out well; the service
+  refuses some brand logos, and such pieces keep their own picture. Each device makes its own; sharing them is a later step.
 
 ## Next
 

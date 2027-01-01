@@ -17,6 +17,8 @@ class FakeSupabase {
   photos = new Set<string>();
   deleted = false;
   down = false;
+  /** What is asked of the shop-style pictures, and what comes back: a file, or why not. */
+  shop = { asked: [] as string[], answer: '08_grey_tee_light.png' };
   private clock = 0;
 
   session() {
@@ -51,6 +53,11 @@ class FakeSupabase {
       this.deleted = true;
       this.tables.forEach((t) => t.clear());
       return route.fulfill({ status: 204, headers: CORS });
+    }
+    if (path === '/functions/v1/shop-photo') {
+      this.shop.asked.push(`${req.headers().authorization?.slice(0, 7)} ${req.postDataBuffer()!.toString('latin1')}`);
+      const a = this.shop.answer;
+      return a.endsWith('.png') ? route.fulfill({ headers: { ...CORS, 'content-type': 'image/jpeg' }, body: readFileSync(QA(a)) }) : send({ why: a }, a === 'today' ? 429 : 422);
     }
     const table = this.tables.get(path.replace('/rest/v1/', ''));
     if (table && req.method() === 'POST') {
@@ -178,6 +185,48 @@ test.describe.serial('Accounts and sync', () => {
     }
     // What came from the other device stands free too, without anyone asking for it.
     for (const p of [one, two]) await expect(p.locator('.thumb .cutout img')).toHaveCount(2, { timeout: 60_000 });
+  });
+
+  test('shop-style pictures: only when asked for, of the piece without the room, and with a way back', async () => {
+    test.slow();
+    await go(one, 'wardrobe');
+    await expect.poll(() => one.locator('.grid .cutout img').count(), { timeout: 60_000 }).toBeGreaterThan(0);
+    expect(server.shop.asked).toHaveLength(0);
+    await go(one, 'profile');
+    const on = one.getByRole('switch', { name: /Shop-style pictures/ });
+    await expect(one.getByText(/sent to Cloudflare/)).toBeVisible(); // said before, not after
+    await on.check();
+    await expect(one.getByText(/Drawing, \d/)).toBeVisible();
+    await expect.poll(() => server.shop.asked.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect(one.getByText(/Drawing, \d/)).toHaveCount(0, { timeout: 60_000 });
+    const sent = server.shop.asked[0];
+    expect(sent.startsWith('Bearer ')).toBe(true);
+    expect(sent).toContain('t-shirt');
+    expect(sent.length).toBeLessThan(600_000);
+    const asked = server.shop.asked.length;
+
+    await go(one, 'wardrobe');
+    await one.locator('.grid .thumb').first().click();
+    await expect(one.getByRole('button', { name: 'Use my own photo' })).toBeVisible();
+    await one.getByRole('button', { name: 'Use my own photo' }).click();
+    const again = one.getByRole('button', { name: 'Make a shop picture' });
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    await one.reload(); // is not made again behind one's back
+    await expect(again).toBeVisible();
+    await one.waitForTimeout(1500);
+    expect(server.shop.asked).toHaveLength(asked);
+
+    server.shop.answer = '07_burgundy_jumper_wood.png';
+    await again.click();
+    await expect(one.locator('.snackbar')).toContainText('did not look like your piece', { timeout: 30_000 });
+    server.shop.answer = 'today';
+    await again.click();
+    await expect(one.locator('.snackbar')).toContainText('No more shop pictures today');
+    server.shop.answer = '08_grey_tee_light.png';
+    await again.click();
+    await expect(one.getByRole('button', { name: 'Use my own photo' })).toBeVisible({ timeout: 30_000 });
+    await go(one, 'profile');
+    await on.uncheck();
   });
 
   test('a change made offline is uploaded by itself when back online', async () => {

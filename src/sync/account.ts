@@ -383,3 +383,10 @@ export async function deleteAccount(keepOnDevice: boolean) {
   set({ user: null, status: 'idle', lastSync: null, error: null });
   location.reload();
 }
+
+/** Calls one of the server's functions for the signed-in user. */
+export async function callFunction(name: string, body: FormData): Promise<Response> {
+  const { data } = await (await client()).auth.getSession();
+  if (!data.session) throw new Error('Not signed in');
+  return fetchWithTimeout(`${URL_}/functions/v1/${name}`, { method: 'POST', headers: { authorization: `Bearer ${data.session.access_token}`, apikey: KEY! }, body }, REQUEST_TIMEOUT_MS);
+}

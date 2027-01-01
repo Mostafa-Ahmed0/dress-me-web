@@ -10,6 +10,8 @@ import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, 
 import { warmthLabel } from '../format';
 import { clearByItself, keepPhotos } from '../clear';
 import { useTint } from '../motion';
+import { useAccount } from '../../sync/account';
+import { backToPhoto, drawOne, drawShopPictures, forgetShopPicture, shopMark, shopOn, useDrawing } from '../shop';
 import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, type ItemDraft } from '../draft';
 import { ReviewForm, colourAt } from './ReviewForm';
@@ -139,6 +141,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
             </section>
             <div className="actions">
               <CutOutButton key={item.imageId} imageId={item.imageId} />
+              <ShopPictureButton key={`shop-${item.imageId}`} item={item} />
               <ChangePhotoButton id={item.id} />
             </div>
             <button className="btn danger" onClick={() => setConfirmDelete(true)}>Delete item</button>
@@ -225,6 +228,35 @@ function ChangePhotoButton({ id }: { id: number }) {
   );
 }
 
+/** For pieces without their background: the picture as in an online shop, or back from it. */
+function ShopPictureButton({ item }: { item: ClothingItem }) {
+  const [busy, setBusy] = useState(false);
+  const acct = useAccount();
+  const drawing = useDrawing();
+  if (!hasCutout(item.imageId)) return null;
+  const made = shopMark(item.imageId) === 'made';
+  if (!made && (!shopOn() || !acct.user)) return null;
+  const change = async () => {
+    setBusy(true);
+    try {
+      if (made) await backToPhoto(item);
+      else {
+        const outcome = await drawOne(item);
+        if (outcome === 'refused') toast('The shop picture did not look like your piece. Your own photo stays.');
+        if (outcome === 'today') toast('No more shop pictures today. Try again tomorrow.');
+      }
+    } catch {
+      toast(made ? "Couldn't change the picture." : "Couldn't reach the service for shop pictures. Try again later.");
+    }
+    setBusy(false);
+  };
+  return (
+    <button className="btn action" onClick={() => void change()} disabled={busy || drawing.left > 0}>
+      {busy ? <span className="spinner small" aria-hidden="true" /> : <Icon name={made ? 'back' : 'sparkle'} size={18} />} {made ? 'Use my own photo' : busy ? 'Drawing…' : 'Make a shop picture'}
+    </button>
+  );
+}
+
 /** Offers the garment without its background; the photo stays, and the user decides which one to see. */
 function CutOutButton({ imageId }: { imageId: string }) {
   const [busy, setBusy] = useState(false);
@@ -253,7 +285,8 @@ function CutOutButton({ imageId }: { imageId: string }) {
     }
   };
   const keep = () => {
-    changeCutout(imageId, cut!.blob).catch(() => toast("Couldn't save the picture. The device may be full."));
+    forgetShopPicture(imageId);
+    changeCutout(imageId, cut!.blob).then(drawShopPictures).catch(() => toast("Couldn't save the picture. The device may be full."));
     setCut(null);
   };
   return (

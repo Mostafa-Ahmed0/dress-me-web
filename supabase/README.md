@@ -43,6 +43,15 @@ without the two settings below simply has no sign-in.
      Locally: copy `.env.example` to `.env.local`.
    - Android: see the Android README, "Accounts and sync".
 
+## Shop-style pictures (optional)
+
+`functions/shop-photo` has a garment redrawn by FLUX.2 klein 4B (Apache-2.0) on Cloudflare Workers AI. Its free plan is enough for about 80 pictures a day for everyone together; `take_shop_photo()` allows each account 60.
+
+1. In Cloudflare, create an API token that may only use *Workers AI*.
+2. Save it in Supabase under Edge Functions → Secrets as `CLOUDFLARE_AI_TOKEN`. It belongs nowhere else.
+3. Create `functions/shop-photo/account.ts` with `export const ACCOUNT = '<your Cloudflare account id>';` (ignored by git).
+4. Apply the migrations, then `supabase functions deploy shop-photo --no-verify-jwt`. The function checks the account itself, through the database.
+
 ## Testing the SQL locally
 
 Needs PostgreSQL's `initdb`, `pg_ctl` and `psql` on PATH (no Docker needed):

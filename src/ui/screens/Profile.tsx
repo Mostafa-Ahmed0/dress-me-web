@@ -12,6 +12,7 @@ import { Confirm, Icon, InstallCard, Loading, Segmented, Sheet, Swatch, TopBar }
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
 import { accountsConfigured, useAccount } from '../../sync/account';
 import { appVersion, here, inApp } from '../phone';
+import { setShopOn, shopOn, useDrawing } from '../shop';
 import { clearBackgrounds, keepPhotos, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
@@ -401,7 +402,7 @@ function PicturesCard({ data }: { data: AppData }) {
     for (const i of data.items) if (hasCutout(i.imageId)) await changeCutout(i.imageId, null);
   };
   return (
-    <Section title="Pictures" subtitle="Show your clothes without the background. It happens on this device, for this device only: photos are not sent anywhere, and they are kept.">
+    <Section title="Pictures" subtitle="Show your clothes without the background. It happens on this device, for this device only, and your photos are kept.">
       {job ? (
         <div className="row center-v gap12">
           <span className="spinner small" aria-hidden="true" />
@@ -415,7 +416,29 @@ function PicturesCard({ data }: { data: AppData }) {
         </div>
       )}
       <p className="body-s muted">The first time, about 8 MB are downloaded. Clothes laid flat on a plain background work best.</p>
+      {accountsConfigured && <ShopPictures />}
     </Section>
+  );
+}
+
+function ShopPictures() {
+  const acct = useAccount();
+  const drawing = useDrawing();
+  const on = shopOn();
+  return (
+    <div className="col gap8 shop-pictures">
+      <label className="switch-row">
+        <span className="col grow">
+          <span className="title-s">Shop-style pictures</span>
+          <span className="body-s muted">An AI redraws each piece as in an online shop. Only the piece is sent to Cloudflare, without the room around it. Small details can come out wrong. Your own photo is kept.</span>
+        </span>
+        <input type="checkbox" role="switch" checked={on} disabled={!acct.user && !on} onChange={(e) => setShopOn(e.target.checked)} />
+      </label>
+      {!acct.user && <button className="btn text self-start" onClick={() => go('account')}>Sign in to use this</button>}
+      {on && acct.user && (drawing.left > 0
+        ? <p className="row center-v gap12 body-m" role="status"><span className="spinner small" aria-hidden="true" /> Drawing, {drawing.left} to go</p>
+        : drawing.stopped && <p className="body-s muted" role="status">{drawing.stopped === 'today' ? 'That was all for today. The others follow when you open the app tomorrow.' : "Couldn't reach the service. It goes on the next time you open the app."}</p>)}
+    </div>
   );
 }
 

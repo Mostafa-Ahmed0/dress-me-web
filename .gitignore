@@ -16,3 +16,4 @@ qa/realphotos-report.*
 # Local Supabase settings (see .env.example)
 .env.local
 .env.*.local
+supabase/functions/shop-photo/account.ts

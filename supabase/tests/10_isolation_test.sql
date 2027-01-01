@@ -111,6 +111,32 @@ insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0
 reset role;
 select pg_temp.expect(true, 'another account is not affected by that limit');
 
+-- Shop-style pictures: counted for each account on its own, with an end to each day.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect((select bool_and(public.take_shop_photo()) from generate_series(1, 60)), 'an account gets its pictures of the day');
+select pg_temp.expect(not public.take_shop_photo(), 'and no more than that');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect(public.take_shop_photo(), 'which takes nothing from another account');
+do $$ begin
+  perform count(*) from private.shop_photo_uses;
+  raise exception 'FAILED: the counts can be read';
+exception when insufficient_privilege then raise notice 'ok - the counts cannot be read or changed directly';
+end $$;
+reset role;
+update private.shop_photo_uses set day = day - 1;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect(public.take_shop_photo(), 'the next day starts anew');
+reset role;
+select pg_temp.expect((select count(*) from private.shop_photo_uses where user_id = '00000000-0000-0000-0000-00000000000a') = 1, 'and the day before is forgotten');
+select pg_temp.as_user(null);
+do $$ begin
+  perform public.take_shop_photo();
+  raise exception 'FAILED: a picture without an account';
+exception when insufficient_privilege then raise notice 'ok - no pictures without an account';
+end $$;
+reset role;
+
 -- Delete account removes everything of A's and nothing of B's.
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.delete_account();
@@ -130,4 +156,3 @@ exception when insufficient_privilege then null;
 end $$;
 reset role;
 \echo ALL SUPABASE TESTS PASSED
-

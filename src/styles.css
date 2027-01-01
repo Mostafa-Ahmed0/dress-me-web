@@ -491,6 +491,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .form .menu { left: 0; right: auto; }
 .menu button { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--r-s); background: transparent; cursor: pointer; text-align: left; }
 .menu button:hover { background: var(--sunk); }
+.shop-pictures { border-top: 1px solid var(--line); padding-top: 12px; }
 /* The questions about a new piece, one on each screen */
 .add-steps { display: flex; flex-direction: column; gap: 16px; overflow-x: clip; }
 .add-steps .pick-photo { height: min(300px, 26vh); }
