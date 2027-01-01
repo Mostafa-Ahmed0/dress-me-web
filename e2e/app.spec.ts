@@ -323,14 +323,14 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('button', { name: 'Pick what you wore' })).toBeDisabled();
     await sheet.getByRole('button', { name: 'Jeans' }).click();
-    await sheet.getByRole('button', { name: 'Shirt (button-up)' }).click();
+    await sheet.getByRole('button', { name: 'White shirt' }).click();
     await shot(page, '22_log_past_day');
     await sheet.getByRole('button', { name: 'Log 2 pieces' }).click();
     await expect(page.getByRole('button', { name: /10.*, 1 outfit$/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Most worn' })).toBeVisible();
     // With a price, a piece tells what it costs each time it is worn.
     await expect(page.getByRole('heading', { name: 'Best value' })).toHaveCount(0);
-    await page.locator('.list-row', { hasText: /^Jeans1×$/ }).click();
+    await page.locator('.list-row', { hasText: /jeans1×$/ }).click();
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     const price = page.getByRole('dialog', { name: 'What did it cost?' });
     await price.getByLabel('Price').fill('a lot');
@@ -372,7 +372,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const card = page.locator('.outfit-card');
     const piece = (name: string) => page.locator('.pick-grid').getByRole('button', { name });
     await expect(page.getByRole('button', { name: 'Pick at least 2 pieces' })).toBeDisabled();
-    await piece('Shirt (button-up)').click();
+    await piece('White shirt').click();
     await piece('Jeans').click();
     await expect(card).toContainText('Missing shoes');
     await piece('Chinos').click(); // swaps the jeans
@@ -617,7 +617,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByText("You don't have enough tops", { exact: false })).toBeVisible(); // there is only one shirt
     await page.evaluate(() => Object.assign(navigator, { share: async (d: ShareData) => void Object.assign(window, { shared: d.text }) }));
     await page.getByRole('button', { name: 'Share packing list' }).click();
-    expect(await page.evaluate(() => (window as unknown as { shared: string }).shared)).toMatch(/^Packing for London.*\n☐ .*Shirt/s);
+    expect(await page.evaluate(() => (window as unknown as { shared: string }).shared)).toMatch(/^Packing for London.*\n☐ .*shirt/si);
     await shot(page, '21_trip');
   });
 

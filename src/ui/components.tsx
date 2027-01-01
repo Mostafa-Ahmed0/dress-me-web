@@ -220,7 +220,7 @@ export function PickGrid({ items, picked, onPick }: { items: ClothingItem[]; pic
           const on = picked.includes(i.id);
           return (
             <li key={i.id}>
-              <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} aria-label={[displayName(i), i.colors.length && nameOf(i.colors[0].argb)].filter(Boolean).join(', ')} onClick={() => onPick(i)}>
+              <button className={'pick-item' + (on ? ' on' : '')} aria-pressed={on} aria-label={[titleOf(i), i.name?.trim() && i.colors.length && nameOf(i.colors[0].argb)].filter(Boolean).join(', ')} onClick={() => onPick(i)}>
                 <Photo imageId={i.imageId} alt="" />
                 <span className="label-s">{titleOf(i)}</span>
                 {on && <span className="pick-check"><Icon name="check" size={16} /></span>}
