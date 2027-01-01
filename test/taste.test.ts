@@ -80,6 +80,8 @@ describe('what the thumbs taught', () => {
       rated(false, [redTee, jeans, shoes]), rated(false, [redTee, tanChinos, shoes]), rated(false, [redTee, jeans]),
     ]);
     expect(r.more).toContain('navy with camel');
+    const loafers = piece(8, 'LOAFERS', NAVY);
+    expect(learned([...items, loafers], [1, 2, 3].map(() => rated(true, [navyTee, tanChinos, loafers]))).more).toContain('navy loafers');
     expect(r.less.some((x) => /red/.test(x))).toBe(true);
   });
 });

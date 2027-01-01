@@ -3,10 +3,10 @@ import { isComplete, makeOutfit, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, OutfitCard, Photo, Skeleton, Tile, TopBar } from '../components';
-import { orderedItems, titleOf } from '../format';
+import { titleOf } from '../format';
 import { go, toast, useAsync, type AppData } from '../store';
 import { addDays, daysLogged, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
-import { WEEK_DAYS, loadWeek } from '../week';
+import { WEEK_DAYS, atAGlance, loadWeek, onDay } from '../week';
 
 export function PlanScreen({ data }: { data: AppData }) {
   const weather = data.weather.override ?? data.weather.fetched;
@@ -61,11 +61,9 @@ export function PlanScreen({ data }: { data: AppData }) {
 function MyWeek({ data }: { data: AppData }) {
   const today = localDay();
   const { days } = loadWeek();
-  const byId = new Map(data.items.map((i) => [i.id, i]));
   const week = Array.from({ length: WEEK_DAYS }, (_, n) => {
     const date = addDays(today, n);
-    const items = (days[date]?.itemIds ?? []).map((id) => byId.get(id)).filter((i) => i != null);
-    return { date, items: items.length ? orderedItems(makeOutfit(items)).slice(0, 2) : [] };
+    return { date, items: atAGlance(onDay(date, days, data.wears, data.items)) };
   });
   const planned = week.filter((d) => d.items.length).length;
   return (

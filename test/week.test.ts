@@ -1,7 +1,7 @@
 // Planning a week: variety between days, choices that stay, and what the user turned down.
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
-import { wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
+import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
@@ -16,6 +16,26 @@ const day = (i: number, o: Partial<WeekDay> = {}): WeekDay => ({ date: dates[i],
 const plan = (days: WeekDay[], wears: { date: string; itemIds: number[] }[] = []) =>
   chooseWeek(days, { items, ratings: [], wears: wears.map((w, i) => ({ ...w, id: i, createdAt: 0 })) });
 const tops = (p: (Outfit | null)[]) => p.map((o) => o?.items[0].id);
+
+describe('a day at a glance', () => {
+  const [puffer, jumper, dress, scarf] = [piece('PUFFER'), piece('SWEATER'), piece('DRESS'), piece('SCARF')];
+  const shown = (...of: ClothingItem[]) => atAGlance(of).map((i) => i.category);
+  it('shows what tells the days apart, not the coat they share', () => {
+    expect(shown(puffer, scarf, t1, b1, shoes)).toEqual(['T_SHIRT', 'JEANS']);
+    expect(shown(puffer, shoes, b1, jumper, t1)).toEqual(['SWEATER', 'JEANS']);
+    expect(shown(puffer, shoes, dress)).toEqual(['DRESS', 'PUFFER']);
+    expect(shown(shoes, dress)).toEqual(['DRESS', 'SNEAKERS']);
+  });
+  it('shows what was worn instead of what was planned', () => {
+    const days = { [dates[0]]: { itemIds: [t1.id, b1.id, shoes.id] }, [dates[1]]: { itemIds: [t2.id, b2.id, shoes.id, 999] } };
+    const wears = [{ id: 1, date: dates[0], itemIds: [t3.id, b2.id, shoes.id], createdAt: 0 }, { id: 2, date: dates[2], itemIds: [t1.id, b2.id, shoes.id], createdAt: 0 }];
+    expect(dates.map((d) => onDay(d, days, wears, items).map((i) => i.id))).toEqual([[t3.id, b2.id, shoes.id], [t2.id, b2.id, shoes.id], [t1.id, b2.id, shoes.id], []]);
+  });
+  it('shows what there is of an outfit that lost pieces', () => {
+    expect(shown(shoes)).toEqual(['SNEAKERS']);
+    expect(shown()).toEqual([]);
+  });
+});
 
 describe('planning a week', () => {
   it('does not repeat a top while another good one is free', () => {

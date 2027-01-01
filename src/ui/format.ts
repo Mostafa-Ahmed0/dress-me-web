@@ -115,6 +115,8 @@ export const titleOf = (i: ClothingItem): string => i.name?.trim() || capFirst([
 /** The kind alone, for small labels: "Shirt" rather than "Shirt (button-up)". */
 export const kindLabel = (c: Category): string => capFirst(shortName(c));
 
-/** The reasons without the one that only repeats the colours the "all-neutral palette" has just named. */
-export const plainReasons = (reasons: ScoreReason[]): ScoreReason[] =>
-  reasons.some((r) => r.text.startsWith('An all-neutral palette of ')) ? reasons.filter((r) => !r.text.startsWith('Keeps to a simple palette of ')) : reasons;
+/** The reasons without those that only repeat something: the colours the "all-neutral palette" has just named, and what is missing. */
+export function plainReasons(all: ScoreReason[]): ScoreReason[] {
+  const reasons = all.filter((r) => !/^Needs .* to be wearable$/.test(r.text)); // the screens say what is missing above them
+  return reasons.some((r) => r.text.startsWith('An all-neutral palette of ')) ? reasons.filter((r) => !r.text.startsWith('Keeps to a simple palette of ')) : reasons;
+}

@@ -27,6 +27,20 @@ export function wornOutfit(wears: WearEntry[], items: ClothingItem[], date: stri
   return null;
 }
 
+/** What a day has: the outfit worn, or else what was planned and is still there. */
+export function onDay(date: string, planned: Record<string, { itemIds: number[] }>, wears: WearEntry[], items: ClothingItem[]): ClothingItem[] {
+  return wornOutfit(wears, items, date) ?? (planned[date]?.itemIds ?? []).map((id) => items.find((i) => i.id === id)).filter((i) => i != null);
+}
+
+/** The two pieces that tell an outfit from the next day's; the coat and the shoes are often the same. */
+export function atAGlance(outfit: ClothingItem[]): ClothingItem[] {
+  const of = (...slots: Slot[]) => slots.map((s) => outfit.find((i) => itemSlot(i) === s)).find((i) => i != null);
+  const main = of('ONE_PIECE', 'MID_LAYER', 'TOP');
+  const second = main && itemSlot(main) === 'ONE_PIECE' ? of('MID_LAYER', 'OUTERWEAR', 'SHOES') : of('BOTTOM', 'OUTERWEAR', 'SHOES');
+  const two = [main, second].filter((i) => i != null);
+  return two.length ? two : outfit.slice(0, 2);
+}
+
 export interface WeekDay {
   date: string;
   occasion: Formality | null;

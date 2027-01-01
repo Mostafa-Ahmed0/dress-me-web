@@ -54,6 +54,8 @@ describe('words on small labels and cards', () => {
     const casual = { text: 'Everything is casual', impact: 'NEUTRAL' as const };
     expect(plainReasons([neutral, simple, casual])).toEqual([neutral, casual]);
     expect(plainReasons([simple, casual])).toEqual([simple, casual]);
+    // What is missing is said above the reasons already.
+    expect(plainReasons([{ text: 'Needs shoes to be wearable', impact: 'NEGATIVE' }, casual])).toEqual([casual]);
   });
 });
 

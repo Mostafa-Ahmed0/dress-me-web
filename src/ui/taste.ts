@@ -2,7 +2,7 @@
 // (they match the Android app); only the order of the suggestions changes.
 import { clash } from '../engine/clash';
 import { nameOf } from '../engine/analyzer';
-import { displayName, dominantColor, idsKey, itemSlot, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot } from '../engine/model';
+import { displayName, dominantColor, idsKey, itemSlot, outfitKey, shortName, type ClothingItem, type Formality, type Outfit, type Rating, type Slot } from '../engine/model';
 
 /** The most points that thumbs on one piece can add or take, by how much of the look it makes. */
 const PIECE_POINTS: Record<Slot, number> = { TOP: 9, ONE_PIECE: 12, MID_LAYER: 8, BOTTOM: 8, OUTERWEAR: 6, SHOES: 5, ACCESSORY: 2 };
@@ -91,7 +91,7 @@ export function learned(items: ClothingItem[], ratings: Rating[]): { more: strin
   for (const i of items) {
     const v = pieces.get(i.id);
     const c = dominantColor(i);
-    if (v) all.push([i.name?.trim() ? displayName(i) : `${c == null ? '' : nameOf(c) + ' '}${displayName(i).toLowerCase()}`, lean(v)]);
+    if (v) all.push([i.name?.trim() ? displayName(i) : `${c == null ? '' : nameOf(c) + ' '}${shortName(i.category)}`, lean(v)]);
   }
   const pick = (sign: 1 | -1) => [...new Set(all.filter(([, l]) => l * sign >= CLEAR_LEAN).sort((a, b) => (b[1] - a[1]) * sign).map(([name]) => name))].slice(0, MOST_NAMED);
   return { more: pick(1), less: pick(-1) };
