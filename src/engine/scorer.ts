@@ -2,7 +2,7 @@
 import * as A from './analyzer';
 import { familyPenalty, hueFamilies, isNeutralLab, lab, labDistance, pair, separation, temperature, distance } from './color';
 import {
-  CATEGORY, FORMALITY_NAME, SEASON_NAME, SEASONS, capFirst, dominantColor, formalityLevel, fround, isBusy, itemSlot, shortName,
+  CATEGORY, FORMALITY_NAME, SEASON_NAME, SEASONS, capFirst, dominantColor, formalityLevel, fround, isBusy, isTopOf, itemSlot, shortName, wornAlone,
   type Category, type ClothingItem, type Formality, type OutfitScore, type ReasonImpact, type ScoreReason, type Slot,
   type Undertone, type UserProfile, type WeatherSnapshot,
 } from './model';
@@ -12,6 +12,8 @@ export interface MatchContext {
   profile: UserProfile;
   weather: WeatherSnapshot | null;
   targetFormality: Formality | null;
+  /** Also suggest jumpers and hoodies without a top under them. Web only: the Android app does not. */
+  jumperAlone?: boolean;
 }
 
 export interface Components {
@@ -38,7 +40,7 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 
 export function isCompleteItems(items: ClothingItem[]): boolean {
   const slots = new Set(items.map(itemSlot));
-  const body = slots.has('ONE_PIECE') || (slots.has('TOP') && slots.has('BOTTOM'));
+  const body = slots.has('ONE_PIECE') || ((slots.has('TOP') || items.some(wornAlone)) && slots.has('BOTTOM'));
   return body && slots.has('SHOES');
 }
 
@@ -452,7 +454,7 @@ export class ReasonWriter {
     const slots = new Set(this.items.map(itemSlot));
     const missing: string[] = [];
     if (!slots.has('ONE_PIECE')) {
-      if (!slots.has('TOP')) missing.push('a top');
+      if (!slots.has('TOP') && !this.items.some(wornAlone)) missing.push('a top');
       if (!slots.has('BOTTOM')) missing.push('a bottom');
     }
     if (!slots.has('SHOES')) missing.push('shoes');
@@ -640,7 +642,7 @@ export class ReasonWriter {
         this.add(`Light and breathable for ${temp}`, 'POSITIVE', 6.5);
       }
     } else if (needs.band === Band.MILD) {
-      const layer = outer ?? mid;
+      const layer = outer ?? (mid && !isTopOf(mid, items) ? mid : undefined);
       if (warmthDiff < -3) this.add(`Could feel cool at ${temp}; a light layer would help`, 'NEGATIVE', 6.0);
       else if (warmthDiff > 5) this.add(`Likely too warm for a mild ${temp}`, 'NEGATIVE', 6.0);
       else if (layer) this.add(`The ${this.label(layer)} is an easy layer for ${temp}`, 'POSITIVE', 5.5);

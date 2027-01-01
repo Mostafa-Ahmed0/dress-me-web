@@ -109,6 +109,9 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Deleting offers "Put it away" too**, on the item page and for several: what is only no longer worn keeps its history.
 - **"What if I bought…" in plain words:** "+2, score 87" instead of "+2 ø 87".
 - **A shop picture is made once:** two devices or two windows of one account no longer both draw the same new piece (`addedHere`, `inTurn` in `src/ui/shop.ts`); the device it came from goes first, the others step in after an hour.
+- **A jumper or hoodie is a top too** (`wornAlone` in `src/engine/model.ts`): jumper, jeans and trainers were "missing a top", and who owns five jumpers and one T-shirt got that T-shirt every day.
+  Web only, behind `jumperAlone` in the search; what the Android app suggests is scored as before (parity tests). A cardigan or blazer still needs something under it.
+- **What is missing for a first outfit** is named from what there is ("Add a bottom, for example jeans or a skirt."), not always as the whole list (`stillNeeded`).
 
 ## Next
 

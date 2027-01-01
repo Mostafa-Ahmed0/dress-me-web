@@ -5,7 +5,7 @@ import { localDay, toggleWornToday, wornOn } from '../wear';
 import { pool, rank, thumbs } from '../rank';
 import { engine } from '../../worker/client';
 import { ColorBar, EmptyState, GapSummary, Icon, InfoCard, ItemThumb, Loading, OutfitCard, Skeleton, TopBar } from '../components';
-import { temperature, titleOf } from '../format';
+import { stillNeeded, temperature, titleOf } from '../format';
 import { useTint } from '../motion';
 import { back, go, toast, useAsync, type AppData } from '../store';
 
@@ -77,7 +77,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
             ) : outfits.state === 'error' ? (
               <InfoCard icon="sparkle" title={outfits.message} message="Try again in a moment." actionLabel="Try again" onAction={retry} />
             ) : outfits.value.length === 0 ? (
-              <InfoCard icon="wardrobe" title="Nothing to pair it with yet" message="Add a few more pieces, or see what would go with it."
+              <InfoCard icon="wardrobe" title="Nothing to pair it with yet" message={stillNeeded([...wearable(data.items), ...(anchor ? [anchor] : [])]) ?? 'Add a few more pieces, or see what would go with it.'}
                 actionLabel="Add clothes" onAction={() => go('add')} secondaryLabel="See suggestions" onSecondary={() => go('suggestions')} />
             ) : (
               <>

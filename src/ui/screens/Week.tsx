@@ -4,7 +4,7 @@ import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, make
 import { OfflineError, fetchTripForecast } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Skeleton, TopBar } from '../components';
-import { temperature } from '../format';
+import { stillNeeded, temperature } from '../format';
 import { useAccount } from '../../sync/account';
 import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
@@ -136,7 +136,7 @@ export function WeekScreen({ data }: { data: AppData }) {
   else if (plan.state === 'loading') body = <><Skeleton text="Planning your week…" /><Skeleton text="" /></>;
   else if (plan.state === 'error') body = <InfoCard icon="sparkle" title={plan.message} message="Your wardrobe is safe. Try again." actionLabel="Try again" onAction={retry} />;
   else if (plan.value.every((d) => !d.outfit))
-    body = <InfoCard icon="sparkle" title="Not enough for a full outfit yet" message="Add a top and a bottom (or a dress) plus shoes." actionLabel="Add clothes" onAction={() => go('add')} />;
+    body = <InfoCard icon="sparkle" title="Not enough for a full outfit yet" message={stillNeeded(wearable(data.items)) ?? 'Add a few more clothes.'} actionLabel="Add clothes" onAction={() => go('add')} />;
   else
     body = (
       <>

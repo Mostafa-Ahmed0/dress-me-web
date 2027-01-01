@@ -2,15 +2,17 @@
 // Runs the outfit engine and the pixel analysis off the main thread.
 import { personalPalette } from '../engine/analyzer';
 import { findGaps, gapsForOutfit, outfitsAround, outfitsForWeather, scoreOutfit } from '../engine/engine';
+import type { ClothingItem } from '../engine/model';
+import type { MatchContext } from '../engine/scorer';
 import { planTrip } from '../engine/trip';
 import { whatIf } from '../engine/whatif';
 import { extractColors } from '../image/garment';
 import { regionPixels, robustColor, sampleSkin } from '../image/skin';
 
 const handlers: Record<string, (...a: never[]) => unknown> = {
-  outfitsForWeather,
-  outfitsAround,
-  findGaps,
+  outfitsForWeather: (items: ClothingItem[], ctx: MatchContext, limit?: number) => outfitsForWeather(items, { ...ctx, jumperAlone: true }, limit),
+  outfitsAround: (anchor: ClothingItem, items: ClothingItem[], ctx: MatchContext, limit?: number) => outfitsAround(anchor, items, { ...ctx, jumperAlone: true }, limit),
+  findGaps: (items: ClothingItem[], ctx: MatchContext) => findGaps(items, { ...ctx, jumperAlone: true }),
   gapsForOutfit,
   scoreOutfit,
   personalPalette,

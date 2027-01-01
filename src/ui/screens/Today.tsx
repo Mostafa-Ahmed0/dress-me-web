@@ -16,7 +16,7 @@ import {
 import { engine } from '../../worker/client';
 import { JustAdded } from './JustAdded';
 import { Chip, FilterRow, Icon, InfoCard, InstallCard, Loading, OutfitStage, Sheet, Skeleton, TopBar } from '../components';
-import { freshness, temperature } from '../format';
+import { freshness, stillNeeded, temperature } from '../format';
 import { roomColour, useTint } from '../motion';
 import { go, toast, updateProfile, useAsync, type AppData } from '../store';
 
@@ -348,7 +348,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
     return (
       <>
         {updating}
-        <InfoCard icon="sparkle" title="Not enough for a full outfit yet" message="Add a top and a bottom (or a dress) plus shoes."
+        <InfoCard icon="sparkle" title="Not enough for a full outfit yet" message={stillNeeded(wearable(data.items)) ?? 'Add a few more clothes.'}
           actionLabel="Add clothes" onAction={() => go('add')} secondaryLabel="See what's missing" onSecondary={() => go('suggestions')} />
       </>
     );
@@ -357,7 +357,7 @@ function OutfitsSection({ data, state, retry, savedKeys, toggleSave, wear, occas
     return (
       <>
         {updating}
-        <InfoCard icon="sparkle" title="Your best partial outfit" message="You don't have enough pieces for a complete outfit yet."
+        <InfoCard icon="sparkle" title="Your best partial outfit" message={stillNeeded(wearable(data.items)) ?? "You don't have enough pieces for a complete outfit yet."}
           actionLabel="See what to add" onAction={() => go('suggestions')} />
         <OutfitStage outfit={best} title="Best so far" saved={savedKeys.has(outfitKey(best))} onToggleSave={() => toggleSave(best)} />
       </>

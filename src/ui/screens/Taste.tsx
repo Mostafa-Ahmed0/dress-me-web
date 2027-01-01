@@ -1,11 +1,11 @@
 // A round of outfits from the user's own clothes to say yes or no to, by swiping, with buttons or arrow keys.
 import { useEffect, useRef, useState } from 'react';
-import { FORMALITIES, FORMALITY_NAME, isComplete, type Formality, type Outfit } from '../../engine/model';
+import { FORMALITIES, FORMALITY_NAME, isComplete, wearable, type Formality, type Outfit } from '../../engine/model';
 import { rateOutfit } from '../../data/db';
 import { engine } from '../../worker/client';
 import { caption } from '../collage';
 import { EmptyState, Icon, Loading, Look, TopBar } from '../components';
-import { orderedItems } from '../format';
+import { orderedItems, stillNeeded } from '../format';
 import { calm } from '../motion';
 import { back, go, toast, type AppData } from '../store';
 import { learned, tasteRound } from '../taste';
@@ -80,7 +80,7 @@ export function TasteScreen({ data }: { data: AppData }) {
     body = data.ratings.length ? (
       <EmptyState icon="check" title="You've rated every outfit we'd suggest" message="Add more clothes, or change the weather on Today, to get new ones." actionLabel="Go to Today" onAction={() => go('today')} />
     ) : (
-      <EmptyState icon="wardrobe" title="Not enough for full outfits yet" message="Add a top and a bottom (or a dress) plus shoes." actionLabel="Add clothes" onAction={() => go('add')} />
+      <EmptyState icon="wardrobe" title="Not enough for full outfits yet" message={stillNeeded(wearable(data.items)) ?? 'Add a few more clothes.'} actionLabel="Add clothes" onAction={() => go('add')} />
     );
   else if (!card)
     body = (

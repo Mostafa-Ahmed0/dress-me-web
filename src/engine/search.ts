@@ -1,5 +1,5 @@
 // Port of domain/match/OutfitSearch.kt (OutfitSearch, Diversity).
-import { formalityLevel, idsKey, itemSlot, type ClothingItem, type Slot } from './model';
+import { formalityLevel, idsKey, itemSlot, wornAlone, type ClothingItem, type Slot } from './model';
 import { FACE_SLOTS, OutfitScorer } from './scorer';
 
 export class Candidate {
@@ -99,12 +99,13 @@ export class OutfitSearch {
     const tops = this.options('TOP');
     const bottoms = this.options('BOTTOM');
     const ones = this.options('ONE_PIECE');
+    const knits = this.scorer.context.jumperAlone && this.allowLayers ? this.options('MID_LAYER').filter(wornAlone) : [];
     const a = this.anchor!;
     if (anchorSlot === 'ONE_PIECE') return [[a]];
     if (anchorSlot === 'TOP') return bottoms.length === 0 ? [[a]] : bottoms.map((b) => [a, b]);
-    if (anchorSlot === 'BOTTOM') return tops.length === 0 ? [[a]] : tops.map((t) => [t, a]);
+    if (anchorSlot === 'BOTTOM') return tops.length + knits.length === 0 ? [[a]] : [...tops, ...knits].map((t) => [t, a]);
     const out: ClothingItem[][] = [];
-    for (const t of tops) for (const b of bottoms) out.push([t, b]);
+    for (const t of [...tops, ...knits]) for (const b of bottoms) out.push([t, b]);
     for (const o of ones) out.push([o]);
     if (out.length === 0) {
       for (const t of tops) out.push([t]);
@@ -116,7 +117,9 @@ export class OutfitSearch {
   private expand(ranked: Candidate[], opts: ClothingItem[], optional: boolean): Candidate[] {
     const out: Candidate[] = [];
     for (const c of ranked) {
-      if (optional) out.push(c);
+      const taken = c.items.some((i) => itemSlot(i) === itemSlot(opts[0])); // a jumper that is the top
+      if (optional || taken) out.push(c);
+      if (taken) continue;
       for (const o of opts) out.push(this.score([...c.items, o]));
     }
     return out;

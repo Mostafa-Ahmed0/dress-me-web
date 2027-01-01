@@ -1,7 +1,7 @@
 // Port of ui/outfit/OutfitFormat.kt and small wording helpers.
 import { nameOf } from '../engine/analyzer';
 import {
-  CATEGORY, SLOT_NAME, capFirst, categoriesForSlot, fromCelsius, itemSlot, itemColor, missingSlots, shortName, UNIT_SYMBOL,
+  CATEGORY, SLOT_NAME, capFirst, categoriesForSlot, fromCelsius, itemSlot, itemColor, missingSlots, shortName, UNIT_SYMBOL, wornAlone,
   type Category, type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type ScoreReason, type Slot, type TemperatureUnit,
 } from '../engine/model';
 
@@ -59,6 +59,18 @@ export function missingText(o: Outfit): string | null {
   if (missing.length === 0) return null;
   const names = SLOT_ORDER.filter((s) => missing.includes(s)).map((s) => SLOT_NAME[s].toLowerCase());
   return 'Missing ' + (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+}
+
+/** What to add for a first full outfit, given what there is; null if nothing is missing. */
+export function stillNeeded(items: ClothingItem[]): string | null {
+  const has = (s: Slot) => items.some((i) => itemSlot(i) === s);
+  const [top, bottom, shoes, dress] = [has('TOP') || items.some(wornAlone), has('BOTTOM'), has('SHOES'), has('ONE_PIECE')];
+  const body = dress || (top && bottom);
+  if (body) return shoes ? null : 'Add shoes.';
+  if (!top && !bottom) return shoes ? 'Add a top and a bottom, or a dress.' : 'Add a top and a bottom (or a dress) plus shoes.';
+  const part = top ? 'a bottom' : 'a top';
+  if (!shoes) return `Add ${part} and shoes.`;
+  return `Add ${part}, for example ${top ? 'jeans or a skirt' : 'a T-shirt or a jumper'}.`;
 }
 
 export const priorityLabel = (p: GapPriority) => (p === 'HIGH' ? 'High priority' : p === 'MEDIUM' ? 'Medium priority' : 'Nice to have');

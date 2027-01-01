@@ -301,11 +301,18 @@ export const idsKey = (items: ClothingItem[]) =>
     .join('-');
 export const outfitKey = (o: Outfit) => idsKey(o.items);
 
+/** Worn with nothing of note beneath it, by most people. (Web only; on Android it needs a top under it.) */
+const WORN_ALONE: Category[] = ['SWEATER', 'HOODIE'];
+export const wornAlone = (i: ClothingItem) => WORN_ALONE.includes(i.category);
+/** What is worn next to the skin on the upper body: a top, a dress, or a jumper without one. */
+export const isTopOf = (i: ClothingItem, outfit: ClothingItem[]) =>
+  itemSlot(i) === 'TOP' || itemSlot(i) === 'ONE_PIECE' || (wornAlone(i) && !outfit.some((o) => itemSlot(o) === 'TOP' || itemSlot(o) === 'ONE_PIECE'));
+
 export function missingSlots(o: Outfit): Slot[] {
   const present = new Set(o.items.map(itemSlot));
   const missing: Slot[] = [];
   if (!present.has('ONE_PIECE')) {
-    if (!present.has('TOP')) missing.push('TOP');
+    if (!present.has('TOP') && !o.items.some(wornAlone)) missing.push('TOP');
     if (!present.has('BOTTOM')) missing.push('BOTTOM');
   }
   if (!present.has('SHOES')) missing.push('SHOES');

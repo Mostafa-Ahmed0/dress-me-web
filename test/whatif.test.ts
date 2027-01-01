@@ -18,10 +18,10 @@ describe('what if I had one more piece', () => {
     expect(whatIf([tee, jumper], p, 'JEANS', NAVY).added).toBe(0); // no shoes
   });
   it('counts each good outfit once, and names what it goes with', () => {
-    // Tee + new chinos + sneakers, with or without the jumper: at most two outfits, though four kinds of day are tried.
+    // Tee + new chinos + sneakers, with or without the jumper, or only the jumper: three outfits, though four kinds of day are tried.
     const r = whatIf([tee, jeans, sneakers, jumper], p, 'CHINOS', 0xffc19a6b);
-    expect(r.added).toBe(2);
-    expect(r.goesWith).toEqual([tee.id, sneakers.id, jumper.id]);
+    expect(r.added).toBe(3);
+    expect(r.goesWith).toEqual([sneakers.id, tee.id, jumper.id]);
   });
   it('replaces its own slot: a new pair of shoes is not worn with the old one', () => {
     const r = whatIf([tee, jeans, sneakers], p, 'BOOTS', 0xff5c3a21);

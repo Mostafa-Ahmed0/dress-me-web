@@ -1,6 +1,6 @@
 // The week plan: which outfit for which day. Unlike the trip planner, which packs as little as it can, this one
 // varies: pieces rest between days. What is kept of it: src/data/week.ts.
-import { isComplete, itemSlot, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry, type WeatherSnapshot } from '../engine/model';
+import { isComplete, isTopOf, itemSlot, wornAlone, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry, type WeatherSnapshot } from '../engine/model';
 import { clash, outOfPlace } from '../engine/clash';
 import { tasteRanker } from './taste';
 import { daysBetween } from './wear';
@@ -73,7 +73,7 @@ export function chooseWeek(days: WeekDay[], own: { items: ClothingItem[]; rating
       let cost = clash(o.items, d.weather) + outOfPlace(o.items, d.occasion);
       for (const w of near) {
         const fade = (REST_DAYS + 1 - w.away) / REST_DAYS;
-        for (const i of o.items) if (w.ids.includes(i.id)) cost += REST_POINTS[slots.get(i.id) ?? itemSlot(i)] * Math.min(1, fade);
+        for (const i of o.items) if (w.ids.includes(i.id)) cost += REST_POINTS[isTopOf(i, o.items) && wornAlone(i) ? 'TOP' : slots.get(i.id) ?? itemSlot(i)] * Math.min(1, fade);
         if (keyOf(w.ids) === outfitKey(o)) cost += SAME_OUTFIT_POINTS;
       }
       return taste(o) - cost;

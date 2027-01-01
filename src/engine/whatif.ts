@@ -1,6 +1,6 @@
 // "What if I had a navy blazer?": how many good outfits one more piece would make with the clothes already owned.
 // Uses the engine's own scores over four kinds of day; web only, not part of the Android port.
-import { itemSlot, newItem, type Category, type ClothingItem, type Slot, type UserProfile, type WeatherSnapshot } from './model';
+import { itemSlot, newItem, wornAlone, type Category, type ClothingItem, type Slot, type UserProfile, type WeatherSnapshot } from './model';
 import { OutfitScorer } from './scorer';
 
 /** "Good match" and better. */
@@ -43,13 +43,17 @@ export function whatIf(wardrobe: ClothingItem[], profile: UserProfile, category:
   };
   const bodies: ClothingItem[][] = [];
   if (slot !== 'ONE_PIECE') for (const t of own('TOP')) for (const b of own('BOTTOM')) bodies.push([t, b]);
+  if (slot !== 'ONE_PIECE' && slot !== 'TOP') for (const k of own('MID_LAYER', MOST_LAYERS).filter(wornAlone)) for (const b of own('BOTTOM')) bodies.push([k, b]);
   if (slot !== 'TOP' && slot !== 'BOTTOM') for (const o of own('ONE_PIECE')) bodies.push([o]);
-  const layers: ClothingItem[][] = slot === 'MID_LAYER' || slot === 'OUTERWEAR' ? [[piece]] : [[], ...[...own('MID_LAYER', MOST_LAYERS), ...own('OUTERWEAR', MOST_LAYERS)].map((i) => [i])];
+  const over: ClothingItem[][] = slot === 'MID_LAYER' || slot === 'OUTERWEAR' ? [[piece]] : [[], ...[...own('MID_LAYER', MOST_LAYERS), ...own('OUTERWEAR', MOST_LAYERS)].map((i) => [i])];
   const scorers = DAYS_C.map((t) => new OutfitScorer({ profile, weather: day(t), targetFormality: null }));
   const uses = new Map<number, number>();
   let added = 0;
   let sum = 0;
   for (const body of bodies) {
+    // A jumper that is the top takes no other, only a coat.
+    const jumper = body.find(wornAlone);
+    const layers = !jumper ? over : jumper === piece ? [[]] : over.filter(([l]) => !l || itemSlot(l) === 'OUTERWEAR');
     for (const shoes of own('SHOES')) {
       for (const layer of layers) {
         const items = [...body, ...layer, shoes];
