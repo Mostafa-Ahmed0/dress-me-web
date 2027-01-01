@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { isComplete, makeOutfit, type ClothingItem, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
-import { loadTrip, restoreTrip } from '../../data/trip';
+import { loadTrip, outfitThere, restoreTrip } from '../../data/trip';
 import { loadWeek } from '../../data/week';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, Look, OutfitCard, Photo, Sheet, Tile, TopBar } from '../components';
@@ -10,7 +10,7 @@ import { orderedItems, titleOf } from '../format';
 import { outfitName } from '../lay';
 import { go, toast, useAsync, type AppData } from '../store';
 import { addDays, daysLogged, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
-import { WEEK_DAYS, atAGlance, onDay } from '../week';
+import { WEEK_DAYS, atAGlance, onDay, wornOutfit } from '../week';
 
 export function PlanScreen({ data }: { data: AppData }) {
   const [openId, setOpenId] = useState<number | null>(null);
@@ -81,9 +81,10 @@ function SavedOutfit({ data, id, name, items, onClose }: { data: AppData; id: nu
 function MyWeek({ data }: { data: AppData }) {
   const today = localDay();
   const { days } = loadWeek();
+  const trip = loadTrip(today);
   const week = Array.from({ length: WEEK_DAYS }, (_, n) => {
     const date = addDays(today, n);
-    return { date, items: atAGlance(onDay(date, days, data.wears, data.items, data.owned)) };
+    return { date, items: atAGlance(wornOutfit(data.wears, data.owned, date) ?? outfitThere(trip, date, data.owned)?.outfit?.items ?? onDay(date, days, data.wears, data.items, data.owned)) };
   });
   const planned = week.filter((d) => d.items.length).length;
   return (

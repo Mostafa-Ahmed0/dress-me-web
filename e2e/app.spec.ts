@@ -1282,7 +1282,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(phone.getByRole('region', { name: 'Your trip' })).toBeVisible();
     await phone.evaluate(() => { // to Rome, with one shirt, the jeans and the shoes
       const t = JSON.parse(localStorage.getItem('wm.trip')!);
-      localStorage.setItem('wm.trip', JSON.stringify({ ...t, place: { ...t.place, name: 'Rome', latitude: 41.89, longitude: 12.48 }, days: t.days.map((d: object) => ({ ...d, itemIds: [1, 2, 3] })) }));
+      localStorage.setItem('wm.trip', JSON.stringify({ ...t, place: { ...t.place, name: 'Rome', latitude: 41.89, longitude: 12.48 }, days: t.days.slice(0, 4).map((d: object) => ({ ...d, itemIds: [1, 2, 3] })) }));
     });
     requests.length = 0;
     await nav(phone, 'Today');
@@ -1291,6 +1291,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(phone.getByRole('main')).not.toContainText(/polo|skirt/i);
     await expect(phone.getByRole('button', { name: 'See my trip' })).toBeVisible();
     await shot(phone, '57_on_a_trip');
+    // My week has the days there as they were packed for, and plans only the others.
+    await nav(phone, 'Plan');
+    await phone.getByRole('button', { name: /^(Plan|See) my week$/ }).click();
+    const day = phone.getByTestId('week-day');
+    await expect(day).toHaveCount(7);
+    await expect(day.filter({ hasText: 'In Rome' })).toHaveCount(4);
+    await expect(day.nth(3).getByRole('button', { name: 'See my trip' })).toBeVisible();
+    await expect(day.nth(3)).not.toContainText(/polo|skirt/i);
+    await expect(day.nth(4).getByRole('button', { name: 'Show another' })).toBeVisible();
+    expect(await phone.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wm.week')!).days).length)).toBe(3);
+    await nav(phone, 'Today');
     requests.length = 0;
     await phone.getByRole('button', { name: "I'm not there" }).click();
     await expect(phone.getByTestId('on-trip')).toHaveCount(0);

@@ -1,7 +1,7 @@
 // A planned trip stays until it is over: what is ticked off, and what to wear each day.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { makeOutfit } from '../src/engine/model';
-import { dropTrip, inBag, loadTrip, tripNow, restoreTrip, saveTrip, type StoredTrip } from '../src/data/trip';
+import { dropTrip, inBag, loadTrip, outfitThere, tripNow, restoreTrip, saveTrip, type StoredTrip } from '../src/data/trip';
 import { dressShoes, loafers, navyTee, jeans, weather, whiteTee } from './fixtures';
 
 beforeEach(() => {
@@ -48,4 +48,9 @@ it('knows when one is there, and what is in the suitcase then', () => {
   saveTrip({ ...trip, home: '2027-01-03' }); // leaves in the evening
   expect(tripNow('2027-01-03')).toBeNull();
   expect(tripNow('2027-01-04')).not.toBeNull();
+  const all = [whiteTee, navyTee, jeans, dressShoes];
+  const there = loadTrip('2027-01-02');
+  expect(outfitThere(there, '2027-01-02', all)).toBeUndefined();
+  expect(outfitThere(there, '2027-01-03', all), 'that day at home').toBeUndefined();
+  expect(outfitThere(there, '2027-01-04', all)?.outfit?.items).toEqual([navyTee, jeans, dressShoes]);
 });

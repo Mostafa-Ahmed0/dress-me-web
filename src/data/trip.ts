@@ -46,3 +46,5 @@ export function restoreTrip(trip: StoredTrip, items: ClothingItem[]): TripPlan {
   });
   return { days, packing: packingOf(days.map((d) => d.outfit)) };
 }
+/** What is planned for [date] on the trip; undefined if one is at home then. */
+export const outfitThere = (trip: StoredTrip | null, date: string, items: ClothingItem[]) => (trip && trip.home !== date ? restoreTrip(trip, items).days.find((d) => d.date === date) : undefined);
