@@ -3,10 +3,11 @@
 import { useMemo, useState } from 'react';
 import { type ClothingItem } from '../../engine/model';
 import { deleteWear, logWear, setAway } from '../../data/db';
-import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, PickGrid, Sheet, TopBar } from '../components';
+import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, PickGrid, Sheet, Swatch, TopBar } from '../components';
 import { back, go, toast, type AppData } from '../store';
 import { titleOf } from '../format';
 import { bestValue, showMoney } from '../worth';
+import { USED_DAYS, usage, type Share } from '../used';
 import { idleItems, localDay, parseDay, relativeDay, wearStats } from '../wear';
 
 const IDLE_DAYS = 30;
@@ -46,6 +47,7 @@ export function HistoryScreen({ data }: { data: AppData }) {
   const dayEntries = byDay.get(selected) ?? [];
   const most = [...stats.entries()].filter(([id]) => byId.has(id)).sort((a, b) => b[1].count - a[1].count).slice(0, 6);
   const value = bestValue(data.items, stats);
+  const used = usage(data.items, data.wears, today);
   const idle = idleItems(data.items, data.wears, IDLE_DAYS, today);
   const firstThumb = (ids: number[]): ClothingItem | undefined => ids.map((id) => byId.get(id)).find(Boolean);
 
@@ -119,6 +121,17 @@ export function HistoryScreen({ data }: { data: AppData }) {
                 );
               })}
             </ul>
+          </section>
+        )}
+
+        {used.worn > 0 && (
+          <section className="card" aria-labelledby="used-h">
+            <div>
+              <h2 id="used-h" className="title-l">{used.worn} of {used.of} {used.of === 1 ? 'piece' : 'pieces'} worn</h2>
+              <p className="body-s muted">In the last {USED_DAYS} days, as far as you logged it.</p>
+            </div>
+            <Shares label="By kind" shares={used.kinds} />
+            <Shares label="By colour" shares={used.colours} />
           </section>
         )}
 
@@ -208,5 +221,25 @@ function LogSheet({ data, title, onClose, onLog }: { data: AppData; title: strin
         <button className="btn filled wide" disabled={picked.length === 0} onClick={() => onLog(picked)}>{picked.length === 0 ? 'Pick what you wore' : `Log ${picked.length} ${picked.length === 1 ? 'piece' : 'pieces'}`}</button>
       </div>
     </Sheet>
+  );
+}
+
+/** How much is worn of each, as bars. */
+function Shares({ label, shares }: { label: string; shares: Share[] }) {
+  if (!shares.length) return null;
+  return (
+    <div className="shares">
+      <h3 className="title-s">{label}</h3>
+      <ul>
+        {shares.map((s) => (
+          <li key={s.name}>
+            {s.argb != null && <Swatch argb={s.argb} size={20} />}
+            <span className="body-m share-name">{s.name}</span>{' '}
+            <span className="bar grow" aria-hidden="true"><span style={{ width: `${(100 * s.worn) / s.of}%` }} /></span>{' '}
+            <span className="label-l muted share-count">{s.worn} of {s.of}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

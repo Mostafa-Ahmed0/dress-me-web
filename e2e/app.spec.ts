@@ -328,6 +328,9 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await sheet.getByRole('button', { name: 'Log 2 pieces' }).click();
     await expect(page.getByRole('button', { name: /10.*, 1 outfit$/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Most worn' })).toBeVisible();
+    const numbers = page.getByRole('region', { name: /^2 of \d+ pieces worn$/ });
+    await expect(numbers.locator('li', { hasText: 'Bottom' })).toContainText('1 of');
+    await shot(page, '43_numbers');
     // With a price, a piece tells what it costs each time it is worn.
     await expect(page.getByRole('heading', { name: 'Best value' })).toHaveCount(0);
     await page.locator('.list-row', { hasText: /jeans1×$/ }).click();
