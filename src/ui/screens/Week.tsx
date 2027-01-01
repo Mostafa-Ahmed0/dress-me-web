@@ -7,7 +7,7 @@ import { Icon, InfoCard, Loading, OutfitCard, Skeleton, TopBar } from '../compon
 import { temperature } from '../format';
 import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
-import { WEEK_DAYS, chooseWeek, loadWeek, saveWeek, weatherTurned, type StoredWeek } from '../week';
+import { WEEK_DAYS, chooseWeek, loadWeek, saveWeek, weatherTurned, wornOutfit, type StoredWeek } from '../week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
 
@@ -19,6 +19,7 @@ interface Planned {
   outfit: Outfit | null;
   occasion: Formality | null;
   weatherChanged: boolean;
+  worn: boolean;
 }
 
 const own = (ids: number[] | undefined, items: ClothingItem[]) => {
@@ -70,14 +71,16 @@ export function WeekScreen({ data }: { data: AppData }) {
       const ctx = { profile, weather, targetFormality: occasion };
       const there = availableOn(date, today, data.items);
       const candidates = (await engine.outfitsForWeather(there, ctx, POOL)).filter(isComplete);
-      const kept = own(week.days[date]?.itemIds, there);
+      const worn = wornOutfit(data.wears, data.items, date);
+      const kept = worn ?? own(week.days[date]?.itemIds, there);
       const fixed = kept ? makeOutfit(kept, await engine.scoreOutfit(makeOutfit(kept), ctx)) : null;
-      return { date, weather, occasion, candidates, fixed, skipped: week.days[date]?.skipped ?? [] };
+      return { date, weather, occasion, candidates, fixed, worn: worn != null, skipped: week.days[date]?.skipped ?? [] };
     }));
     const chosen = chooseWeek(days, data);
     return days.map((d, i) => ({
       date: d.date, weather: d.weather, occasion: d.occasion, outfit: chosen[i],
-      weatherChanged: d.fixed != null && weatherTurned(week.days[d.date]?.fit, d.fixed.score.weatherFit),
+      worn: d.worn,
+      weatherChanged: d.fixed != null && !d.worn && weatherTurned(week.days[d.date]?.fit, d.fixed.score.weatherFit),
     }));
   }, "Couldn't plan the week right now.");
 
@@ -85,7 +88,7 @@ export function WeekScreen({ data }: { data: AppData }) {
   useEffect(() => {
     if (plan.state !== 'ready' || plan.updating) return;
     const now = loadWeek();
-    const fresh = plan.value.filter((d) => d.outfit && !own(now.days[d.date]?.itemIds, availableOn(d.date, today, data.items)));
+    const fresh = plan.value.filter((d) => d.outfit && !d.worn && !own(now.days[d.date]?.itemIds, availableOn(d.date, today, data.items)));
     if (!fresh.length) return;
     store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(fresh.map((d) => [d.date, { itemIds: d.outfit!.items.map((i) => i.id), skipped: w.days[d.date]?.skipped ?? [], fit: d.outfit!.score.weatherFit }])) } }));
   }, [plan, data.items, today, store]);
@@ -142,7 +145,7 @@ export function WeekScreen({ data }: { data: AppData }) {
             {d.outfit ? (
               <OutfitCard outfit={d.outfit} maxCollapsed={1} rating={thumbs(d.outfit, data, d.occasion)}
                 wornToday={d.date === today ? wornOn(data.wears, d.outfit.items.map((i) => i.id), today) != null : undefined} onToggleWorn={() => void toggleWornToday(d.outfit!, data.wears)}
-                footer={<button className="btn text small" onClick={() => another(d)}><Icon name="refresh" size={18} /> Show another</button>} />
+                footer={d.worn ? undefined : <button className="btn text small" onClick={() => another(d)}><Icon name="refresh" size={18} /> Show another</button>} />
             ) : <p className="body-m muted">Nothing in your wardrobe makes a full outfit for this day.</p>}
           </section>
         ))}
@@ -182,6 +185,8 @@ export function PlannedToday({ data, weather }: { data: AppData; weather: Weathe
   const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, week.days[today].itemIds, occasion]) : null,
     async () => makeOutfit(items!, await engine.scoreOutfit(makeOutfit(items!), { profile: data.profile, weather, targetFormality: occasion })), '');
   if (!items || outfit.state !== 'ready') return null;
+  const worn = wornOutfit(data.wears, data.items, today);
+  if (worn && outfitKey(makeOutfit(worn)) !== outfitKey(outfit.value)) return null; // it turned out otherwise
   const o = outfit.value;
   return (
     <OutfitCard outfit={o} title="Planned for today" maxCollapsed={1} rating={thumbs(o, data, occasion)}

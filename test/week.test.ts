@@ -1,7 +1,7 @@
 // Planning a week: variety between days, choices that stay, and what the user turned down.
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
-import { chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
+import { wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
@@ -50,6 +50,17 @@ describe('planning a week', () => {
     expect(weatherTurned(0.9, 0.5)).toBe(true);
     expect(weatherTurned(undefined, 0.1)).toBe(false);
   });
+  it('shows for today what was worn, if that was a full outfit, and the last one if there were two', () => {
+    const items = [t1, t2, b1, b2, shoes];
+    const wear = (id: number, ids: number[], date = '2026-12-16') => ({ id, itemIds: ids, date, createdAt: id });
+    const day = (...w: ReturnType<typeof wear>[]) => wornOutfit(w, items, '2026-12-16')?.map((i) => i.id) ?? null;
+    expect(day(wear(1, [t1.id, b1.id, shoes.id]))).toEqual([t1.id, b1.id, shoes.id]);
+    expect(day(wear(2, [t2.id, b2.id, shoes.id]), wear(1, [t1.id, b1.id, shoes.id]))).toEqual([t2.id, b2.id, shoes.id]);
+    expect(day(wear(1, [t1.id, b1.id, shoes.id], '2026-12-15')), 'yesterday').toBeNull();
+    expect(day(wear(1, [t1.id])), 'only a top was logged').toBeNull();
+    expect(day(wear(1, [t1.id, b1.id, 999])), 'a piece is gone').toBeNull();
+  });
+
   it('repeats when there is only one outfit, and leaves a day empty without any', () => {
     const only = outfit(90, t1, b1);
     expect(plan([day(0, { candidates: [only] }), day(1, { candidates: [only] }), day(2, { candidates: [] })])).toEqual([only, only, null]);

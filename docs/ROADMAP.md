@@ -65,18 +65,19 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Price and cost per wear** (`src/ui/worth.ts`): optional, on the item page, not asked while adding; "Best value" in the wear
   history. Syncs; devices that do not know prices do not lose them.
 - **Everyday names** for pieces without one: "Navy jumper", not "Jumper / pullover / sweater".
+- **My week** shows what was worn today in place of what it had planned, and plans the other days around it.
+- **Colours of shop pictures:** only a piece of one colour has it named to the model; with several it paints what it is told, not what it sees.
 
 ## Next
 
 From reviews of Whering, Acloset, Indyx, Stylebook, Alta and Cladwell (January 2027). Praised there and missing here, or complained about there:
 
-1. Shop pictures: pull the colours back to the piece's own (the model shifts them), and share them between devices.
-2. My week shows another outfit for today after one was logged as worn.
-3. Wish list: pieces one wants, kept apart from the wardrobe and its numbers (Stylebook mixes them, which annoys).
-4. More numbers about the wardrobe: how much of it is worn, by colour and kind.
-5. Stay fast with hundreds of pieces (crashes and slow loading are the most frequent complaint about the others).
-6. Without weather, think of the time of year: no shorts on top in January.
-7. See an outfit on a figure of oneself (Alta's most praised feature): needs a decision, photos of a person would leave the device.
+1. Shop pictures: share them between devices.
+2. Wish list: pieces one wants, kept apart from the wardrobe and its numbers (Stylebook mixes them, which annoys).
+3. More numbers about the wardrobe: how much of it is worn, by colour and kind.
+4. Stay fast with hundreds of pieces (crashes and slow loading are the most frequent complaint about the others).
+5. Without weather, think of the time of year: no shorts on top in January.
+6. See an outfit on a figure of oneself (Alta's most praised feature): needs a decision, photos of a person would leave the device.
 
 ## Later, needs a decision or a device
 

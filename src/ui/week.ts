@@ -1,6 +1,6 @@
 // The week plan: which outfit for which day. Unlike the trip planner, which packs as little as it can, this one
 // varies: pieces rest between days. The plan and the weekday occasions are kept on this device only.
-import { itemSlot, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry, type WeatherSnapshot } from '../engine/model';
+import { isComplete, itemSlot, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry, type WeatherSnapshot } from '../engine/model';
 import { WEEK_KEY, readJsonValue, writeJsonValue } from '../data/db';
 import { tasteRanker } from './taste';
 import { daysBetween } from './wear';
@@ -16,6 +16,16 @@ const WEATHER_MARGIN = 0.2;
 
 /** Whether an outfit that fitted the forecast when it was planned does so no longer. */
 export const weatherTurned = (planned: number | null | undefined, now: number | null) => planned != null && now != null && now < planned - WEATHER_MARGIN;
+
+/** The full outfit worn on [date], the last if there were several: it stands in the plan instead of what was planned. */
+export function wornOutfit(wears: WearEntry[], items: ClothingItem[], date: string): ClothingItem[] | null {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  for (const w of wears.filter((e) => e.date === date).sort((a, b) => b.createdAt - a.createdAt)) {
+    const found = w.itemIds.map((id) => byId.get(id)).filter((i) => i != null);
+    if (found.length === w.itemIds.length && isComplete(makeOutfit(found))) return found;
+  }
+  return null;
+}
 
 export interface WeekDay {
   date: string;
