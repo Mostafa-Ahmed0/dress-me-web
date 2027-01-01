@@ -26,6 +26,11 @@ export function SuggestionsScreen({ data }: { data: AppData }) {
         <Tile accent icon="sparkle" title="What if I bought…" text="Count the new outfits before you buy" onClick={() => go('whatif')} />
         <Tile icon="thumbUp" title="Teach it your taste" text={data.ratings.length ? 'Swipe through some more outfits' : 'Swipe yes or no on a few outfits'} onClick={() => go('taste')} />
       </div>
+      <button className="row gap12 center-v list-row" onClick={() => go('look')}>
+        <Icon name="gallery" />
+        <span className="grow title-s">Copy a look from a picture</span>
+        <Icon name="next" size={20} />
+      </button>
       <button className="row gap12 center-v list-row" onClick={() => go('wishes')}>
         <Icon name="bookmarkOutline" />
         <span className="grow title-s">Wish list</span>

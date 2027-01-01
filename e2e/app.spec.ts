@@ -1079,6 +1079,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+    await share('07_burgundy_jumper_wood.png');
+    await page.getByRole('button', { name: /copy it with my clothes/ }).click();
+    await expect(page.getByRole('heading', { name: 'Tap the top' })).toBeVisible();
+    await page.goto('./#/wardrobe');
     // Several are sorted together.
     await share('07_burgundy_jumper_wood.png', '08_grey_tee_light.png');
     await expect(page.getByRole('list', { name: 'Photos to sort' }).getByRole('button')).toHaveCount(2);
@@ -1089,6 +1093,44 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.goto('./#/add/shared');
     await expect(page.locator('.snackbar')).toContainText('No picture arrived.');
     await page.goto('./#/wardrobe');
+  });
+
+  test('copies a look from a picture with the own clothes nearest in colour', async () => {
+    await nav(page, 'Ideas');
+    await page.getByRole('button', { name: 'Copy a look from a picture' }).click();
+    await expect(page.getByRole('heading', { name: 'A look you like, from your own clothes' })).toBeVisible();
+    // Someone in a white top, tan trousers and brown shoes, in front of a blue wall.
+    const picture = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 600 });
+      const g = canvas.getContext('2d')!;
+      for (const [c, ...box] of [['#5577aa', 0, 0, 400, 600], ['#f4f4f2', 100, 100, 200, 180], ['#c9ab80', 110, 280, 180, 220], ['#6b4226', 110, 500, 180, 60]] as [string, number, number, number, number][]) {
+        g.fillStyle = c;
+        g.fillRect(...box);
+      }
+      return canvas.toDataURL();
+    });
+    await page.getByTestId('gallery-input').setInputFiles({ name: 'look.png', mimeType: 'image/png', buffer: Buffer.from(picture.split(',')[1], 'base64') });
+    const photo = page.getByTestId('review-photo');
+    const tap = async (at: number) => {
+      const box = (await photo.boundingBox())!;
+      await photo.click({ position: { x: box.width / 2, y: box.height * at } });
+    };
+    await expect(page.getByRole('heading', { name: 'Tap the top' })).toBeVisible();
+    await tap(0.3);
+    await expect(page.getByRole('heading', { name: 'Tap the trousers or skirt' })).toBeVisible();
+    await tap(0.65);
+    await expect(page.getByRole('heading', { name: 'Tap the shoes' })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^Top,/ }).locator('.thumb.on')).toHaveAccessibleName(/white/i);
+    const bottom = page.getByRole('region', { name: /^Bottom,/ });
+    await expect(bottom.locator('.thumb.on')).toHaveAccessibleName(/^Chinos,/);
+    await tap(0.88);
+    await expect(page.getByRole('region', { name: /^Shoes,/ }).locator('.thumb.on')).toHaveCount(1);
+    await shot(page, '58_copy_look');
+    await bottom.getByRole('button', { name: /^Jeans,/ }).click();
+    await expect(bottom.locator('.thumb.on')).toHaveAccessibleName(/^Jeans,/);
+    await page.getByRole('button', { name: 'Save outfit' }).click();
+    await expect(page.locator('.snackbar')).toHaveText('Outfit saved.');
+    await expect(page).toHaveURL(/#\/plan$/);
   });
 
   test('a big wardrobe: pieces are found by part and by word when putting an outfit together', async () => {
@@ -1240,13 +1282,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.goBack();
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Wish list' })).toBeVisible();
-    await expect(page.locator('.list-row')).toContainText('with your clothes');
+    await expect(page.locator('.list-row', { hasText: 'with your clothes' })).toBeVisible();
     await shot(page, '42_wish_list');
     await nav(page, 'Wardrobe');
     await expect(count).toHaveText(`${before} ${before === 1 ? 'item' : 'items'}`);
     await nav(page, 'Ideas');
     await page.getByRole('button', { name: /^Wish list/ }).click();
-    await page.locator('.list-row').click();
+    await page.locator('.list-row', { hasText: 'with your clothes' }).click();
     await page.getByRole('button', { name: 'I bought it' }).click();
     await expect(page.getByText('Not worn yet')).toBeVisible();
     await nav(page, 'Wardrobe');

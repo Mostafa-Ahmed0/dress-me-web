@@ -127,6 +127,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Large text** of the phone settings (checked at one and a half times): the names of the screens are no longer cut, in the bar below and in the heading. The suitcase icon looked like a dustbin and is drawn anew.
 - **Messages stay clear of the top buttons:** "Saved. Undo" slid in over Back, Sort and the others for some seconds, and a tap begun just before was lost. It now comes below them, and only its button takes taps. Found by the Safari job, which failed on it now and then.
 - **A full device** is named as such (`isFull`, `DEVICE_FULL` in `src/data/db.ts`) when adding, changing a photo, cutting out or syncing; before, it said "try again", "couldn't open that photo" or "no connection". No shop picture is asked for that could not be kept (`checkRoom`): each cost one of the day's.
+- **Copy a look** (`#/look`, `src/ui/copyLook.ts`) on the Ideas tab and for a picture shared from another app: tap the clothes on a picture of someone's outfit, and the nearest own pieces are put together. On the device, the picture is not kept. Cladwell's users save looks from Pinterest for this.
 
 ## Next
 

@@ -55,7 +55,7 @@ export interface FormProps extends Part {
   onPickAt: (x: number, y: number) => void;
 }
 
-export function GarmentPhoto({ url, picking = false, onPick }: { url: string | null; picking?: boolean; onPick?: (x: number, y: number) => void }) {
+export function GarmentPhoto({ url, picking = false, onPick, alt = 'Garment photo', hint = 'Tap the garment to pick a colour' }: { url: string | null; picking?: boolean; alt?: string; hint?: string | null; onPick?: (x: number, y: number) => void }) {
   const imgRef = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (picking) imgRef.current?.closest('.pick-photo')?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
@@ -69,8 +69,8 @@ export function GarmentPhoto({ url, picking = false, onPick }: { url: string | n
   };
   return (
     <div className={'pick-photo' + (picking ? ' picking' : '')} onClick={onClick} data-testid="review-photo">
-      {url && <img ref={imgRef} src={url} alt={picking ? 'Garment photo. Tap a spot to pick its colour.' : 'Garment photo'} draggable={false} />}
-      {picking && <span className="pick-hint">Tap the garment to pick a colour</span>}
+      {url && <img ref={imgRef} src={url} alt={picking ? `${alt}. Tap a spot to pick its colour.` : alt} draggable={false} />}
+      {picking && hint && <span className="pick-hint">{hint}</span>}
     </div>
   );
 }

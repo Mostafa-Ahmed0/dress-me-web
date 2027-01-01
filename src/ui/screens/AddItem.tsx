@@ -13,18 +13,19 @@ import { titleOf } from '../format';
 import { lookAt, type Looks } from '../looks';
 import { shopOn } from '../shop';
 import { useAccount } from '../../sync/account';
-import { back, goInstead, toast, useUnsavedWork } from '../store';
+import { back, goInstead, toast, useUnsavedWork, type AppData } from '../store';
 import { AddManyScreen, PieceScreen } from './AddMany';
 import { AddSteps, StepsFooter, useSteps } from './AddSteps';
+import { CopyLookScreen } from './CopyLook';
 import { colourAt } from './ReviewForm';
 
-const IMPORT_FAILED = "Couldn't open that photo. It may be unavailable or not an image.";
+export const IMPORT_FAILED = "Couldn't open that photo. It may be unavailable or not an image.";
 
 type Stage = 'choose' | 'importing' | 'review' | 'saving';
 
 /** Several photos wait in a grid until they are sorted; [photo] is the one of them that is open. */
 /** [like]: the piece of which there is another one to add, in another colour. */
-export function AddItemScreen({ photo, like, loaded }: { photo?: string; like?: ClothingItem; loaded: boolean }) {
+export function AddItemScreen({ photo, like, data }: { photo?: string; like?: ClothingItem; data: AppData }) {
   const pieces = usePieces();
   const arriving = useArriving();
   useEffect(() => void tidy().then(lookAtPhotos), []);
@@ -32,9 +33,9 @@ export function AddItemScreen({ photo, like, loaded }: { photo?: string; like?: 
     const missed = missedText(await addPhotos(files));
     if (missed) toast(missed);
   };
-  if (photo === 'shared') return <Shared onMany={(f) => void add(f)} />;
+  if (photo === 'shared') return <Shared data={data} onMany={(f) => void add(f)} />;
   if (photo === 'wish') return <AddOne wish onMany={() => undefined} />;
-  if (photo === 'like' && !loaded) return <Loading text="Opening…" />;
+  if (photo === 'like' && !data.loaded) return <Loading text="Opening…" />;
   if (like) return <AddOne key={like.id} like={like} wish={!!like.wanted} onMany={() => undefined} />;
   const open = pieces.find((p) => p.id === photo);
   if (open) return <PieceScreen piece={open} />;
@@ -43,19 +44,19 @@ export function AddItemScreen({ photo, like, loaded }: { photo?: string; like?: 
 }
 
 /** Pictures that came from another app. Of one, such as from a shop, it asks whether the piece is the user's already. */
-function Shared({ onMany }: { onMany: (files: File[]) => void }) {
+function Shared({ onMany, data }: { data: AppData; onMany: (files: File[]) => void }) {
   const [files, setFiles] = useState<File[] | null>(null);
-  const [wish, setWish] = useState<boolean | null>(null);
+  const [wish, setWish] = useState<boolean | 'look' | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const busy = useRef(false); // with the one before; another one then waits
-  busy.current = wish != null;
+  busy.current = wish === true || wish === false; // a look has nothing to lose
   const many = useRef(onMany);
   many.current = onMany;
   useEffect(() => {
     let live = true;
     const read = () => void readShared().catch(() => []).then((all) => {
       if (!live || busy.current) return;
-      if (all.length === 1) return setFiles(all);
+      if (all.length === 1) return setWish(null), setFiles(all);
       if (all.length) many.current(all);
       void forgetShared();
       goInstead('add');
@@ -72,9 +73,10 @@ function Shared({ onMany }: { onMany: (files: File[]) => void }) {
     return () => URL.revokeObjectURL(u);
   }, [files]);
   const leave = () => void (forgetShared(), back('wardrobe'));
-  const choose = (w: boolean) => void (forgetShared(), setWish(w));
+  const choose = (w: boolean | 'look') => void (forgetShared(), setWish(w));
 
-  if (files && wish != null) return <AddOne onMany={() => undefined} wish={wish} photo={files[0]} />;
+  if (files && wish === 'look') return <CopyLookScreen data={data} given={files[0]} />;
+  if (files && wish != null) return <AddOne onMany={() => undefined} wish={wish === true} photo={files[0]} />;
   return (
     <div className="screen">
       <TopBar title="Shared picture" onBack={leave} />
@@ -85,6 +87,7 @@ function Shared({ onMany }: { onMany: (files: File[]) => void }) {
             <h2 className="headline-s">Is it yours already?</h2>
             <button className="btn filled wide" onClick={() => choose(false)}><Icon name="wardrobe" size={18} /> Yes, add it to my wardrobe</button>
             <button className="btn tonal wide" onClick={() => choose(true)}><Icon name="bookmarkOutline" size={18} /> Not yet, put it on my wish list</button>
+            <button className="btn text wide" onClick={() => choose('look')}><Icon name="sparkle" size={18} /> It's a look: copy it with my clothes</button>
           </div>
         )}
       </main>
