@@ -498,7 +498,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .shop-pictures { border-top: 1px solid var(--line); padding-top: 12px; }
 /* The questions about a new piece, one on each screen */
 .add-steps { display: flex; flex-direction: column; gap: 16px; overflow-x: clip; }
-.add-steps .pick-photo { height: min(300px, 26vh); }
+.add-steps .pick-photo { height: clamp(140px, 42vh - 118px, 300px); } /* on a small phone the seven answers fit below it */
 .steps-bar { display: flex; gap: 4px; }
 .steps-bar span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); transition: background-color .3s; }
 .steps-bar .on { background: var(--accent); }
