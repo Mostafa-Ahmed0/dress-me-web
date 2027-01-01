@@ -21,6 +21,7 @@ import {
   type UserProfile,
   type WearEntry,
 } from '../engine/model';
+import type { TripData } from '../data/trip';
 import type { WeekData } from '../data/week';
 
 export const FORMAT_VERSION = 1;
@@ -86,6 +87,8 @@ export interface ProfileData {
   onboardingComplete: boolean;
   /** What the user chose for the coming days (src/data/week.ts). Missing from devices that do not know it: then it stays as it is. */
   week?: WeekData;
+  /** The planned trip (src/data/trip.ts). Has a time of its own, so that the newest one wins. */
+  trip?: TripData;
 }
 
 export const toHex = (argb: number) => '#' + ((argb >>> 0) & 0xffffff).toString(16).padStart(6, '0').toUpperCase();

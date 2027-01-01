@@ -6,6 +6,7 @@ import {
 import { nextEditTime } from './clock';
 import { isPrice } from '../sync/format';
 import { SYNC_TABLES, TRIP_KEY, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
+import { applyTrip, encodeTrip, type TripData } from './trip';
 import { applyWeek, encodeWeek, type WeekData } from './week';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
@@ -24,6 +25,7 @@ export interface Backup {
   ratings?: Rating[];
   /** What the user chose for the week; missing in older backups. */
   week?: WeekData;
+  trip?: TripData;
 }
 
 function blobToDataUrl(b: Blob): Promise<string> {
@@ -62,6 +64,7 @@ export async function exportBackup(): Promise<Blob> {
     wears: await allWears(),
     ratings: await allRatings(),
     week: encodeWeek((id) => items.find((i) => i.id === id)?.uid),
+    trip: encodeTrip((id) => items.find((i) => i.id === id)?.uid),
   };
   return new Blob([JSON.stringify(backup)], { type: 'application/json' });
 }
@@ -203,10 +206,10 @@ export async function importBackup(file: Blob): Promise<number> {
   }
   writeJsonValue(WEEK_KEY, null); // the numbers in the plan may now belong to other items
   writeJsonValue(TRIP_KEY, null);
-  if (data.week) {
-    const ids = new Map(data.items.map((i) => [i.uid, i.id]));
-    applyWeek(data.week, (uid) => (uid ? ids.get(uid) : undefined));
-  }
+  const ids = new Map(data.items.map((i) => [i.uid, i.id]));
+  const idOf = (uid: string) => (uid ? ids.get(uid) : undefined);
+  if (data.week) applyWeek(data.week, idOf);
+  applyTrip(data.trip, idOf);
   if (data.profile) saveProfile(repairProfile(data.profile));
   notify();
   return data.items.length;

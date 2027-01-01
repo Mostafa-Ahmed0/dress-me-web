@@ -11,6 +11,7 @@ import {
   pendingTx,
   profilePushed,
   profileSyncState,
+  saveProfile,
   readJsonValue,
   storePulledProfile,
   writeJsonValue,
@@ -19,6 +20,7 @@ import {
   type SyncTable,
 } from '../data/db';
 import type { ClothingItem, Rating, SavedOutfit, WearEntry } from '../engine/model';
+import { applyTrip, encodeTrip } from '../data/trip';
 import { applyWeek, encodeWeek } from '../data/week';
 import { editClock, nextEditTime, setClockOffset } from '../data/clock';
 import { forEachPhoto, shopPath, type LocalSync, type RemoteRow, type RemoteTable } from './engine';
@@ -202,17 +204,21 @@ export const browserLocalSync: LocalSync = {
   async profile() {
     const { uidOf } = await uidMaps();
     const s = profileSyncState(); // after the wait, so that it belongs to what is read here
-    return { data: { ...encodeProfile(loadProfile()), week: encodeWeek(uidOf) } satisfies ProfileData, modifiedAt: s.modifiedAt, dirty: s.dirty };
+    return { data: { ...encodeProfile(loadProfile()), week: encodeWeek(uidOf), trip: encodeTrip(uidOf) } satisfies ProfileData, modifiedAt: s.modifiedAt, dirty: s.dirty };
   },
   async applyProfile(row: RemoteRow) {
     const { idOf } = await uidMaps();
     const s = profileSyncState();
     const remoteAt = Date.parse(row.modified_at);
-    if (s.dirty && s.modifiedAt > remoteAt) return;
-    if (!s.dirty && s.modifiedAt >= remoteAt) return;
-    const { week } = row.data as ProfileData;
+    const { week, trip } = row.data as ProfileData;
+    const newer = applyTrip(trip, idOf);
+    if (s.dirty ? s.modifiedAt > remoteAt : s.modifiedAt >= remoteAt) {
+      if (newer === 'theirs') notify();
+      return;
+    }
     if (week) applyWeek(week, idOf);
     storePulledProfile(decodeProfile(row.data as ProfileData, loadProfile()), remoteAt);
+    if (newer === 'ours') saveProfile(loadProfile()); // the account gets it back
   },
   profilePushed(modifiedAt) {
     profilePushed(modifiedAt);

@@ -28,6 +28,8 @@ Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Ko
   "favoriteColors": ["#..."], "avoidColors": ["#..."], "temperatureUnit": "CELSIUS" | "FAHRENHEIT",
   "location": { "name", "latitude", "longitude", "region"?, "country"? } | null, "onboardingComplete": true,
   "week": { "days": { "2027-01-06": ["<item uid>", ...] }, "occasions": { "5": "FORMAL" } } }
+// also "trip": the planned trip as { "at": <epoch ms>, "place", "style", "occasion", "days": [{ "date", "weather", "items": ["<uid>"], "score" }], "packed": ["<uid>"] },
+// or { "at", "until" } once removed. The highest "at" wins, whichever profile is newer. Missing: the reader keeps what it has.
 // "week": outfits the user chose for a day, and the occasion of each weekday (0 = Sunday). Missing: the reader keeps what it has (Android leaves it out).
 ```
 

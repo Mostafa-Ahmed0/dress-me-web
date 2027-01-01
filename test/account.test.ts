@@ -159,6 +159,7 @@ describe('account', () => {
   it('leaves nothing personal behind when the wardrobe is removed', async () => {
     D.saveWeather({ fetched: { locationName: 'Cairo' } as never, override: null });
     D.writeJsonValue('wm.week', { days: {}, occasions: {}, forecast: { place: '30,31', days: [] } });
+    D.writeJsonValue('wm.trip', { place: { name: 'Cairo' }, days: [] });
     await A.signOut(false);
     expect([...mem].filter(([, v]) => /Cairo|30,31/.test(v))).toEqual([]);
   });

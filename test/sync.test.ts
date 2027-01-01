@@ -6,9 +6,10 @@ import { openDB } from 'idb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RemoteRow, RemoteSync, RemoteTable, PushRow } from '../src/sync/engine';
 import { MAX_UPLOAD, fitForUpload, supabaseRemote } from '../src/sync/remote';
+import { localDay } from '../src/ui/wear';
 import { photoPath, runSync, shopPath } from '../src/sync/engine';
 import { decodeItem, decodeProfile, encodeItem, encodeProfile, fromHex, toHex, type ItemData, type OutfitData } from '../src/sync/format';
-import { emptyProfile, newItem, type ClothingItem } from '../src/engine/model';
+import { emptyProfile, newItem, UNSCORED, type ClothingItem } from '../src/engine/model';
 
 // ---------------------------------------------------------------- environment
 
@@ -501,6 +502,52 @@ describe('sync format', () => {
     await elsewhere({ ...base, week: { days: { '2027-01-07': [uids[1]], '2027-01-08': ['nobody'], nonsense: uids }, occasions: { 2: 'CASUAL', 5: 'FORMAL', 3: 'PYJAMAS' } } }, 120_000);
     await runSync(local, server.remote(user), user);
     expect(W.loadWeek()).toEqual({ days: { '2027-01-07': { itemIds: [ids[1]], skipped: [], mine: true } }, occasions: { 2: 'CASUAL', 5: 'FORMAL' } });
+    expect(D.profileSyncState().dirty).toBe(false);
+  });
+
+  it('a planned trip reaches the other devices, and the newest change of it wins whatever else is in the profile', async () => {
+    const T = await import('../src/data/trip');
+    const user = crypto.randomUUID();
+    await D.clearAll();
+    local.setState({ userId: null, cursors: {} });
+    const ids = [await D.addItem(item('tee', 0x111111), photo('1')), await D.addItem({ ...item('jeans', 0x222222), category: 'JEANS' }, photo('2'))];
+    const uids = await Promise.all(ids.map(async (id) => (await D.getItem(id))!.uid!));
+    await runSync(local, server.remote(user), user);
+    const today = localDay();
+    const weather = { temperatureC: 20, feelsLikeC: 20, precipitationProbability: 0, isRaining: false, windKph: 5, condition: 'CLEAR' as const, locationName: 'Rome', fetchedAt: 1, isManualOverride: false, dailyMinC: 15, dailyMaxC: 24 };
+    const place = { name: 'Rome', latitude: 41.9, longitude: 12.5 };
+    const day = { date: today, weather, itemIds: ids, score: { ...UNSCORED, total: 80 } };
+    T.saveTrip({ place, style: 'LIGHT', occasion: null, packed: [ids[0]], days: [day] });
+    await runSync(local, server.remote(user), user);
+    const sent = () => (server.all(user, 'profiles')[0].data as { trip: { at: number; days: { items: string[] }[]; packed: string[] } }).trip;
+    expect(sent()).toMatchObject({ place, packed: [uids[0]], days: [{ date: today, items: uids, score: { total: 80 } }] });
+
+    const elsewhere = (data: object, ms: number) => server.remote(user).push('profiles', [{ id: user, data, deleted: false, modified_at: later(ms) }]);
+    const base = encodeProfile(D.loadProfile());
+    // Saved by a device that does not know trips: it stays here, and goes back to the account.
+    await elsewhere({ ...base, undertone: 'COOL' }, 60_000);
+    await runSync(local, server.remote(user), user);
+    await runSync(local, server.remote(user), user);
+    expect(D.loadProfile().undertone).toBe('COOL');
+    expect(sent().packed).toEqual([uids[0]]);
+    // Ticked off elsewhere, where there is also a piece that is not here (any more).
+    const theirs = { ...sent(), at: sent().at + 1000, packed: uids, days: [{ ...day, items: [...uids, 'nobody'] }] };
+    await elsewhere({ ...base, trip: theirs }, 120_000);
+    await runSync(local, server.remote(user), user);
+    expect(T.loadTrip(today)).toMatchObject({ packed: ids, place });
+    expect(T.restoreTrip(T.loadTrip(today)!, await D.allItems()).days[0].outfit).toMatchObject({ score: { total: 0 } });
+    // An older state of it does not come back, nor does nonsense.
+    await elsewhere({ ...base, trip: { ...theirs, at: 5, packed: [] } }, 180_000);
+    await runSync(local, server.remote(user), user);
+    expect(T.loadTrip(today)!.packed).toEqual(ids);
+    await elsewhere({ ...base, trip: { ...theirs, at: theirs.at + 9e6, place: { name: 7 } } }, 240_000);
+    await runSync(local, server.remote(user), user);
+    expect(T.loadTrip(today)!.place.name).toBe('Rome');
+    // Removed elsewhere.
+    await elsewhere({ ...base, trip: { at: Date.now() + 9e7, until: today } }, 300_000);
+    await runSync(local, server.remote(user), user);
+    expect(T.loadTrip(today)).toBeNull();
+    await runSync(local, server.remote(user), user);
     expect(D.profileSyncState().dirty).toBe(false);
   });
 

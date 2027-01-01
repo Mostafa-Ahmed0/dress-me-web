@@ -118,9 +118,10 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Quicker suggestions:** choosing outfits that differ compared the same pairs over and over (`Diversity.select`), almost nine tenths of the time of a trip plan. Same outfits, a week's trip in under 0.8 s instead of up to 5 s on the test machine, Today's in about 30 ms instead of 160.
 - **Same in another colour** on the page of a piece (`#/add/like/<id>`, `Draft.like`): who owns a T-shirt in three colours answers the questions once; only the photo is new, and price and note come along.
 - **One question, one device:** what cannot be cut out is asked about only where it was added (`isFromHere`); every device of the account asked the same.
-- **A planned trip stays** (`src/data/trip.ts`) until its last day is over, with what is ticked off; before, leaving the screen lost both. Plan names it, and once it has begun the outfits come before the packing list and today's can be logged as worn. On this device only.
+- **A planned trip stays** (`src/data/trip.ts`) until its last day is over, with what is ticked off; before, leaving the screen lost both. Plan names it, and once it has begun the outfits come before the packing list and today's can be logged as worn.
 - **On a trip** (`tripNow`, `inBag`, `placeNow` in `src/data/trip.ts`) Today has the weather of the place, suggests only what was packed, and shows that day's outfit from the trip; "I'm not there" puts that day back to home. Before, it suggested what hung in the wardrobe at home.
 - **My week knows the trip** (`outfitThere`): the days there have the outfits packed for them and the weather of the place; only the days at home are planned.
+- **The trip on every device** of an account, ticks included, and in the backup: in the profile as `trip`, with a time of its own so that the newest change of it wins (`applyTrip`). No migration.
 
 ## Next
 

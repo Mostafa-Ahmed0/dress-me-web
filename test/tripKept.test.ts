@@ -17,8 +17,8 @@ const trip: StoredTrip = {
 
 it('is there until its last day is over', () => {
   saveTrip(trip);
-  expect(loadTrip('2027-01-01')).toEqual(trip);
-  expect(loadTrip('2027-01-04')).toEqual(trip);
+  expect(loadTrip('2027-01-01')).toMatchObject(trip);
+  expect(loadTrip('2027-01-04')).toMatchObject(trip);
   expect(loadTrip('2027-01-05')).toBeNull();
   dropTrip();
   expect(loadTrip('2027-01-01')).toBeNull();
@@ -42,7 +42,7 @@ it('is not broken by what cannot be read', () => {
 it('knows when one is there, and what is in the suitcase then', () => {
   saveTrip(trip);
   expect(tripNow('2027-01-02')).toBeNull();
-  expect(tripNow('2027-01-03')).toEqual(trip);
+  expect(tripNow('2027-01-03')).toMatchObject(trip);
   expect(tripNow('2027-01-05')).toBeNull();
   expect(inBag(trip, [whiteTee, navyTee, jeans, dressShoes, loafers])).toEqual([whiteTee, navyTee, jeans, dressShoes]);
   saveTrip({ ...trip, home: '2027-01-03' }); // leaves in the evening

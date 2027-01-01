@@ -1,6 +1,6 @@
 // Trip packing planner: destination + dates -> daily forecast -> one outfit per day and a small
 // packing list (engine/trip.ts). It is kept until the trip is over (data/trip.ts); the forecast comes from Open-Meteo.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
 import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, SLOT_NAME, geoLabel, isComplete, itemSlot, type Formality, type GeoLocation } from '../../engine/model';
 import { rewornTops, type PackingStyle, type TripPlan } from '../../engine/trip';
@@ -24,6 +24,7 @@ export function TripScreen({ data }: { data: AppData }) {
   const [trip, setTrip] = useState(() => loadTrip(today));
   /** The questions; a trip that is planned shows them only when asked. */
   const [asking, setAsking] = useState(!trip);
+  useEffect(() => setTrip(loadTrip(localDay())), [data.rev]); // another device may have changed it
   const first = trip?.days[0].date;
   const last = trip?.days[trip.days.length - 1].date;
   const [place, setPlace] = useState<GeoLocation | null>(trip?.place ?? data.profile.location ?? null);
