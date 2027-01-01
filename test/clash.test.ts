@@ -35,6 +35,19 @@ describe('winter and summer clothes together', () => {
 describe('the more exact kinds', () => {
   const one = (category: Category, kind: Special) => ({ ...piece(category), kind });
   const joggers = one('TROUSERS', 'JOGGERS'), waistcoat = one('CARDIGAN', 'WAISTCOAT'), cropped = one('TROUSERS', 'CROPPED_TROUSERS');
+  const tie = one('BELT', 'TIE'), dungarees = one('JEANS', 'DUNGAREES');
+  it('a tie asks for a shirt, and not for shorts, joggers, dungarees or a hoodie', () => {
+    expect(clash([tie, piece('SHIRT'), piece('TROUSERS'), piece('BLAZER')])).toBe(0);
+    expect(clash([tie, piece('SHIRT'), piece('SWEATER'), piece('CHINOS')])).toBe(0);
+    expect(clash([tie, piece('T_SHIRT'), piece('TROUSERS')])).toBeGreaterThan(8);
+    for (const c of ['SHORTS', 'HOODIE'] as const) expect(clash([tie, piece('SHIRT'), piece(c)]), c).toBeGreaterThan(8);
+    expect(clash([tie, piece('SHIRT'), dungarees])).toBeGreaterThan(8);
+  });
+  it('dungarees go with a T-shirt, a shirt or a jumper, not with a blazer, a waistcoat or dress shoes', () => {
+    for (const c of ['T_SHIRT', 'SHIRT', 'SWEATER', 'SNEAKERS'] as const) expect(clash([dungarees, piece(c)]), c).toBe(0);
+    for (const c of ['BLAZER', 'DRESS_SHOES'] as const) expect(clash([dungarees, piece(c)]), c).toBeGreaterThan(8);
+    expect(clash([dungarees, piece('SHIRT'), waistcoat])).toBeGreaterThan(8);
+  });
   it('joggers do not go with a shirt, a blazer or dress shoes, but with a T-shirt or a hoodie', () => {
     for (const c of ['SHIRT', 'BLOUSE', 'BLAZER', 'DRESS_SHOES', 'HEELS'] as const) expect(clash([joggers, piece(c)]), c).toBeGreaterThan(8);
     expect(clash([joggers, piece('T_SHIRT'), piece('HOODIE'), piece('SNEAKERS')])).toBe(0);

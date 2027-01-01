@@ -15,8 +15,14 @@ const PER_DEGREE = 3.5;
 
 const SHIRTS: Kind[] = ['SHIRT', 'BLOUSE'];
 const NOT_WITH_JOGGERS: Kind[] = [...SHIRTS, 'BLAZER', 'WAISTCOAT', 'DRESS_SHOES', 'LOAFERS', 'HEELS'];
-/** Points off for what the engine cannot know, since it takes joggers for trousers and a waistcoat for a cardigan. */
+const NOT_WITH_DUNGAREES: Kind[] = ['BLAZER', 'WAISTCOAT', 'DRESS_SHOES', 'LOAFERS', 'HEELS'];
+const NOT_WITH_A_TIE: Kind[] = ['SHORTS', 'JOGGERS', 'LEGGINGS', 'DUNGAREES', 'HOODIE', 'SANDALS'];
+const takesTie = (kinds: Set<Kind>) => SHIRTS.some((k) => kinds.has(k)) && !NOT_WITH_A_TIE.some((k) => kinds.has(k));
+/** Whether the accessory [a] may be added to [items]: a tie only to a shirt, anything else always. */
+export const mayAdd = (a: ClothingItem, items: ClothingItem[]): boolean => kindOf(a) !== 'TIE' || takesTie(new Set(items.map(kindOf)));
+/** Points off for what the engine cannot know, since it takes joggers for trousers, a waistcoat for a cardigan and a tie for a belt. */
 const mismatch = (kinds: Set<Kind>): number =>
+  (kinds.has('TIE') && !takesTie(kinds) ? POINTS : 0) + (kinds.has('DUNGAREES') && NOT_WITH_DUNGAREES.some((k) => kinds.has(k)) ? POINTS : 0) +
   (kinds.has('JOGGERS') && NOT_WITH_JOGGERS.some((k) => kinds.has(k)) ? POINTS : 0) + (kinds.has('WAISTCOAT') && !SHIRTS.some((k) => kinds.has(k)) ? POINTS : 0);
 
 const isWintry = (i: ClothingItem) => (itemSlot(i) === 'OUTERWEAR' ? i.warmth >= 4 : WINTRY.includes(i.category) && i.warmth >= 3);

@@ -107,9 +107,11 @@ export const categoriesForSlot = (s: Slot): Category[] => CATEGORIES.filter((c) 
 const SPECIALS = [
   ['JOGGERS', 'Joggers / tracksuit bottoms', 'TROUSERS', 3, 'CASUAL'],
   ['CROPPED_TROUSERS', 'Cropped trousers / capris', 'TROUSERS', 1, 'SMART_CASUAL'],
+  ['DUNGAREES', 'Dungarees / overalls', 'JEANS', 2, 'CASUAL'],
   ['WAISTCOAT', 'Waistcoat / vest', 'CARDIGAN', 1, 'FORMAL'],
   ['FLEECE', 'Fleece', 'CARDIGAN', 4, 'CASUAL'],
   ['GILET', 'Gilet / body warmer', 'LIGHT_JACKET', 2, 'CASUAL'],
+  ['TIE', 'Tie / bow tie', 'BELT', 1, 'FORMAL'],
   ['SUNGLASSES', 'Sunglasses', 'BELT', 1, 'CASUAL'],
   ['JEWELLERY', 'Jewellery', 'BELT', 1, 'SMART_CASUAL'],
   ['WATCH', 'Watch', 'BELT', 1, 'SMART_CASUAL'],

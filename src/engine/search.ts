@@ -1,6 +1,7 @@
 // Port of domain/match/OutfitSearch.kt (OutfitSearch, Diversity).
-import { formalityLevel, idsKey, itemSlot, wornAlone, type ClothingItem, type Slot } from './model';
+import { formalityLevel, idsKey, itemSlot, kindOf, wornAlone, type ClothingItem, type Slot } from './model';
 import { FACE_SLOTS, OutfitScorer } from './scorer';
+import { mayAdd } from './clash';
 
 export class Candidate {
   readonly key: string;
@@ -17,6 +18,8 @@ const SHOE_BEAM = 80;
 const LAYER_BEAM = 110;
 const MAX_ADDED_ACCESSORIES = 2;
 const ACCESSORY_MIN_GAIN = 0.4;
+/** Something formal asks for a tie, though it hardly counts in the score: one whose colour costs more than this does not suit. Web only. */
+const TIE_MAX_LOSS = 3;
 const PREFILTER: Record<Slot, number> = {
   TOP: 28, BOTTOM: 22, ONE_PIECE: 14, SHOES: 16, MID_LAYER: 14, OUTERWEAR: 12, ACCESSORY: 16,
 };
@@ -128,11 +131,11 @@ export class OutfitSearch {
   private addAccessories(start: Candidate): Candidate {
     const accessories = this.options('ACCESSORY');
     if (accessories.length === 0) return start;
-    let best = start;
+    let best = this.withTie(start, accessories);
     for (let r = 0; r < MAX_ADDED_ACCESSORIES; r++) {
       let improved: Candidate | null = null;
       for (const a of accessories) {
-        if (best.items.some((i) => i === a || i.category === a.category)) continue;
+        if (best.items.some((i) => i === a || i.category === a.category) || !mayAdd(a, best.items)) continue;
         const c = this.score([...best.items, a]);
         if (c.total > (improved ? improved.total : best.total + ACCESSORY_MIN_GAIN)) improved = c;
       }
@@ -140,6 +143,12 @@ export class OutfitSearch {
       best = improved;
     }
     return best;
+  }
+
+  private withTie(c: Candidate, accessories: ClothingItem[]): Candidate {
+    if (this.scorer.context.targetFormality !== 'FORMAL' || c.items.some((i) => i.category === 'BELT')) return c;
+    const ties = accessories.filter((a) => kindOf(a) === 'TIE' && mayAdd(a, c.items)).map((a) => this.score([...c.items, a]));
+    return ties.filter((t) => t.total > c.total - TIE_MAX_LOSS).sort(byTotalDesc)[0] ?? c;
   }
 
   private score(items: ClothingItem[]) {

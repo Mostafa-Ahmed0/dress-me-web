@@ -318,7 +318,7 @@ export class OutfitScorer {
 // ------------------------------------------------------------------ Labels
 
 const PLURAL = new Set<Kind>([
-  'JOGGERS', 'CROPPED_TROUSERS', 'SUNGLASSES',
+  'JOGGERS', 'CROPPED_TROUSERS', 'DUNGAREES', 'SUNGLASSES',
   'JEANS', 'TROUSERS', 'CHINOS', 'SHORTS', 'LEGGINGS', 'SNEAKERS', 'BOOTS', 'DRESS_SHOES', 'LOAFERS', 'SANDALS', 'HEELS', 'GLOVES',
 ]);
 
