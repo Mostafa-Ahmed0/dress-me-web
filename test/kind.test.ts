@@ -34,6 +34,10 @@ describe('what is made of it', () => {
     expect(looksLike({ is: 'shoes', chance: 0.9, pieces: 4 }, tan)).toBe('several');
     expect(looksLike({ is: 'shoes', chance: 0.9, pieces: 1 }, tan)).toMatchObject({ slot: 'SHOES' });
   });
+  it('takes two shoes for a pair, also with room between them', () => {
+    expect(looksLike({ is: 'shoes', chance: 0.9, pieces: 2 }, tan)).toMatchObject({ slot: 'SHOES' });
+    expect(looksLike({ is: 'shoes', chance: 0.5, pieces: 2 }, tan)).toBe('several'); // it may be something else
+  });
   it('is kept to itself when it would often be wrong', () => {
     expect(looksLike({ is: 'skirt', chance: 0.5 }, tan)).toBeNull();
     expect(guessOf(looksLike({ is: 'skirt', chance: 0.7 }, tan))?.sure).toBe(false);

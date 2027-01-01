@@ -2,7 +2,7 @@
 // Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
-import { CUTOUT_EDGE, MODEL_EDGE, agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput } from '../image/cutout';
+import { CUTOUT_EDGE, MODEL_EDGE, agree, bothLooks, clearGaps, frameOf, garmentBox, isWhole, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput } from '../image/cutout';
 import type { Answer, Ask, How } from '../image/cutoutClient';
 import { LAYER, guessKind, withLayer, type Guess } from '../image/kind';
 
@@ -75,7 +75,7 @@ async function seeKind(photo: Blob): Promise<Guess | null> {
     const rgba = shrink(image);
     const [raw, layer] = await run(s, rgba, [s.outputNames[0], LAYER]);
     const guess = guessKind(layer, raw, image.width / image.height);
-    return guess && { ...guess, pieces: piecesOn(tidy(toAlpha(raw)), rgba).length };
+    return guess && { ...guess, pieces: piecesOn(tidy(toAlpha(raw)), rgba, MODEL_EDGE, image.width / image.height).length };
   } finally {
     image.close();
   }
@@ -130,19 +130,26 @@ async function split(photo: Blob): Promise<Blob[]> {
   const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
   try {
     const rgba = shrink(image);
-    const look = async (pixels: Uint8ClampedArray) => toAlpha((await run(s, pixels, [s.outputNames[0]]))[0]);
-    const seen = await look(rgba);
-    const again = mirror(await look(mirror(rgba, 4)), 1);
-    const pieces = piecesOn(tidy(seen.map((a, i) => Math.max(a, again[i]))), rgba);
+    let strongest = 0; // how sure the last look was of anything at all
+    const look = async (pixels: Uint8ClampedArray) => {
+      const [raw] = await run(s, pixels, [s.outputNames[0]]);
+      strongest = raw.reduce((a, b) => Math.max(a, b), 0);
+      const seen = toAlpha(raw);
+      const again = mirror(toAlpha((await run(s, mirror(pixels, 4), [s.outputNames[0]]))[0]), 1);
+      return tidy(seen.map((a, i) => Math.max(a, again[i])));
+    };
+    const [first, aspect] = [await look(rgba), image.width / image.height];
+    let pieces = piecesOn(first, rgba, MODEL_EDGE, aspect);
+    const whole = pieces.filter((p) => isWhole(p, pieces));
+    if (whole.length) {
+      // What stands out most hides the rest from the model: it looks again with that covered.
+      const second = await look(covered(rgba, whole));
+      if (strongest > SURE_FIND && garmentBox(second)) pieces = piecesOn(bothLooks(first, second, whole), rgba, MODEL_EDGE, aspect);
+    }
     if (pieces.length < 2) return [];
     const out: Blob[] = [];
     for (const piece of pieces) {
-      const own = new Uint8ClampedArray(MODEL_EDGE * MODEL_EDGE);
-      for (const i of piece) own[i] = 255;
-      const box = garmentBox(own) ?? { left: 0, top: 0, right: 1, bottom: 1 };
-      // Room around it, or the model takes the edge of the picture for its edge.
-      const [mx, my] = [(box.right - box.left) * 0.08, (box.bottom - box.top) * 0.08];
-      const [x0, y0, x1, y1] = [Math.max(0, box.left - mx), Math.max(0, box.top - my), Math.min(1, box.right + mx), Math.min(1, box.bottom + my)];
+      const { left: x0, top: y0, right: x1, bottom: y1 } = frameOf(piece);
       const [w, h] = [(x1 - x0) * image.width, (y1 - y0) * image.height];
       const scale = Math.min(1, PIECE_EDGE / Math.max(w, h));
       const canvas = new OffscreenCanvas(Math.round(w * scale), Math.round(h * scale));
@@ -158,6 +165,28 @@ async function split(photo: Blob): Promise<Blob[]> {
   }
 }
 const PIECE_EDGE = 1600;
+/** With nothing left to see the second look stays far below this, and above it what it finds is real. */
+const SURE_FIND = 0.9;
+/** The photo as the model gets it, with [pieces] and a rim around them in the colour of what is next to them. */
+function covered(rgba: Uint8ClampedArray, pieces: number[][]): Uint8ClampedArray {
+  const E = MODEL_EDGE;
+  const open = new Uint8Array(E * E); // 1: to be filled
+  for (const i of pieces.flat()) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const [x, y] = [(i % E) + dx, Math.floor(i / E) + dy];
+    if (x >= 0 && y >= 0 && x < E && y < E) open[y * E + x] = 1;
+  }
+  const out = rgba.slice();
+  // Row by row, from the colour on the left to that on the right.
+  for (let y = 0; y < E; y++) for (let x = 0; x < E; x++) {
+    if (!open[y * E + x]) continue;
+    let end = x;
+    while (end < E && open[y * E + end]) end++;
+    const [l, r] = [x > 0 ? y * E + x - 1 : y * E + Math.min(end, E - 1), end < E ? y * E + end : y * E + Math.max(0, x - 1)];
+    for (let k = x; k < end; k++) for (let c = 0; c < 3; c++) out[(y * E + k) * 4 + c] = rgba[l * 4 + c] + ((rgba[r * 4 + c] - rgba[l * 4 + c]) * (k - x + 1)) / (end - x + 1);
+    x = end;
+  }
+  return out;
+}
 /** Paints what reaches into the picture of a piece from its neighbours in the colour next to them. */
 function cover(c: OffscreenCanvasRenderingContext2D, others: number[][], rgba: Uint8ClampedArray, [x0, y0, x1, y1]: number[]) {
   const E = MODEL_EDGE;

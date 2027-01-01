@@ -254,13 +254,16 @@ const LEAST_SHARE = 0.12;
 /** More on one photo would each be too small. */
 export const MOST_PIECES = 12;
 
+/** A shoe is at least this much longer than wide. */
+const LONG_SHOE = 1.3;
+
 interface Area { at: number[]; box: [number, number, number, number]; colour: number[] }
 
 /**
  * The pieces that lie next to each other on one photo, each as its pixels, in reading order. A pair of shoes is one:
- * two of about the same size, height and colour with little between them.
+ * two long ones of about the same size and colour, side by side with little between them. [aspect]: the photo's width by its height.
  */
-export function piecesOn(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edge = MODEL_EDGE): number[][] {
+export function piecesOn(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edge = MODEL_EDGE, aspect = 1): number[][] {
   const seen = (at: number[]): Area => {
     const box: Area['box'] = [edge, edge, 0, 0];
     const sum = [0, 0, 0];
@@ -274,15 +277,20 @@ export function piecesOn(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edge
     fromArgb(((255 << 24) | (r << 16) | (g << 8) | b) >>> 0, lab, 0);
     return { at, box, colour: [...lab] };
   };
+  const alike = (a: Area, b: Area) => Math.hypot(...a.colour.map((v, k) => v - b.colour[k]));
   const between = (a: Area, b: Area) => [Math.max(a.box[0], b.box[0]) - Math.min(a.box[2], b.box[2]), Math.max(a.box[1], b.box[1]) - Math.min(a.box[3], b.box[3])];
   const isPair = (a: Area, b: Area) => {
     const [dx, dy] = between(a, b);
     const [small, big] = [Math.min(a.at.length, b.at.length), Math.max(a.at.length, b.at.length)];
-    const narrow = Math.min(a.box[2] - a.box[0], b.box[2] - b.box[0]);
+    const wide = Math.min(a.box[2] - a.box[0], b.box[2] - b.box[0]) * aspect;
     const high = Math.min(a.box[3] - a.box[1], b.box[3] - b.box[1]);
-    return small > big * 0.6 && dx < narrow * 0.5 && -dy > high * 0.7 && Math.hypot(...a.colour.map((v, k) => v - b.colour[k])) < 12;
+    const beside = high > wide * LONG_SHOE ? dx * aspect < wide * 0.35 && -dy > high * 0.7 : wide > high * LONG_SHOE && dy < high * 0.35 && -dx * aspect > wide * 0.7;
+    return beside && small > big * 0.6 && alike(a, b) < 10;
   };
-  let found = areas((i) => alpha[i] > 127, edge).map(seen);
+  let found = areas((i) => alpha[i] > 127, edge).flatMap((at) => {
+    const parts = apart(at, edge).map(seen);
+    return parts.length === 2 && alike(parts[0], parts[1]) < 15 && inside(parts[0], parts[1], 0.15) ? [seen(at)] : parts; // one, with a stripe that the model missed
+  });
   const biggest = Math.max(0, ...found.map((a) => a.at.length));
   found = found.filter((a) => a.at.length >= Math.max(edge * edge * LEAST_PIECE, biggest * LEAST_SHARE));
   for (let joined = true; joined;) {
@@ -298,9 +306,51 @@ export function piecesOn(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edge
   const row = edge / 4;
   return found.sort((a, b) => Math.round((a.box[1] - b.box[1]) / row) || a.box[0] - b.box[0]).slice(0, MOST_PIECES).map((a) => a.at);
 }
+/** Whether the first look surely has all of [piece]: of a much smaller one it may have seen only a part. */
+export const isWhole = (piece: number[], all: number[][]) => piece.length > Math.max(...all.map((p) => p.length)) * 0.5;
+/** What a second look found, with those that were [whole] covered, added to the first. */
+export function bothLooks(first: Uint8ClampedArray, second: Uint8ClampedArray, whole: number[][]): Uint8ClampedArray {
+  const taken = new Set(whole.flat());
+  return first.map((a, i) => (taken.has(i) ? a : Math.max(a, second[i])));
+}
+/** A bridge up to this wide (at MODEL_EDGE, and for the size of the whole) is where two pieces touch, no waist. */
+const BRIDGE = 10;
+const BRIDGE_SHARE = 0.06;
+/** Less than this share on one side of a bridge is a sleeve or a strap. */
+const LEAST_HALF = 0.2;
+/** What the model gave as one area, in two or more where it hangs together by a narrow bridge only. */
+function apart(at: number[], edge: number): number[][] {
+  let core = new Set(at);
+  const rounds = Math.max(1, Math.round(Math.min((BRIDGE / 2) * (edge / MODEL_EDGE), (Math.sqrt(at.length) * BRIDGE_SHARE) / 2)));
+  for (let k = 0; k < rounds; k++) core = new Set([...core].filter((i) => { const near = around(i, edge); return near.length === 8 && near.every((j) => core.has(j)); }));
+  const parts = areas((i) => core.has(i), edge).filter((p) => p.length > core.size * LEAST_HALF);
+  if (parts.length < 2) return [at];
+  // Each part grows back to its edge, all at the same speed.
+  const owner = new Map<number, number>();
+  parts.forEach((p, n) => p.forEach((i) => owner.set(i, n)));
+  const whole = new Set(at);
+  for (let rim = parts.flat(); rim.length;) {
+    const next: number[] = [];
+    for (const i of rim) for (const j of around(i, edge)) if (whole.has(j) && !owner.has(j)) { owner.set(j, owner.get(i)!); next.push(j); }
+    rim = next;
+  }
+  const out: number[][] = parts.map(() => []);
+  for (const [i, n] of owner) out[n].push(i);
+  return out;
+}
+/** The part of the photo with this piece and some room around it, or the model takes the edge of the picture for its edge. */
+export function frameOf(piece: number[], edge = MODEL_EDGE): Box {
+  const box = { left: 1, top: 1, right: 0, bottom: 0 };
+  for (const i of piece) {
+    const [x, y] = [(i % edge) / edge, Math.floor(i / edge) / edge];
+    box.left = Math.min(box.left, x); box.top = Math.min(box.top, y); box.right = Math.max(box.right, x + 1 / edge); box.bottom = Math.max(box.bottom, y + 1 / edge);
+  }
+  const room = 0.02 + 0.1 * Math.max(box.right - box.left, box.bottom - box.top);
+  return { left: Math.max(0, box.left - room), top: Math.max(0, box.top - room), right: Math.min(1, box.right + room), bottom: Math.min(1, box.bottom + room) };
+}
 /** One lies mostly within the frame of the other, such as a belt or a part of it that the model saw apart. */
-function inside(a: Area, b: Area): boolean {
+function inside(a: Area, b: Area, share = 0.6): boolean {
   const size = ({ box: [x0, y0, x1, y1] }: Area) => (x1 - x0) * (y1 - y0);
   const w = Math.min(a.box[2], b.box[2]) - Math.max(a.box[0], b.box[0]), h = Math.min(a.box[3], b.box[3]) - Math.max(a.box[1], b.box[1]);
-  return w * h > Math.min(size(a), size(b)) * 0.6;
+  return w * h > Math.min(size(a), size(b)) * share;
 }

@@ -23,7 +23,8 @@ const WORTH_SAYING = 0.6;
 const SURE = 0.8;
 
 export function looksLike(g: Guess | null, colours: DraftColor[]): Look {
-  if (g && (g.pieces ?? 1) > 1) return 'several';
+  const pair = g?.is === 'shoes' && g.pieces === 2 && g.chance >= WORTH_SAYING;
+  if (g && (g.pieces ?? 1) > 1 && !pair) return 'several';
   if (!g || g.chance < WORTH_SAYING) return null;
   const [slot, kind] = MEANS[g.is];
   const jeans = g.is === 'pants' && colours.length > 0 && nameOf(colours[0].argb).includes('denim');
