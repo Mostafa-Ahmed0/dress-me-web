@@ -519,7 +519,11 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByLabel('Name (optional)').fill('Friday office');
     await shot(page, '24_own_outfit');
     await page.getByRole('button', { name: 'Save outfit' }).click();
-    const mine = page.getByRole('article', { name: 'Friday office' });
+    // Saved outfits are a gallery; a tap opens one.
+    await page.getByRole('button', { name: 'Friday office', exact: true }).scrollIntoViewIfNeeded();
+    await shot(page, '52_saved_outfits');
+    await page.getByRole('button', { name: 'Friday office', exact: true }).click();
+    const mine = page.getByRole('dialog').getByRole('article', { name: 'Friday office' });
     await expect(mine).toBeVisible();
     await mine.getByRole('button', { name: 'Edit or name it' }).click();
     await expect(page.getByLabel('Name (optional)')).toHaveValue('Friday office');
@@ -527,7 +531,9 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.goBack();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).click();
     await page.getByRole('button', { name: 'Save outfit' }).click();
+    await page.getByRole('button', { name: 'Monday', exact: true }).click();
     await page.getByRole('article', { name: 'Monday' }).getByRole('button', { name: 'Remove from saved outfits' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('article', { name: 'Monday' })).toHaveCount(0);
   });
 

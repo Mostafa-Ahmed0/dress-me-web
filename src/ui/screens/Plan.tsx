@@ -1,29 +1,21 @@
 // Plan: everything that looks further than today. The week, a trip, the user's own outfits, and what was worn.
-import { isComplete, makeOutfit, type Outfit } from '../../engine/model';
+import { useState } from 'react';
+import { isComplete, makeOutfit, type ClothingItem, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { loadWeek } from '../../data/week';
 import { engine } from '../../worker/client';
-import { EmptyState, Icon, Loading, OutfitCard, Photo, Skeleton, Tile, TopBar } from '../components';
-import { titleOf } from '../format';
+import { EmptyState, Icon, Loading, Look, OutfitCard, Photo, Sheet, Tile, TopBar } from '../components';
+import { orderedItems, titleOf } from '../format';
+import { outfitName } from '../lay';
 import { go, toast, useAsync, type AppData } from '../store';
 import { addDays, daysLogged, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { WEEK_DAYS, atAGlance, onDay } from '../week';
 
 export function PlanScreen({ data }: { data: AppData }) {
-  const weather = data.weather.override ?? data.weather.fetched;
-  const [saved] = useAsync<{ id: number; outfit: Outfit }[]>(
-    data.loaded ? `${data.rev}|saved` : null,
-    async () => {
-      const byId = new Map(data.items.map((i) => [i.id, i]));
-      const list = data.saved.map((s) => ({ id: s.id, items: s.itemIds.map((id) => byId.get(id)!).filter(Boolean) })).filter((x) => x.items.length > 0);
-      const ctx = { profile: data.profile, weather, targetFormality: null };
-      return Promise.all(list.map(async ({ id, items }) => ({
-        id,
-        outfit: makeOutfit(items, await engine.scoreOutfit(makeOutfit(items), ctx).catch(() => makeOutfit(items).score)),
-      })));
-    },
-    "Couldn't load saved outfits.",
-  );
+  const [openId, setOpenId] = useState<number | null>(null);
+  const byId = new Map(data.items.map((i) => [i.id, i]));
+  const saved = data.saved.map((s) => ({ id: s.id, name: s.name, items: s.itemIds.map((id) => byId.get(id)).filter((i) => i != null) })).filter((x) => x.items.length > 0);
+  const open = saved.find((s) => s.id === openId);
   const today = localDay();
   const logged = daysLogged(data.wears, today);
   return (
@@ -42,19 +34,42 @@ export function PlanScreen({ data }: { data: AppData }) {
             </div>
             <h2 className="section-gap">Saved outfits</h2>
             <button className="btn outlined" onClick={() => go('build')}><Icon name="plus" size={20} /> Put your own outfit together</button>
-            {saved.state === 'loading' ? <Skeleton text="Loading saved outfits…" />
-              : saved.state === 'error' ? <p className="error-text">{saved.message}</p>
-                : saved.value.length === 0 ? <p className="muted">Nothing saved yet. Tap the bookmark on an outfit you like and it will wait for you here.</p>
-                  : saved.value.map(({ id, outfit: o }) => (
-                    <OutfitCard key={id} outfit={o} maxCollapsed={1} title={data.saved.find((s) => s.id === id)?.name ?? 'Saved outfit'} saved
-                      onToggleSave={() => toggleSavedOutfit(o.items.map((i) => i.id)).catch(() => toast("Couldn't update saved outfits. Please try again."))}
-                      wornToday={isComplete(o) ? wornOn(data.wears, o.items.map((i) => i.id), today) != null : undefined} onToggleWorn={() => void toggleWornToday(o, data.wears)}
-                      footer={<button className="btn text small" onClick={() => go(`build/${id}`)}><Icon name="edit" size={16} /> Edit or name it</button>} />
-                  ))}
+            {saved.length === 0 ? <p className="muted">Nothing saved yet. Tap the bookmark on an outfit you like and it will wait for you here.</p> : (
+              <ul className="saved-grid">
+                {saved.map(({ id, name, items }) => {
+                  const shown = orderedItems(makeOutfit(items));
+                  return (
+                    <li key={id}>
+                      <button aria-haspopup="dialog" aria-label={name ?? outfitName(shown)} onClick={() => setOpenId(id)}>
+                        <Look items={shown} plain />
+                        <span className="body-m">{name ?? outfitName(shown)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </>
         )}
       </main>
+      {open && <SavedOutfit key={open.id} data={data} id={open.id} name={open.name} items={open.items} onClose={() => setOpenId(null)} />}
     </div>
+  );
+}
+
+function SavedOutfit({ data, id, name, items, onClose }: { data: AppData; id: number; name: string | null; items: ClothingItem[]; onClose: () => void }) {
+  const weather = data.weather.override ?? data.weather.fetched;
+  const [scored] = useAsync<Outfit>(`${data.rev}|${id}`, async () =>
+    makeOutfit(items, await engine.scoreOutfit(makeOutfit(items), { profile: data.profile, weather, targetFormality: null }).catch(() => makeOutfit(items).score)), '');
+  const o = scored.state === 'ready' ? scored.value : makeOutfit(items);
+  const ids = o.items.map((i) => i.id);
+  return (
+    <Sheet title="Saved outfit" onClose={onClose}>
+      <OutfitCard outfit={o} title={name ?? outfitName(orderedItems(o))} saved
+        onToggleSave={() => toggleSavedOutfit(ids).catch(() => toast("Couldn't update saved outfits. Please try again."))}
+        wornToday={isComplete(o) ? wornOn(data.wears, ids, localDay()) != null : undefined} onToggleWorn={() => void toggleWornToday(o, data.wears)}
+        footer={<button className="btn text small" onClick={() => go(`build/${id}`)}><Icon name="edit" size={16} /> Edit or name it</button>} />
+    </Sheet>
   );
 }
 

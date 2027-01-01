@@ -403,6 +403,10 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .stages { position: relative; margin: 0 -20px; }
 .stages, .stage { --look-h: clamp(280px, 100dvh - 364px - var(--nav-gap) - var(--safe-top), 540px); }
 .stages .look { --look-h: inherit; }
+.saved-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 8px; }
+.saved-grid button { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; padding: 12px; border: 0; border-radius: var(--r-l); background: var(--surface); color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; transition: scale .3s var(--spring); }
+.saved-grid button:active { scale: .96; }
+.saved-grid .look { --look-h: 170px; width: 100%; }
 .carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
 .carousel::-webkit-scrollbar { display: none; }
 .carousel > li { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
