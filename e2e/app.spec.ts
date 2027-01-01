@@ -105,11 +105,27 @@ async function details(page: Page, card = page.locator('.stage').first()) {
 test.describe.serial('Wardrobe Match on a phone', () => {
   let page: Page;
 
+  test.afterEach(async () => {
+    if (test.info().status === test.info().expectedStatus) return;
+    console.log('What happened before it failed: ' + test.info().title + '\n' + (await page.evaluate(() => [`now ${Math.round(performance.now())}`, ...(window as unknown as { log: string[] }).log.slice(-90)]).catch(() => ['the page is gone'])).join('\n'));
+  });
   test.beforeAll(async ({ browser }) => {
     // Pixel 5 emulation (mobile UA, touch, DPR 2.75) at the narrowest supported width, 360 px.
     const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: OFFLINE_APP() ? 'allow' : 'block', acceptDownloads: true });
     page = await context.newPage();
     await mockOpenMeteo(page);
+    // Safari's engine has twice lost a tap on a slow machine (and not in the 50 tries after that): this tells what happened.
+    await page.addInitScript(() => {
+      const w = window as unknown as { log: string[] };
+      w.log = [];
+      const t0 = performance.now();
+      const say = (x: string) => { w.log.push(`${Math.round(performance.now() - t0)} ${x}`); if (w.log.length > 400) w.log.splice(0, 200); };
+      const name = (n: EventTarget | null) => n instanceof Element ? `${n.tagName}.${n.getAttribute('class') ?? ''}[${(n.closest('button')?.getAttribute('aria-label') ?? n.closest('button')?.textContent ?? '').slice(0, 24)}]` : String(n);
+      for (const e of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'pointercancel', 'touchstart', 'scroll', 'hashchange', 'focusin', 'visibilitychange', 'online', 'storage'])
+        window.addEventListener(e, (x) => say(`${e} ${name(x.target)} ${'clientX' in x ? `${(x as MouseEvent).clientX},${(x as MouseEvent).clientY}` : ''} ${x.isTrusted}`), true);
+      new MutationObserver((l) => { for (const m of l) for (const [k, ns] of [['+', m.addedNodes], ['-', m.removedNodes]] as const) ns.forEach((n) => n instanceof Element && say(`${k}${n.tagName}.${n.getAttribute('class')}`)); }).observe(document, { childList: true, subtree: true });
+      window.addEventListener('error', (e) => say('ERROR ' + e.message));
+    });
     page.on('console', (m) => /Content.Security.Policy/i.test(m.text()) && blocked.push(m.text()));
     await page.goto('./');
   });
