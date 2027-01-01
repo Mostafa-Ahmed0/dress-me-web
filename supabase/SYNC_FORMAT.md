@@ -52,7 +52,9 @@ deletes the ratings that include it.
 - Each run: pull items, outfits, wears, profile; then push pending changes (items with photos first).
 - Items are pulled and pushed in batches of 24, with up to 6 photos at once; the cursor moves after each batch, so a
   dropped connection continues from there. A run ends only when no transfer is in progress any more.
-- The server accepts photos only as `<user_id>/<uid>.jpg` (lower-case UUIDs, JPEG, at most 3 MB) and at most 5000 per account.
+- A shop-style picture lies beside the photo as `<user_id>/<uid>.shop` (WebP or PNG, transparent). `"shopAt"` in the item says when it was made;
+  a device that has another value fetches it. `0`: there is none (any more). `-1`: the user went back to the photo, so no device draws one by itself.
+- The server accepts photos only as `<user_id>/<uid>.jpg` or `.shop` (lower-case UUIDs, at most 3 MB) and at most 5000 per account.
 - First sync of a device with an account (or with a different account than last time): every local
   record is marked pending, so the device's wardrobe is merged into the account.
 - Sign-out: pending changes are pushed first (if online); the device forgets the account and cursors; the user chooses to keep or remove local data. Removing it while

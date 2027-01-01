@@ -70,14 +70,14 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Wish list** (`#/wishes`, `wanted` on an item): kept out of `data.items`, so out of every number and suggestion, with the good new outfits each would make.
 - **Hundreds of pieces:** a photo is opened just before it comes into view (`useNear`); 400 pieces on a processor slowed 4 times: 2.5 s before, 0.5 s now.
 - **Without weather** the time of year counts (`season.ts`): told from the clock change, so also right in Australia, and not guessed in the tropics.
+- **Shop pictures on every device** of an account: kept beside the photo as `<item>.shop`, told by `shopAt` (see `supabase/SYNC_FORMAT.md`).
 
 ## Next
 
 From reviews of Whering, Acloset, Indyx, Stylebook, Alta and Cladwell (January 2027). Praised there and missing here, or complained about there:
 
-1. Shop pictures: share them between devices.
-2. More numbers about the wardrobe: how much of it is worn, by colour and kind.
-3. See an outfit on a figure of oneself (Alta's most praised feature): needs a decision, photos of a person would leave the device.
+1. More numbers about the wardrobe: how much of it is worn, by colour and kind.
+2. See an outfit on a figure of oneself (Alta's most praised feature): needs a decision, photos of a person would leave the device.
 
 ## Later, needs a decision or a device
 

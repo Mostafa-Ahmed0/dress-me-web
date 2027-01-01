@@ -227,6 +227,17 @@ test.describe.serial('Accounts and sync', () => {
     await expect(one.getByRole('button', { name: 'Undo shop picture' })).toBeVisible({ timeout: 30_000 });
     await go(one, 'profile');
     await on.uncheck();
+    // The other device gets it too, without drawing it itself.
+    const drawn = server.shop.asked.length;
+    const piece = (p: Page) => p.locator('.grid .thumb').first();
+    await sync(one);
+    await sync(two);
+    expect([...server.photos.keys()].some((k) => k.endsWith('.shop'))).toBe(true);
+    await go(two, 'wardrobe');
+    await piece(two).click();
+    await expect(two.getByRole('button', { name: 'Undo shop picture' })).toBeVisible();
+    await expect(two.locator('.detail-photo.cutout img')).toBeVisible();
+    expect(server.shop.asked).toHaveLength(drawn);
 
     // With the switch off, and even with the whole photo on show, the piece itself offers it: what is sent is shown first.
     await go(one, 'wardrobe');

@@ -6,8 +6,11 @@ import { shortName, type ClothingItem } from '../engine/model';
 export type Mark = 'made' | 'own' | 'refused';
 export type Marks = Record<string, Mark | undefined>;
 
+/** What became of a piece's shop picture: written in the piece, so that all devices know; that it was refused only here. */
+export const markOf = (i: Pick<ClothingItem, 'imageId' | 'shopAt'>, marks: Marks): Mark | undefined => (i.shopAt ? (i.shopAt > 0 ? 'made' : 'own') : marks[i.imageId]);
+
 /** The next piece to draw: one without its background that has neither been drawn nor left alone. */
-export const nextToDraw = (items: ClothingItem[], hasCutout: (imageId: string) => boolean, marks: Marks) => items.find((i) => hasCutout(i.imageId) && !marks[i.imageId]);
+export const nextToDraw = (items: ClothingItem[], hasCutout: (imageId: string) => boolean, marks: Marks) => items.find((i) => hasCutout(i.imageId) && !markOf(i, marks));
 
 const rgb = (argb: number) => cielab((argb >> 16) & 255, (argb >> 8) & 255, argb & 255);
 /** Another colour, not the same one in the shade. */

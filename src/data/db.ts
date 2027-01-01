@@ -22,6 +22,8 @@ export interface PendingChange {
   modifiedAt: number;
   /** Items only: the photo still has to be uploaded. */
   photo?: boolean;
+  /** Items only: the same for the shop-style picture. */
+  shop?: boolean;
 }
 
 /**
@@ -116,12 +118,12 @@ export const notify = () => {
 type AnyTx = { objectStore(name: 'pending'): { get(k: string): Promise<PendingChange | undefined>; put(v: PendingChange): Promise<unknown> } };
 
 /** Records that [uid] of [table] changed. Called inside the transaction that makes the change. */
-async function markPending(tx: AnyTx, table: SyncTable, uid: string | undefined, deleted: boolean, modifiedAt: number, photo = false) {
+async function markPending(tx: AnyTx, table: SyncTable, uid: string | undefined, deleted: boolean, modifiedAt: number, photo = false, shop = false) {
   if (!uid) return;
   const key = `${table}:${uid}`;
   const prev = await tx.objectStore('pending').get(key);
   // A photo not uploaded yet stays owed until the item is deleted.
-  await tx.objectStore('pending').put({ key, table, uid, deleted, modifiedAt, photo: !deleted && (photo || !!prev?.photo) });
+  await tx.objectStore('pending').put({ key, table, uid, deleted, modifiedAt, photo: !deleted && (photo || !!prev?.photo), ...(!deleted && (shop || prev?.shop) ? { shop: true } : {}) });
 }
 
 export const pendingTx = markPending;
@@ -235,6 +237,18 @@ export async function setAway(ids: number[], away: boolean): Promise<void> {
   notify();
 }
 
+/** Says of the piece with this photo that its picture is now a shop-style one, the user's own, or neither. */
+export async function setShopAt(imageId: string, now: 'made' | 'own' | 'none'): Promise<void> {
+  const tx = (await db()).transaction(['items', 'pending'], 'readwrite');
+  const item = (await tx.objectStore('items').getAll()).find((i) => i.imageId === imageId);
+  if (!item || (now === 'none' && !item.shopAt)) return;
+  const modifiedAt = nextEditTime(item.modifiedAt);
+  await tx.objectStore('items').put({ ...item, shopAt: now === 'made' ? modifiedAt : now === 'own' ? -1 : 0, modifiedAt });
+  await markPending(tx, 'items', item.uid, false, modifiedAt, false, now === 'made');
+  await tx.done;
+  notify();
+}
+
 /** What an item cost; 0 takes the price out. */
 export async function setPrice(id: number, price: number): Promise<void> {
   const item = await getItem(id);
@@ -252,7 +266,7 @@ export async function replacePhoto(id: number, photo: Blob): Promise<void> {
   await tx.objectStore('images').put(image);
   await tx.objectStore('images').delete(item.imageId);
   await tx.objectStore('images').delete(cutoutId(item.imageId));
-  await tx.objectStore('items').put({ ...item, imageId: image.id, photoAt: modifiedAt, modifiedAt });
+  await tx.objectStore('items').put({ ...item, imageId: image.id, photoAt: modifiedAt, ...(item.shopAt ? { shopAt: 0 } : {}), modifiedAt });
   await markPending(tx, 'items', item.uid, false, modifiedAt, true);
   await tx.done;
   notify();

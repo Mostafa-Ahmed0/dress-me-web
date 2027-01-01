@@ -4,11 +4,11 @@
 // The drawn picture takes the place of the cut-out; the photo is kept, and the cut-out can be made again from it.
 import { useSyncExternalStore } from 'react';
 import type { ClothingItem } from '../engine/model';
-import { allCutouts, allItems, cutoutId, getFlag, getImage, readJsonValue, setFlag, writeJsonValue } from '../data/db';
+import { allCutouts, allItems, cutoutId, getFlag, getImage, readJsonValue, setFlag, setShopAt, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { accountState, callFunction } from '../sync/account';
 import { holdReload } from './reload';
-import { cielab, lookOf, lookOfColours, nextToDraw, sameLook, type Mark, type Marks } from './shopRules';
+import { cielab, lookOf, lookOfColours, markOf, nextToDraw, sameLook, type Mark, type Marks } from './shopRules';
 import { changeCutout } from './store';
 
 const ON_KEY = 'wm.shopPictures';
@@ -18,13 +18,28 @@ const SENT_EDGE = 500;
 
 export const shopOn = () => getFlag(ON_KEY);
 const marks = () => readJsonValue<Marks>(MARKS_KEY) ?? {};
-export const shopMark = (imageId: string) => marks()[imageId];
-function setMark(imageId: string, mark?: Mark) {
-  writeJsonValue(MARKS_KEY, { ...marks(), [imageId]: mark });
+export const shopMark = (item: ClothingItem) => markOf(item, marks());
+async function setMark(imageId: string, mark?: Mark) {
+  writeJsonValue(MARKS_KEY, { ...marks(), [imageId]: mark === 'refused' ? mark : undefined });
+  if (mark !== 'refused') await setShopAt(imageId, mark ?? 'none');
   tell();
 }
-/** Its cut-out is new: it may be drawn (again). */
-export const forgetShopPicture = (imageId: string) => { if (shopMark(imageId)) setMark(imageId); };
+/** Its cut-out is new: it may be drawn (again), also if that was refused. */
+export const forgetRefusal = (imageId: string) => { if (marks()[imageId]) writeJsonValue(MARKS_KEY, { ...marks(), [imageId]: undefined }); };
+/** The same when the user made the cut-out: it takes the place of a drawn one, and of the wish to have none. */
+export const forgetShopPicture = (imageId: string) => setMark(imageId);
+
+/** Earlier versions kept this on the device only: pictures drawn then reach the other devices too. */
+export async function shareOldMarks(): Promise<void> {
+  const old = marks();
+  if (!Object.values(old).some((m) => m === 'made' || m === 'own')) return;
+  const cuts = await allCutouts();
+  for (const i of await allItems()) {
+    const mark = old[i.imageId];
+    if (i.shopAt == null && (mark === 'own' || (mark === 'made' && cuts.has(cutoutId(i.imageId))))) await setShopAt(i.imageId, mark);
+  }
+  writeJsonValue(MARKS_KEY, Object.fromEntries(Object.entries(old).filter(([, m]) => m === 'refused')));
+}
 
 /** [left]: how many pieces are still to be drawn, [stopped]: why no more are drawn for now. */
 export interface Drawing { left: number; stopped: 'today' | 'failed' | null }
@@ -122,7 +137,7 @@ export async function drawShopPictures(): Promise<void> {
       const has = (id: string) => cuts.has(cutoutId(id));
       const known = marks();
       const item = nextToDraw(items, has, known);
-      tell({ left: items.filter((i) => has(i.imageId) && !known[i.imageId]).length, stopped: null });
+      tell({ left: items.filter((i) => has(i.imageId) && !markOf(i, known)).length, stopped: null });
       if (!item) {
         writeJsonValue(MARKS_KEY, Object.fromEntries(Object.entries(known).filter(([id]) => items.some((i) => i.imageId === id)))); // not of pieces that are gone
         break;
@@ -133,7 +148,7 @@ export async function drawShopPictures(): Promise<void> {
         stopped = 'today';
         break;
       }
-      if (outcome !== 'gone') setMark(item.imageId, outcome);
+      if (outcome !== 'gone') await setMark(item.imageId, outcome);
     }
   } catch {
     stopped = 'failed';
@@ -153,13 +168,13 @@ export function setShopOn(on: boolean) {
 /** Draws one piece because the user asks for it, whatever was decided about it before. */
 export async function drawOne(item: ClothingItem, sent: Sent): Promise<Outcome> {
   const outcome = await draw(item, sent);
-  if (outcome === 'made' || outcome === 'refused') setMark(item.imageId, outcome);
+  if (outcome === 'made' || outcome === 'refused') await setMark(item.imageId, outcome);
   return outcome;
 }
 /** Back to the user's own photo, without its background if that can be done cleanly. */
 export async function backToPhoto(item: ClothingItem): Promise<void> {
   const photo = await getImage(item.imageId);
   const cut = photo ? await cutOut(photo) : null;
-  setMark(item.imageId, 'own'); // first, so that it is not drawn again
+  await setMark(item.imageId, 'own'); // first, so that it is not drawn again
   await changeCutout(item.imageId, cut);
 }

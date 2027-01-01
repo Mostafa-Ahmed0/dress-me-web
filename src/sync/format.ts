@@ -38,6 +38,8 @@ export interface ItemData {
   createdAt: number;
   /** Only if the photo was changed later: tells devices that have the old one to fetch it again. */
   photoAt?: number;
+  /** When the shop-style picture (<user_id>/<uid>.shop) was made; 0 or -1 if there is none any more. Missing as with [away]. */
+  shopAt?: number;
   /** In the wash. Missing if it never was, or if Android saved the item: then devices keep what they have. */
   away?: boolean;
   /** Missing if there never was one, or if a device saved the item that does not know prices: then devices keep theirs. */
@@ -102,6 +104,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     favorite: it.favorite,
     createdAt: it.createdAt,
     ...(it.photoAt ? { photoAt: it.photoAt } : {}),
+    ...(it.shopAt != null ? { shopAt: it.shopAt } : {}),
     ...(it.away != null ? { away: it.away } : {}),
     ...(it.wanted != null ? { wanted: it.wanted } : {}),
     ...(it.price != null ? { price: it.price } : {}),
@@ -128,6 +131,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       favorite: !!d.favorite,
       createdAt: d.createdAt ?? Date.now(),
       ...(typeof d.photoAt === 'number' ? { photoAt: d.photoAt } : {}),
+      ...(typeof d.shopAt === 'number' ? { shopAt: d.shopAt } : {}),
       ...(typeof d.away === 'boolean' ? { away: d.away } : {}),
       ...(typeof d.wanted === 'boolean' ? { wanted: d.wanted } : {}),
       ...(isPrice(d.price) ? { price: d.price } : {}),

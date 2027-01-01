@@ -20,7 +20,7 @@ import {
 } from '../data/db';
 import type { ClothingItem, Rating, SavedOutfit, WearEntry } from '../engine/model';
 import { editClock, nextEditTime, setClockOffset } from '../data/clock';
-import { forEachPhoto, type LocalSync, type RemoteRow, type RemoteTable } from './engine';
+import { forEachPhoto, shopPath, type LocalSync, type RemoteRow, type RemoteTable } from './engine';
 import {
   decodeItem,
   decodeOutfit,
@@ -69,7 +69,7 @@ export const browserLocalSync: LocalSync = {
         // Not in the future: a clock that ran ahead before the first sync must not beat later edits elsewhere.
         const modifiedAt = Math.min(r.modifiedAt ?? Infinity, editClock());
         if (uid !== r.uid || modifiedAt !== r.modifiedAt) await tx.objectStore(table).put({ ...r, uid, modifiedAt } as never);
-        await pendingTx(tx, table, uid, false, modifiedAt, table === 'items');
+        await pendingTx(tx, table, uid, false, modifiedAt, table === 'items', table === 'items' && ((r as ClothingItem).shopAt ?? 0) > 0);
       }
     }
     await tx.done;
@@ -86,7 +86,7 @@ export const browserLocalSync: LocalSync = {
     if (!rec) return null;
     if (p.table === 'items') {
       const it = rec as ClothingItem;
-      return { data: encodeItem(it), photo: withPhoto ? ((await getImage(it.imageId)) ?? null) : undefined };
+      return { data: encodeItem(it), photo: withPhoto ? ((await getImage(it.imageId)) ?? null) : undefined, shop: p.shop && (it.shopAt ?? 0) > 0 ? await getImage(cutoutId(it.imageId)) : undefined };
     }
     const { uidOf } = await uidMaps();
     if (p.table === 'ratings') return { data: encodeRating(rec as Rating, uidOf) };
@@ -104,14 +104,22 @@ export const browserLocalSync: LocalSync = {
     // Photos are fetched before the write transaction (IndexedDB transactions cannot wait on the network).
     const d = await db();
     const photos = new Map<string, StoredImage>();
+    const shops = new Map<string, StoredImage>();
     if (table === 'items') {
       await forEachPhoto(rows, async (r) => {
         if (r.deleted || !r.photo_path) return;
         const local = await d.getFromIndex('items', 'uid', r.id);
+        const shopAt = (r.data as ItemData | null)?.shopAt ?? 0;
+        const getShop = async () => {
+          if (shopAt <= 0 || shopAt === local?.shopAt) return;
+          const s = await photo(shopPath(r.photo_path!));
+          if (s) shops.set(r.id, await imageRecord('', s));
+        };
         const changed = ((r.data as ItemData | null)?.photoAt ?? 0) > (local?.photoAt ?? 0);
-        if (local && !changed && (await getImage(local.imageId))) return;
         const pend = await d.get('pending', `items:${r.id}`);
         if (pend && pend.modifiedAt > Date.parse(r.modified_at)) return;
+        await getShop();
+        if (local && !changed && (await getImage(local.imageId))) return;
         const b = await photo(r.photo_path);
         if (b) photos.set(r.id, await imageRecord('', b));
       });
@@ -126,7 +134,7 @@ export const browserLocalSync: LocalSync = {
       const pend = await tx.objectStore('pending').get(key);
       if (pend && pend.modifiedAt > remoteAt) {
         // A newer local edit wins; it is pushed next. A deletion elsewhere removed the photo, so send it again.
-        if (table === 'items' && r.deleted && !pend.deleted) await tx.objectStore('pending').put({ ...pend, photo: true });
+        if (table === 'items' && r.deleted && !pend.deleted) await tx.objectStore('pending').put({ ...pend, photo: true, shop: true });
         continue;
       }
       if (pend) await tx.objectStore('pending').delete(key);
@@ -142,23 +150,28 @@ export const browserLocalSync: LocalSync = {
       const base = { uid: r.id, modifiedAt: remoteAt };
       if (table === 'items') {
         const b = photos.get(r.id);
-        // A changed photo gets a new id (pictures on screen are cached by it); the old one goes, with its cut-out.
-        const imageId = local && !b ? local.imageId : crypto.randomUUID();
+        const shop = shops.get(r.id);
+        const backToPhoto = !!local && (local.shopAt ?? 0) > 0 && ((r.data as ItemData).shopAt ?? 1) <= 0;
+        // A changed picture gets a new id (pictures on screen are cached by it); the old one goes, with its cut-out.
+        const old = local && !b && (shop || backToPhoto) ? await tx.objectStore('images').get(local.imageId) : undefined;
+        const fresh = b ?? old;
+        const imageId = local && !fresh ? local.imageId : crypto.randomUUID();
         const it = decodeItem(r.data as ItemData, { ...base, id: local?.id as number, imageId });
         if (!it) continue;
-        if (b && local) {
+        if (fresh && local) {
           await tx.objectStore('images').delete(local.imageId);
           await tx.objectStore('images').delete(cutoutId(local.imageId));
         }
         // Android and older versions leave these out when they save an item.
         if (local?.photoAt && !it.photoAt) it.photoAt = local.photoAt;
+        if (local?.shopAt != null && it.shopAt == null) it.shopAt = local.shopAt;
+        if ((it.shopAt ?? 0) > 0 && !shop && it.shopAt !== local?.shopAt) it.shopAt = local?.shopAt ?? 0; // it is not there
         if (local?.away != null && it.away == null) it.away = local.away;
         if (local?.wanted != null && it.wanted == null) it.wanted = local.wanted;
         if (local?.price != null && it.price == null) it.price = local.price;
-        if (b) {
-          await tx.objectStore('images').put({ ...b, id: imageId });
-          arrived.push(it);
-        }
+        if (fresh) await tx.objectStore('images').put({ ...fresh, id: imageId });
+        if (shop) await tx.objectStore('images').put({ ...shop, id: cutoutId(imageId) });
+        else if (fresh) arrived.push(it);
         const { id, ...rest } = it;
         await store.put((local ? it : rest) as never);
         void id;

@@ -59,6 +59,12 @@ export function supabaseRemote(sb: SupabaseClient, userId: string): RemoteSync {
     },
 
     async uploadPhoto(path: string, photo: Blob) {
+      if (path.endsWith('.shop')) {
+        const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, photo, { upsert: true, contentType: photo.type });
+        const status = Number((error as { status?: number; statusCode?: string } | null)?.status);
+        if (error && !(status >= 400 && status < 500)) throw new Error(error.message);
+        return; // refused: the piece is kept with its photo, and nothing else waits for this
+      }
       const file = await fitForUpload(photo, async (p, edge) => (await import('../image/photo')).toJpeg(p, edge));
       const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, file, { upsert: true, contentType: 'image/jpeg' });
       if (error) throw new Error(error.message);

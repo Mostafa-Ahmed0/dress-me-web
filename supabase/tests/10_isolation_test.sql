@@ -44,6 +44,12 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok - cannot upload into another user''s folder';
 end $$;
 insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000b/22222222-2222-2222-2222-222222222222.jpg');
+insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000b/22222222-2222-2222-2222-222222222222.shop');
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000a/22222222-2222-2222-2222-222222222222.shop');
+  raise exception 'FAILED: a shop picture in another user''s folder was allowed';
+exception when insufficient_privilege then raise notice 'ok - no shop picture in another user''s folder';
+end $$;
 do $$ begin
   insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000b/anything.jpg');
   raise exception 'FAILED: a name that is no item photo was allowed';
@@ -98,7 +104,7 @@ select pg_temp.expect((select server_updated_at from public.items) > now() - int
 reset role;
 
 -- Nobody can fill the storage that all accounts share.
-insert into storage.objects (bucket_id, name) select 'photos', '00000000-0000-0000-0000-00000000000b/' || gen_random_uuid() || '.jpg' from generate_series(1, 4999);
+insert into storage.objects (bucket_id, name) select 'photos', '00000000-0000-0000-0000-00000000000b/' || gen_random_uuid() || '.jpg' from generate_series(1, 4998);
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 do $$ begin
   insert into storage.objects (bucket_id, name) values ('photos', '00000000-0000-0000-0000-00000000000b/33333333-3333-3333-3333-333333333333.jpg');

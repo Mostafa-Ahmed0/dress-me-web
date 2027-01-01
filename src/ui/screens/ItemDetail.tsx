@@ -309,7 +309,7 @@ function ShopPicture({ item }: { item: ClothingItem }) {
     } else if (has && shopOn()) void make(null);
     else setAsking(true);
   };
-  if (busy || (shopOn() && acct.user && ((clearing && !has) || (drawing.left > 0 && !shopMark(item.imageId)))))
+  if (busy || (shopOn() && acct.user && ((clearing && !has) || (drawing.left > 0 && !shopMark(item)))))
     return <p className="row center-v gap12 body-m muted" role="status"><span className="spinner small" aria-hidden="true" /> Making the shop picture…</p>;
   return (
     <>
@@ -319,7 +319,7 @@ function ShopPicture({ item }: { item: ClothingItem }) {
   );
 }
 
-const isMade = (item: ClothingItem) => hasCutout(item.imageId) && shopMark(item.imageId) === 'made';
+const isMade = (item: ClothingItem) => hasCutout(item.imageId) && shopMark(item) === 'made';
 
 function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; onMake: (sent: Sent) => void; onClose: () => void }) {
   const [sent, setSent] = useState<Sent | null>();
@@ -393,8 +393,7 @@ function CutOutButton({ imageId }: { imageId: string }) {
     }
   };
   const keep = () => {
-    forgetShopPicture(imageId);
-    changeCutout(imageId, cut!.blob).then(drawShopPictures).catch(() => toast("Couldn't save the picture. The device may be full."));
+    changeCutout(imageId, cut!.blob).then(() => forgetShopPicture(imageId)).then(drawShopPictures).catch(() => toast("Couldn't save the picture. The device may be full."));
     setCut(null);
   };
   return (

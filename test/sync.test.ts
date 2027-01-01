@@ -6,7 +6,7 @@ import { openDB } from 'idb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RemoteRow, RemoteSync, RemoteTable, PushRow } from '../src/sync/engine';
 import { MAX_UPLOAD, fitForUpload, supabaseRemote } from '../src/sync/remote';
-import { photoPath, runSync } from '../src/sync/engine';
+import { photoPath, runSync, shopPath } from '../src/sync/engine';
 import { decodeItem, decodeProfile, encodeItem, encodeProfile, fromHex, toHex, type ItemData, type OutfitData } from '../src/sync/format';
 import { emptyProfile, newItem, type ClothingItem } from '../src/engine/model';
 
@@ -468,6 +468,74 @@ describe('sync format', () => {
     await elsewhere({ ...older, wanted: false }, 120_000); // bought
     await runSync(local, server.remote(user), user);
     expect((await D.getItem(id))!.wanted).toBe(false);
+  });
+
+  describe('shop-style pictures', () => {
+    const user = crypto.randomUUID();
+    const cut = async (id: number) => { const b = await D.getImage(D.cutoutId((await D.getItem(id))!.imageId)); return b && blobText(b); };
+    const newDevice = async () => {
+      await D.clearAll();
+      local.setState({ userId: user, cursors: {} });
+      await runSync(local, server.remote(user), user);
+      return (await D.allItems())[0];
+    };
+    const elsewhere = (it: ClothingItem, change: object, ms: number) => server.remote(user).push('items', [{ id: it.uid!, data: { ...encodeItem(it), ...change }, deleted: false, modified_at: later(ms), photo_path: photoPath(user, it.uid!) }]);
+
+    it('reach a new device, so that they are not drawn twice', async () => {
+      await D.clearAll();
+      local.setState({ userId: null, cursors: {} });
+      const id = await D.addItem(item('jumper', 0x335544), photo('as taken'));
+      await D.setCutout((await D.getItem(id))!.imageId, photo('drawn'));
+      await D.setShopAt((await D.getItem(id))!.imageId, 'made');
+      await runSync(local, server.remote(user), user);
+      const there = await newDevice();
+      expect(there.shopAt).toBeGreaterThan(0);
+      expect(await blobText(await D.getImage(there.imageId))).toBe('as taken');
+      expect(await cut(there.id)).toBe('drawn');
+    });
+
+    it('go everywhere when the user goes back to the photo, which is then cut out again there', async () => {
+      const told: number[] = [];
+      (await import('../src/sync/local')).whenPhotosArrive((items) => told.push(...items.map((i) => i.id)));
+      const [it] = await D.allItems();
+      await elsewhere(it, { shopAt: -1 }, 60_000);
+      await runSync(local, server.remote(user), user);
+      expect((await D.getItem(it.id))!.shopAt).toBe(-1);
+      expect(await cut(it.id)).toBeUndefined();
+      expect(await blobText(await D.getImage((await D.getItem(it.id))!.imageId))).toBe('as taken');
+      expect(told).toEqual([it.id]);
+    });
+
+    it('arrive for a piece that is here already, and stay when a device that does not know them saves it', async () => {
+      const [it] = await D.allItems();
+      server.photos.set(shopPath(photoPath(user, it.uid!)), photo('drawn again'));
+      await elsewhere(it, { shopAt: 99 }, 120_000);
+      await runSync(local, server.remote(user), user);
+      expect(await cut(it.id)).toBe('drawn again');
+      const { shopAt: _shopAt, ...older } = encodeItem((await D.getItem(it.id))!);
+      void _shopAt;
+      await server.remote(user).push('items', [{ id: it.uid!, data: { ...older, name: 'renamed' }, deleted: false, modified_at: later(180_000), photo_path: photoPath(user, it.uid!) }]);
+      await runSync(local, server.remote(user), user);
+      expect(await D.getItem(it.id)).toMatchObject({ name: 'renamed', shopAt: 99 });
+      expect(await cut(it.id)).toBe('drawn again');
+    });
+
+    it('that are missing on the server leave the piece as it was', async () => {
+      const [it] = await D.allItems();
+      server.photos.delete(shopPath(photoPath(user, it.uid!)));
+      await elsewhere(it, { shopAt: 500 }, 240_000);
+      await runSync(local, server.remote(user), user);
+      expect(await D.getItem(it.id)).toMatchObject({ shopAt: 99 });
+      expect(await cut(it.id)).toBe('drawn again');
+    });
+
+    it('go with the piece', async () => {
+      const [it] = await D.allItems();
+      server.photos.set(shopPath(photoPath(user, it.uid!)), photo('x'));
+      await D.deleteItem(it.id);
+      await runSync(local, server.remote(user), user);
+      expect([...server.photos.keys()].filter((k) => k.includes(it.uid!))).toEqual([]);
+    });
   });
 
   describe('changing the photo of an item', () => {

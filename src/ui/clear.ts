@@ -5,7 +5,7 @@ import type { ClothingItem } from '../engine/model';
 import { getFlag, getImage, readJsonValue, setFlag, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { holdReload } from './reload';
-import { drawShopPictures, forgetShopPicture } from './shop';
+import { drawShopPictures, forgetRefusal } from './shop';
 import { changeCutout, hasCutout } from './store';
 
 const KEPT_KEY = 'wm.photosAsTheyAre';
@@ -95,7 +95,7 @@ async function work(): Promise<Job> {
       remember();
       if (cut && (await getImage(id))) { // the item may be gone by now
         await changeCutout(id, cut);
-        forgetShopPicture(id);
+        forgetRefusal(id);
         job!.made++;
       } else if (photo && !cut) keepPhotos([id]);
       job!.done++;

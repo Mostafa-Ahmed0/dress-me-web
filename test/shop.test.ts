@@ -46,6 +46,9 @@ describe('shop-style pictures', () => {
     const items = [item('photo'), item('done'), item('own'), item('refused'), item('next')];
     const cut = new Set(['done', 'own', 'refused', 'next']);
     expect(nextToDraw(items, (id) => cut.has(id), { done: 'made', own: 'own', refused: 'refused' })?.imageId).toBe('next');
+    // What another device of the account did counts as well.
+    expect(nextToDraw([{ ...item('next'), shopAt: 5 }, { ...item('next'), shopAt: -1 }], () => true, {})).toBeUndefined();
+    expect(nextToDraw([{ ...item('next'), shopAt: 0 }], () => true, {})).toBeDefined();
     expect(nextToDraw(items.slice(0, 4), (id) => cut.has(id), { done: 'made', own: 'own', refused: 'refused' })).toBeUndefined();
   });
 

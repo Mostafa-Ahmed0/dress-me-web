@@ -37,8 +37,8 @@ export interface LocalSync {
   /** Marks every local record (and the profile) as changed, so that the next push sends everything. */
   markAllPending(): Promise<void>;
   pending(): Promise<PendingChange[]>;
-  /** The record's data in the wire format, its photo if [withPhoto], or null if it no longer exists. */
-  read(p: PendingChange, withPhoto: boolean): Promise<{ data: unknown; photo?: Blob | null } | null>;
+  /** The record's data in the wire format, its photo if [withPhoto] and a shop-style picture not uploaded yet, or null if it no longer exists. */
+  read(p: PendingChange, withPhoto: boolean): Promise<{ data: unknown; photo?: Blob | null; shop?: Blob | null } | null>;
   /** Forgets [p] unless the record changed again after it was read. */
   pushed(p: PendingChange): Promise<void>;
   /**
@@ -75,6 +75,8 @@ const ITEM_BATCH = 24;
 const PHOTOS_AT_ONCE = 6;
 
 export const photoPath = (userId: string, uid: string) => `${userId}/${uid}.jpg`;
+/** The shop-style picture that belongs to a photo. */
+export const shopPath = (photo: string) => photo.replace(/\.jpg$/, '.shop');
 const iso = (ms: number) => new Date(ms).toISOString();
 
 /**
@@ -149,9 +151,10 @@ export async function runSync(local: LocalSync, remote: RemoteSync, userId: stri
         if (!rec) {
           // Deleted here (or gone since the change was recorded): push a tombstone.
           rows[at] = { id: p.uid, data: null, deleted: true, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: null } : {}) };
-          if (path) await remote.removePhoto(path).catch(() => undefined);
+          if (path) for (const one of [path, shopPath(path)]) await remote.removePhoto(one).catch(() => undefined);
         } else {
           if (path && p.photo && rec.photo) await remote.uploadPhoto(path, rec.photo);
+          if (path && rec.shop) await remote.uploadPhoto(shopPath(path), rec.shop);
           rows[at] = { id: p.uid, data: rec.data, deleted: false, modified_at: iso(p.modifiedAt), ...(path ? { photo_path: path } : {}) };
         }
       });

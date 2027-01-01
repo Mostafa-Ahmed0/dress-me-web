@@ -142,6 +142,8 @@ export interface ClothingItem {
   createdAt: number;
   /** When the photo was changed after the item was added (epoch ms). */
   photoAt?: number;
+  /** When its shop-style picture was made. 0: has none. -1: the user went back to the own photo, so none is made by itself. */
+  shopAt?: number;
   /** In the wash (or lent out): not suggested until it is back. */
   away?: boolean;
   /** What it cost, in whatever currency the user thinks in; 0 once it was taken out again. */
