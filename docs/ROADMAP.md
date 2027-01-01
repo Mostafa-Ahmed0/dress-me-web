@@ -114,6 +114,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **What is missing for a first outfit** is named from what there is ("Add a bottom, for example jeans or a skirt."), not always as the whole list (`stillNeeded`).
 - **New trousers start as smart casual** (`usualFormality`), not as part of a suit: with a T-shirt and trainers they were "much more casual" than each other. Those one has keep what they say.
 - **Many photos, one by one:** a button goes through the unsorted ones, each large above the question, and the next comes by itself: 11 taps for six pieces instead of 24.
+- **Shop pictures for the clothes from before** are offered once on Today (`OlderOnes` in `src/ui/screens/JustAdded.tsx`), also for those still on their photo; the button in the profile, which counted only cut-out ones, was hard to find.
 
 ## Next
 

@@ -281,6 +281,32 @@ test.describe.serial('Accounts and sync', () => {
     await expect(card).toHaveCount(0);
     await go(one, 'profile');
     await on.uncheck();
+
+    // Clothes from before there were shop pictures: the home page offers them, also those still on their photo.
+    await two.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open('wardrobe-match'); q.onsuccess = () => r(q.result); });
+      const items = await new Promise<{ imageId: string; shopAt?: number }[]>((r) => { const q = db.transaction('items').objectStore('items').getAll(); q.onsuccess = () => r(q.result); });
+      const tx = db.transaction(['images', 'items'], 'readwrite');
+      const [first, ...more] = items.slice(0, 2);
+      tx.objectStore('images').delete('cut:' + first.imageId);
+      for (const i of [first, ...more]) tx.objectStore('items').put({ ...i, createdAt: 1000, shopAt: undefined });
+      await new Promise((r) => (tx.oncomplete = r));
+    });
+    await two.reload();
+    await go(two, 'today');
+    const offer = two.getByRole('region', { name: 'Shop pictures' });
+    await expect(offer).toContainText(/Only the cut-out piece is sent to Cloudflare/);
+    const unasked = server.shop.asked.length;
+    await two.waitForTimeout(600);
+    expect(server.shop.asked).toHaveLength(unasked); // nothing before the answer
+    await expect(offer).toContainText('2 pieces');
+    await offer.getByRole('button', { name: 'Make them' }).click();
+    await expect(offer).toContainText('The shop pictures are ready', { timeout: 60_000 });
+    expect(server.shop.asked).toHaveLength(unasked + 2);
+    await offer.getByRole('button', { name: 'Close' }).click();
+    await expect(offer).toHaveCount(0);
+    await go(two, 'profile');
+    await two.getByRole('switch', { name: /Shop-style pictures/ }).uncheck();
   });
 
   test('a change made offline is uploaded by itself when back online', async () => {

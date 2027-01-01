@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { itemSlot, type ClothingItem } from '../../engine/model';
 import { canCutOut } from '../../image/cutoutClient';
 import { accountsConfigured, useAccount } from '../../sync/account';
+import { getFlag, setFlag } from '../../data/db';
 import { forgetAdded, useAdded } from '../added';
-import { clearsLater, useClearing } from '../clear';
+import { clearsLater, drawOlder, olderOnes, useClearing } from '../clear';
 import { Icon, Photo } from '../components';
 import { titleOf } from '../format';
 import { allowWhole, drawOne, drawShopPictures, shopMark, shopOn, stopAsking, toAsk, useDrawing, wholeAllowed, type Sent } from '../shop';
@@ -23,7 +24,7 @@ export function JustAdded({ data }: { data: AppData }) {
   const open = wanted && acct.user ? toAsk(data.items).filter((i) => !hasCutout(i.imageId)) : [];
   // Those that wait for an answer are shown again after the app was closed.
   const shown = added.length ? added : open;
-  if (!shown.length) return null;
+  if (!shown.length) return wanted && acct.user ? <OlderOnes items={data.owned} /> : null;
 
   const ask = open.find((i) => shown.includes(i));
   const waiting = added.some((i) => !hasCutout(i.imageId) && !open.includes(i));
@@ -81,6 +82,50 @@ export function JustAdded({ data }: { data: AppData }) {
         {matched && <button className="btn text small" onClick={() => go(`match/${one.id}`)}>See its outfits</button>}
       </div>}
       {asking && <AskShopPicture item={asking} onMake={(sent, always) => void make(asking, sent, always)} onClose={() => setAsking(null)} />}
+    </section>
+  );
+}
+
+const LATER_KEY = 'wm.shopOlderLater';
+/** The photos of those asked for since the app was opened: their progress stays on show, also after looking at something else. */
+let askedFor: string[] = [];
+/** Offers shop pictures for the clothes from before, once: in the profile, where it stays, nobody found it. */
+function OlderOnes({ items }: { items: ClothingItem[] }) {
+  const clearing = useClearing();
+  const drawing = useDrawing();
+  const [, refresh] = useState(0);
+  const older = getFlag(LATER_KEY) ? [] : olderOnes(items);
+  if (!older.length && !askedFor.length) return null;
+  const asked = askedFor.length > 0;
+  const many = asked ? askedFor.length : older.length;
+  const left = items.filter((i) => askedFor.includes(i.imageId) && !shopMark(i));
+  const working = drawing.left > 0 || clearing != null || (left.length > 0 && !drawing.stopped && !left.some((i) => clearsLater(i.imageId)));
+  const status = !asked ? `${many === 1 ? '1 piece' : `${many} pieces`} from before can look as in an online shop too. Only the cut-out piece is sent to Cloudflare.`
+    : working && left.length ? `Making the shop pictures, ${left.length} to go. You can go on using the app.`
+      : !left.length ? 'The shop pictures are ready.'
+        : drawing.stopped === 'today' ? 'That was all for today. The others follow tomorrow.'
+          : "Couldn't reach the service. The app tries again by itself.";
+  const close = () => {
+    setFlag(LATER_KEY, true);
+    askedFor = [];
+    refresh((n) => n + 1);
+  };
+  const make = () => {
+    askedFor = older.map((i) => i.imageId);
+    void drawOlder(older);
+    refresh((n) => n + 1);
+  };
+  return (
+    <section className="card tonal just-added" aria-label="Shop pictures">
+      <div className="row gap12">
+        <Photo imageId={askedFor[0] ?? older[0].imageId} alt="" className="mini-thumb" />
+        <div className="grow col gap4">
+          <h2 className="title-m">{many === 1 ? 'A shop picture' : 'Shop pictures'} for your clothes</h2>
+          <p className="body-s muted row gap8" role="status">{asked && working && left.length > 0 && <span className="spinner small" aria-hidden="true" />}<span>{status}</span></p>
+        </div>
+        <button className="icon-btn" aria-label="Close" onClick={close}><Icon name="close" /></button>
+      </div>
+      {!asked && <div className="row wrap"><button className="btn text small" onClick={make}>{many === 1 ? 'Make it' : 'Make them'}</button></div>}
     </section>
   );
 }

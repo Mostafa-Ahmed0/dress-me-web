@@ -5,7 +5,7 @@ import type { ClothingItem } from '../engine/model';
 import { getFlag, getImage, readJsonValue, setFlag, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { holdReload } from './reload';
-import { addedHere, askAbout, drawShopPictures, forgetRefusal } from './shop';
+import { addedHere, askAbout, drawShopPictures, forgetRefusal, olderPieces, setShopOn } from './shop';
 import { changeCutout, hasCutout } from './store';
 
 const KEPT_KEY = 'wm.photosAsTheyAre';
@@ -140,4 +140,15 @@ export const clearByItself = (items: ClothingItem[], first = false) => {
   if (first) addedHere(items.map((i) => i.imageId));
   if (canCutOut() && !getFlag(OFF_KEY)) void clearBackgrounds(items, first);
 };
+/** Clothes from before there were shop pictures. Those still on their photo count, unless the user wants them so. */
+export function olderOnes(items: ClothingItem[]): ClothingItem[] {
+  const photos = kept();
+  return olderPieces(items, (id) => hasCutout(id) || !photos.includes(id));
+}
+/** They get their shop pictures after all, and their backgrounds taken away first where that is still to be done. */
+export async function drawOlder(items: ClothingItem[]): Promise<void> {
+  setShopOn(true);
+  const open = items.filter((i) => !hasCutout(i.imageId));
+  if (open.length) await clearBackgrounds(open);
+}
 export const setByItself = (on: boolean) => setFlag(OFF_KEY, !on);

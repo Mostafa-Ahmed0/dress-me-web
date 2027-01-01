@@ -43,8 +43,8 @@ export const addedHere = (imageIds: string[]) => writeJsonValue(HERE_KEY, [...ne
 const LEAVE_MS = 60 * 60_000;
 const ours = (i: ClothingItem, mine = here()) => mine.includes(i.imageId) || Date.now() - i.createdAt > LEAVE_MS;
 const from = () => drawnFrom(choice(), shopSince());
-/** The older pieces that stay as they are until asked for. */
-export const olderPieces = (items: ClothingItem[], hasCutout: (imageId: string) => boolean) => (choice() == null ? leftToDraw(items, hasCutout, marks()).filter((i) => i.createdAt < from()) : []);
+/** The older pieces that stay as they are until asked for, of those for which there [canBe] a cut-out. */
+export const olderPieces = (items: ClothingItem[], canBe: (imageId: string) => boolean) => (choice() == null ? leftToDraw(items, canBe, marks()).filter((i) => i.createdAt < from() && ours(i)) : []);
 
 /** Pieces that could not be cut out: their whole photo is sent only if the user agrees. */
 const asks = () => readJsonValue<string[]>(ASK_KEY) ?? [];

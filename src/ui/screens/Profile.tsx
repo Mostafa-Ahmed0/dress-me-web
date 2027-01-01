@@ -13,8 +13,8 @@ import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName 
 import { accountsConfigured, useAccount } from '../../sync/account';
 import { appVersion, here, inApp } from '../phone';
 import type { ClothingItem } from '../../engine/model';
-import { olderPieces, setShopOn, shopOn, useDrawing } from '../shop';
-import { clearBackgrounds, keepPhotos, setByItself, stopClearing, useClearing } from '../clear';
+import { setShopOn, shopOn, useDrawing } from '../shop';
+import { clearBackgrounds, drawOlder, keepPhotos, olderOnes, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
 import { CUT_FAILED } from './ItemDetail';
@@ -426,7 +426,7 @@ function ShopPictures({ items }: { items: ClothingItem[] }) {
   const acct = useAccount();
   const drawing = useDrawing();
   const on = shopOn();
-  const older = acct.user ? olderPieces(items, hasCutout).length : 0;
+  const older = acct.user && canCutOut() ? olderOnes(items) : [];
   return (
     <div className="col gap8 shop-pictures">
       <label className="switch-row">
@@ -440,7 +440,7 @@ function ShopPictures({ items }: { items: ClothingItem[] }) {
       {on && acct.user && (drawing.left > 0
         ? <p className="row center-v gap12 body-m" role="status"><span className="spinner small" aria-hidden="true" /> Drawing, {drawing.left} to go</p>
         : drawing.stopped && <p className="body-s muted" role="status">{drawing.stopped === 'today' ? 'That was all for today. The others follow tomorrow.' : "Couldn't reach the service. The app tries again by itself."}</p>)}
-      {older > 0 && <button className="btn outlined self-start" onClick={() => setShopOn(true)}><Icon name="sparkle" size={18} /> {older === 1 ? 'Also for the piece you had before' : `Also for the ${older} pieces you had before`}</button>}
+      {older.length > 0 && <button className="btn outlined self-start" onClick={() => void drawOlder(older)}><Icon name="sparkle" size={18} /> {older.length === 1 ? 'Also for the piece you had before' : `Also for the ${older.length} pieces you had before`}</button>}
     </div>
   );
 }
