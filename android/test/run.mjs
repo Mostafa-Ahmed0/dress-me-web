@@ -116,7 +116,7 @@ await step('adds a photo from the gallery', async () => {
   const add = screen().find((n) => /^(add|select|open|done)\b/i.test(n.label)); // several can be chosen
   if (add) sh(`input tap ${Math.round(add.x)} ${Math.round(add.y)}`);
   await inFront('back in the app', (a) => a.startsWith(PKG));
-  await save('Mid layer', 'Jumper / sweater');
+  await save('Mid layer', 'Jumper / pullover / sweater');
 });
 
 await step('chooses several photos at once in the gallery', async () => {
@@ -143,6 +143,25 @@ await step('chooses several photos at once in the gallery', async () => {
   await page.getByRole('button', { name: 'Remove 2 photos' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('heading', { name: 'Add clothes' }).waitFor();
+});
+
+await step('takes a picture that another app shares', async () => {
+  const id = /_id=(\d+)/.exec(sh(`content query --uri content://media/external/images/media --projection _id --where "_display_name='03_tan_chinos_light.png'"`))?.[1];
+  const share = (extra = '') => sh(`am start -W -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM ${extra || `content://media/external/images/media/${id}`} --grant-read-uri-permission -n ${PKG}/.MainActivity`);
+  await go('today');
+  share(`content://${PKG}.files/shared/x.png`); // the app's own files are nobody's to share
+  await wait(1500);
+  if (await page.getByRole('heading', { name: 'Is it yours already?' }).count()) throw new Error('took its own file');
+  share();
+  await page.getByRole('heading', { name: 'Is it yours already?' }).waitFor();
+  await page.getByRole('img', { name: 'The shared picture' }).waitFor();
+  await wait(800);
+  picture('02_shared');
+  await page.getByRole('button', { name: /wish list/ }).click();
+  await page.getByRole('heading', { name: 'What is it?' }).waitFor();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+  if (await page.evaluate(() => window.WardrobeApp.arrived())) throw new Error('kept after it was dealt with');
 });
 
 await step('takes a photo with the camera', async () => {

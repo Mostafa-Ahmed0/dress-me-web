@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addItem, getItem } from '../../data/db';
 import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
+import { forgetShared, readShared } from '../arrive';
 import { addPhotos, lookAtPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
 import { clearByItself } from '../clear';
 import { Confirm, Icon, Loading, TopBar } from '../components';
@@ -25,6 +26,7 @@ export function AddItemScreen({ photo }: { photo?: string }) {
     const missed = missedText(await addPhotos(files));
     if (missed) toast(missed);
   };
+  if (photo === 'shared') return <Shared onMany={(f) => void add(f)} />;
   if (photo === 'wish') return <AddOne wish onMany={() => undefined} />;
   const open = pieces.find((p) => p.id === photo);
   if (open) return <PieceScreen piece={open} />;
@@ -32,9 +34,59 @@ export function AddItemScreen({ photo }: { photo?: string }) {
   return <AddOne onMany={(f) => void add(f)} />;
 }
 
-/** [wish]: for the wish list, one at a time. */
-function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wish?: boolean }) {
-  const [stage, setStage] = useState<Stage>('choose');
+/** Pictures that came from another app. Of one, such as from a shop, it asks whether the piece is the user's already. */
+function Shared({ onMany }: { onMany: (files: File[]) => void }) {
+  const [files, setFiles] = useState<File[] | null>(null);
+  const [wish, setWish] = useState<boolean | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const busy = useRef(false); // with the one before; another one then waits
+  busy.current = wish != null;
+  const many = useRef(onMany);
+  many.current = onMany;
+  useEffect(() => {
+    let live = true;
+    const read = () => void readShared().catch(() => []).then((all) => {
+      if (!live || busy.current) return;
+      if (all.length === 1) return setFiles(all);
+      if (all.length) many.current(all);
+      void forgetShared();
+      goInstead('add');
+      if (!all.length) toast('No picture arrived. Please save it to your gallery and add it from there.'); // after moving, which clears it
+    });
+    read();
+    addEventListener('wardrobe-shared', read); // another one, while this is open
+    return () => { live = false; removeEventListener('wardrobe-shared', read); };
+  }, []);
+  useEffect(() => {
+    if (!files) return;
+    const u = URL.createObjectURL(files[0]);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [files]);
+  const leave = () => void (forgetShared(), back('wardrobe'));
+  const choose = (w: boolean) => void (forgetShared(), setWish(w));
+
+  if (files && wish != null) return <AddOne onMany={() => undefined} wish={wish} photo={files[0]} />;
+  return (
+    <div className="screen">
+      <TopBar title="Shared picture" onBack={leave} />
+      <main className="content">
+        {!files ? <Loading text="Opening the picture…" /> : (
+          <div className="add-steps">
+            <div className="pick-photo shared">{url && <img src={url} alt="The shared picture" />}</div>
+            <h2 className="headline-s">Is it yours already?</h2>
+            <button className="btn filled wide" onClick={() => choose(false)}><Icon name="wardrobe" size={18} /> Yes, add it to my wardrobe</button>
+            <button className="btn tonal wide" onClick={() => choose(true)}><Icon name="bookmarkOutline" size={18} /> Not yet, put it on my wish list</button>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+/** [wish]: for the wish list, one at a time. [photo]: there is one already. */
+function AddOne({ onMany, wish = false, photo: given }: { onMany: (files: File[]) => void; wish?: boolean; photo?: File }) {
+  const [stage, setStage] = useState<Stage>(given ? 'importing' : 'choose');
   const [photo, setPhoto] = useState<ImportedPhoto | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState<ItemDraft>(emptyDraft());
@@ -93,6 +145,14 @@ function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wis
     const seen = await lookAt(p.jpeg, colors).catch(() => null);
     if (latest.current === p) setLooks(seen);
   };
+
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!given || begun.current) return;
+    begun.current = true;
+    void start([given]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the photo it was opened with
+  }, []);
 
   const pickAt = async (x: number, y: number) => {
     const c = await colourAt(photo?.jpeg, x, y);

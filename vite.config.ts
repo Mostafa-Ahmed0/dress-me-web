@@ -79,6 +79,8 @@ export default defineConfig({
         orientation: 'portrait',
         background_color: '#FFFFFF',
         theme_color: '#FFFFFF',
+        // Pictures shared from other apps; the service worker takes them in (public/share-target.js).
+        share_target: { action: '/dress-me-web/share', method: 'POST', enctype: 'multipart/form-data', params: { files: [{ name: 'photos', accept: ['image/*'] }] } },
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
@@ -90,6 +92,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
         navigateFallback: '/dress-me-web/index.html',
         cleanupOutdatedCaches: true,
+        importScripts: ['share-target.js'],
       },
     }),
   ],

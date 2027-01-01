@@ -14,6 +14,10 @@ interface AndroidApp {
   signIn?(url: string): void;
   /** Missing before version 1.3. */
   version?(): string;
+  /** Pictures shared from other apps: how many wait, one of them from byte [at] on as base64 (empty at its end), and that they are done with. Missing before version 1.4. */
+  arrived?(): number;
+  arrivedPart?(i: number, at: number): string;
+  forgetArrived?(): void;
 }
 const app = () => (globalThis as { WardrobeApp?: AndroidApp }).WardrobeApp;
 export const inApp = () => app() !== undefined;
@@ -64,3 +68,18 @@ export const signInOutside = (url: string) => (app()!.signIn ? app()!.signIn!(ur
 export const appLink = (code: string, otherwise: string) =>
   `intent://signed-in?code=${encodeURIComponent(code)}#Intent;scheme=io.github.mostafaahmed0.wardrobe;package=io.github.mostafaahmed0.wardrobe;S.browser_fallback_url=${encodeURIComponent(otherwise)};end`;
 export const shareText = (text: string) => app()!.shareText(text);
+/** What other apps shared with the Android app; null in a browser. */
+export function sharedToApp() {
+  const a = app();
+  if (!a) return null;
+  const count = () => a.arrived?.() ?? 0;
+  const file = (i: number) => {
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    for (let at = 0; ; at += parts[parts.length - 1].length) {
+      const part = a.arrivedPart!(i, at);
+      if (!part) return new File(parts, `shared-${i + 1}`);
+      parts.push(Uint8Array.from(atob(part), (c) => c.charCodeAt(0)));
+    }
+  };
+  return { count, files: () => Array.from({ length: count() }, (_, i) => file(i)), forget: () => a.forgetArrived?.() };
+}

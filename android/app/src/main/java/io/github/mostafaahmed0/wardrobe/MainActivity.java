@@ -26,11 +26,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import androidx.core.content.IntentCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The web app, full screen and without a browser around it. The page comes from its address, so every update reaches
@@ -45,6 +48,7 @@ public final class MainActivity extends Activity {
         + " d.dispatchEvent(new Event('cancel', { cancelable: true })); return true; })()";
 
     private final Uri home = Uri.parse(BuildConfig.HOME);
+    private final Phone phone = new Phone(this);
     private FrameLayout root;
     private WebView web;
     private View offline;
@@ -73,12 +77,14 @@ public final class MainActivity extends Activity {
         });
         showPage(state);
         if (state == null) finishSignIn(getIntent());
+        if (state == null) takeIn(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         finishSignIn(i);
+        takeIn(i);
     }
 
     /** A sign-in begun here has ended, with one of the two links in the manifest. Its code is of use only to the page that began it, which holds the secret to it. */
@@ -93,6 +99,27 @@ public final class MainActivity extends Activity {
         web.loadUrl(BuildConfig.HOME + (failed ? "?error=failed" : "?code=" + code));
     }
 
+    /** Pictures that another app shares are copied, since the permission to read them ends with this screen, and the page is told. */
+    private void takeIn(Intent i) {
+        boolean several = Intent.ACTION_SEND_MULTIPLE.equals(i.getAction());
+        if (!several && !Intent.ACTION_SEND.equals(i.getAction())) return;
+        if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return; // opened again from the recent apps, not shared again
+        List<Uri> from = new ArrayList<>();
+        if (several) {
+            List<Uri> all = IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri.class);
+            if (all != null) from.addAll(all);
+        } else {
+            from.add(IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri.class));
+        }
+        // Only what other apps offer: an address of a file could be one of this app's own.
+        from.removeIf(u -> u == null || !"content".equals(u.getScheme()) || (getPackageName() + ".files").equals(u.getAuthority()));
+        new Thread(() -> {
+            if (phone.takeIn(from) > 0) runOnUiThread(() -> {
+                if (!isDestroyed()) web.evaluateJavascript("dispatchEvent(new Event('wardrobe-shared'))", null); // a page still loading asks by itself
+            });
+        }).start();
+    }
+
     private void showPage(Bundle state) {
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.room));
@@ -103,7 +130,7 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        web.addJavascriptInterface(new Phone(this), "WardrobeApp");
+        web.addJavascriptInterface(phone, "WardrobeApp");
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Asks());
         if (state == null || web.restoreState(state) == null) web.loadUrl(BuildConfig.HOME);

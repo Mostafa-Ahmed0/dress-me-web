@@ -47,6 +47,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   browser window inside the app and closes by itself (version 1.2, `signIn` in `Phone.java`; reported by the user: 1.1 ended in the web app).
   Since 1.3 the app sees to that itself, because an old copy of the page may still ask for the browser; the page looks for a new version on every return
   to it (`updateOnReturn`), and Profile shows the app's version. Links in emails open in the browser, so a new password is chosen there. The signing key is not in the repository.
+- **A picture shared from another app** (`src/ui/arrive.ts`), such as a shop's from the browser: yours already, or for the wish list; several go to sorting.
+  The installed web app takes it in the service worker (`public/share-target.js`), the Android app from version 1.4 on (`takeIn` in `MainActivity.java`). Not on iPhones.
 - **Many photos at once** (`src/ui/batch.ts`, `src/ui/screens/AddMany.tsx`): choose any number, tap all of one kind in a grid, say what they are, save
   the lot. They wait in the browser's storage until sorted, also after the app was closed.
   A photo that is there already is left out.

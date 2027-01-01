@@ -2,6 +2,7 @@ import { Component, useEffect, useRef, useState, type CSSProperties, type ReactN
 import { isWaitingForOtherTab } from './data/db';
 import { EmptyState, Icon } from './ui/components';
 import { currentRoute, go, scrollFor, setToastHandler, useAppData, useRoute, type ToastAction } from './ui/store';
+import { watchShared } from './ui/arrive';
 import { tidy } from './ui/batch';
 import { resumeClearing } from './ui/clear';
 import { AccountScreen } from './ui/screens/Account';
@@ -70,6 +71,8 @@ export function App() {
     });
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => watchShared(() => go('add/shared')), []);
 
   const started = data.loaded && !data.error;
   useEffect(() => {

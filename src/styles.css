@@ -506,6 +506,7 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .question.back { animation-name: from-left; }
 .sheet[open] .question.back { animation: none; } /* the sheet itself moves already */
 .question:focus, .question h2:focus { outline: none; }
+.add-steps .pick-photo.shared { height: min(460px, 50vh); }
 .guess { min-height: 44px; margin: -6px 0; display: flex; align-items: center; }
 .guess .btn { min-height: 44px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

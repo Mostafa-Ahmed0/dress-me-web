@@ -13,8 +13,12 @@ import androidx.core.content.FileProvider;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 /** What the page may ask of the phone (window.WardrobeApp, used by src/ui/phone.ts): saving and sharing its own files. */
 final class Phone {
@@ -31,6 +35,58 @@ final class Phone {
         File dir = new File(c.getCacheDir(), "shared");
         dir.mkdirs();
         return dir;
+    }
+
+    private static final int MOST = 50;
+    private static final long BIGGEST = 40_000_000;
+    private static final int PART = 3 << 18; // divisible by 3, so the pieces of base64 fit together
+    /** What other apps shared and the page has not dealt with yet. */
+    private volatile List<File> arrived = List.of();
+
+    /** Copies what other apps shared, in place of what was there, and says how many came. */
+    synchronized int takeIn(List<Uri> from) {
+        forgetArrived();
+        List<File> in = new ArrayList<>();
+        for (Uri u : from.subList(0, Math.min(MOST, from.size()))) {
+            File to = new File(shared(app), "arrived-" + System.nanoTime());
+            try (InputStream i = app.getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(to)) {
+                byte[] some = new byte[65536];
+                long size = 0;
+                for (int n; i != null && size <= BIGGEST && (n = i.read(some)) > 0; size += n) out.write(some, 0, n);
+                if (size > 0 && size <= BIGGEST) in.add(to);
+                else to.delete();
+            } catch (IOException | RuntimeException e) { // gone, or not for us
+                to.delete();
+            }
+        }
+        arrived = List.copyOf(in);
+        return in.size();
+    }
+
+    @JavascriptInterface
+    public int arrived() {
+        return arrived.size();
+    }
+
+    /** One of them from a byte on, in base64; empty at its end. */
+    @JavascriptInterface
+    public String arrivedPart(int i, int at) {
+        List<File> all = arrived;
+        if (i < 0 || i >= all.size() || at < 0) return "";
+        try (RandomAccessFile f = new RandomAccessFile(all.get(i), "r")) {
+            byte[] part = new byte[(int) Math.max(0, Math.min(PART, f.length() - at))];
+            f.seek(at);
+            f.readFully(part);
+            return Base64.encodeToString(part, Base64.NO_WRAP);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public void forgetArrived() {
+        for (File f : arrived) f.delete();
+        arrived = List.of();
     }
 
     @JavascriptInterface

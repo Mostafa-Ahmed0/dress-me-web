@@ -724,6 +724,42 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '15_offline_reload');
     await page.context().setOffline(false);
   });
+  test('a picture shared from another app: yours already, or for the wish list', async () => {
+    test.skip(!OFFLINE_APP(), 'needs the service worker');
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    const share = async (...files: string[]) => {
+      const answer = await page.evaluate(async (all) => {
+        const form = new FormData();
+        all.forEach((b64, i) => form.append('photos', new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], `${i}.png`, { type: 'image/png' })));
+        return (await fetch('./share', { method: 'POST', body: form, redirect: 'manual' })).type; // as the phone does for the installed app
+      }, files.map((f) => readFileSync(QA(f)).toString('base64')));
+      expect(answer).toBe('opaqueredirect');
+      await page.goto('about:blank');
+      await page.goto('./#/add/shared');
+    };
+    await share('07_burgundy_jumper_wood.png');
+    await expect(page.getByRole('heading', { name: 'Is it yours already?' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'The shared picture' })).toBeVisible();
+    await shot(page, '44_shared');
+    await page.getByRole('button', { name: /wish list/ }).click();
+    await expect(page.getByRole('heading', { name: 'New wish' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
+    // Several are sorted together.
+    await share('07_burgundy_jumper_wood.png', '08_grey_tee_light.png');
+    await expect(page.getByRole('list', { name: 'Photos to sort' }).getByRole('button')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Select all' }).click();
+    await page.getByRole('button', { name: 'Remove 2 photos' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    // Opened again there is nothing left.
+    await page.goto('about:blank');
+    await page.goto('./#/add/shared');
+    await expect(page.locator('.snackbar')).toContainText('No picture arrived.');
+    await page.goto('./#/wardrobe'); // Back would lead to the blank page above
+  });
 
   test('a big wardrobe: pieces are found by part and by word when putting an outfit together', async () => {
     const kinds = ['T_SHIRT', 'SHIRT', 'JEANS', 'CHINOS', 'SNEAKERS', 'COAT'];
