@@ -157,7 +157,7 @@ a { color: var(--accent); }
 }
 .bottom-bar > * { pointer-events: auto; }
 /* What to do with the selected clothes, in the place of the tabs. */
-.select-bar { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; padding-bottom: var(--nav-gap); max-width: 600px; }
+.select-bar { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; padding-bottom: var(--nav-gap); max-width: 720px; }
 .with-nav:has(.select-bar) .bottom-nav { visibility: hidden; }
 
 .bottom-nav {
@@ -200,6 +200,9 @@ svg { flex: none; }
 .btn.action { flex-direction: column; gap: 4px; min-height: 64px; padding: 8px; border-radius: 18px; background: var(--surface); color: var(--ink); font-size: 13px; line-height: 16px; letter-spacing: 0; }
 .card .btn.action { background: var(--accent-soft); color: var(--on-accent-soft); box-shadow: none; }
 .card .row > .btn.text:first-child { margin-left: -12px; }
+/* In a row that may break, each begins where the text above begins. */
+.card .row.wrap > .btn.text, .card .btn.text.self-start { margin-left: 0; padding-inline: 0; }
+.card .row.wrap:has(> .btn.text) { column-gap: 24px; }
 .btn:disabled { opacity: .45; cursor: default; }
 .icon-btn {
   display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%;

@@ -363,6 +363,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('region', { name: 'Best value' })).toContainText('79.90');
     await page.getByRole('button', { name: 'Previous month' }).click();
     await page.getByRole('button', { name: /^(\D+ 10|10 \D+), 1 outfit$/ }).click();
+    // Under each other on a narrow phone, both begin at the same line.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 700 });
+    const [wash, off] = [await page.getByRole('button', { name: 'Put in the wash' }).locator('svg').boundingBox(), await page.getByRole('button', { name: 'Remove from log' }).locator('svg').boundingBox()];
+    expect(off!.y).toBeGreaterThan(wash!.y + 20);
+    expect(off!.x).toBeCloseTo(wash!.x, 0);
+    await page.setViewportSize(size);
     await page.getByRole('button', { name: 'Remove from log' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
@@ -438,6 +445,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(jeans).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('heading', { name: '2 selected' })).toBeVisible();
     await shot(page, '49_selected');
+    // On a wide screen the bar is as wide as the clothes it lies on.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 1100, height: 700 });
+    const [bar, grid] = [await page.locator('.select-bar').boundingBox(), await page.locator('.grid').boundingBox()];
+    expect(bar!.x).toBeLessThanOrEqual(grid!.x);
+    expect(bar!.x + bar!.width).toBeGreaterThanOrEqual(grid!.x + grid!.width);
+    await page.setViewportSize(size);
     await page.getByRole('button', { name: 'Put in the wash' }).click();
     await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(2);
     await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
