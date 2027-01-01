@@ -96,6 +96,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Put away** (`stored` on an item): clothes in storage, lent or no longer worn keep their history and saved outfits but are not counted or suggested. On the page of a piece,
   or for several under "Change". `data.items` is what is in use, `data.owned` also what is put away. Before, the only way was to delete them and lose what was worn.
 - **The filter in use stays in sight** (`FilterRow`), also after coming back; a search lists what is put away last.
+- **What's missing says what it is worth:** each suggestion counts the good outfits it would add, instead of "Medium priority" on all of them.
 - **"Wear this" says what it is for** the first three times (asked by the user).
 
 ## Next

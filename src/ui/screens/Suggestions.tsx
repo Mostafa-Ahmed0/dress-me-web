@@ -1,10 +1,15 @@
-import { PRIORITIES, gapKey, type GapSuggestion } from '../../engine/model';
+import { useMemo } from 'react';
+import { CATEGORIES, PRIORITIES, gapKey, newItem, type GapSuggestion } from '../../engine/model';
 import { engine } from '../../worker/client';
 import { EmptyState, GapCard, Icon, InfoCard, Loading, Skeleton, Tile, TopBar } from '../components';
 import { priorityLabel } from '../format';
 import { go, useAsync, type AppData } from '../store';
 import { learned } from '../taste';
 import { Taught } from './Taste';
+import { addsText, useWorth } from './Wishes';
+
+/** The suggested piece as if it were there; the same suggestion always has the same number. */
+const asItem = (g: GapSuggestion) => newItem({ id: CATEGORIES.indexOf(g.category) * 0x1000000 + (g.color.argb & 0xffffff), category: g.category, colors: [{ argb: g.color.argb, proportion: 1 }] });
 
 export function SuggestionsScreen({ data }: { data: AppData }) {
   const weather = data.weather.override ?? data.weather.fetched;
@@ -13,6 +18,8 @@ export function SuggestionsScreen({ data }: { data: AppData }) {
     () => engine.findGaps(data.items, { profile: data.profile, weather, targetFormality: null }),
     "Couldn't work out suggestions right now.",
   );
+  const gaps = state.state === 'ready' ? state.value : null;
+  const worth = useWorth(useMemo(() => [...new Map((gaps ?? []).map(asItem).map((i) => [i.id, i])).values()], [gaps]), data);
   const ideas = (
     <>
       <div className="tiles">
@@ -56,7 +63,10 @@ export function SuggestionsScreen({ data }: { data: AppData }) {
           )}
           {groups.map(([p, gaps]) => (
             <section key={p} className="col gap12" aria-label={priorityLabel(p)}>
-              {gaps.map((g) => <GapCard key={gapKey(g)} gap={g} />)}
+              {gaps.map((g) => {
+                const w = worth.get(asItem(g).id);
+                return <GapCard key={gapKey(g)} gap={g} worth={w && addsText(w)} ranked={groups.length > 1} />;
+              })}
             </section>
           ))}
         </div>

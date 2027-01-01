@@ -612,26 +612,27 @@ export function PriorityLabel({ priority }: { priority: GapSuggestion['priority'
   return <span className={'priority p-' + priority.toLowerCase()}>{priorityLabel(priority)}</span>;
 }
 
-export function GapSummary({ gap, swatch = 44 }: { gap: GapSuggestion; swatch?: number }) {
+export function GapSummary({ gap, swatch = 44, ranked = true }: { gap: GapSuggestion; swatch?: number; ranked?: boolean }) {
   return (
     <div className="row gap12 top">
       <Swatch argb={gap.color.argb} size={swatch} label={`Suggested colour: ${gap.color.name}`} />
       <div className="grow col gap4">
         <h3 className="title-m">{gapTitle(gap)}</h3>
-        <PriorityLabel priority={gap.priority} />
+        {ranked && <PriorityLabel priority={gap.priority} />}
         <p className="body-m">{gap.reason}</p>
       </div>
     </div>
   );
 }
 
-export function GapCard({ gap }: { gap: GapSuggestion }) {
+/** [worth]: what it would add, once that is counted. [ranked]: there are more and less urgent ones, so it says which it is. */
+export function GapCard({ gap, worth, ranked }: { gap: GapSuggestion; worth?: string; ranked: boolean }) {
   const o = gap.completesOutfit;
   return (
     <section className="card gap-card">
-      <GapSummary gap={gap} />
+      <GapSummary gap={gap} ranked={ranked} />
       {itemSlot({ category: gap.category } as ClothingItem) !== 'ACCESSORY' && (
-        <button className="btn text small start" onClick={() => go(`whatif/${gap.category}/${cssColor(gap.color.argb).slice(1)}`)}>How many outfits would it add?</button>
+        <button className="btn text small start" onClick={() => go(`whatif/${gap.category}/${cssColor(gap.color.argb).slice(1)}`)}>{worth ?? 'How many outfits would it add?'}<Icon name="next" size={18} /></button>
       )}
       {o && o.items.length > 0 && (
         <>

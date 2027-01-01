@@ -666,7 +666,14 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await nav(page, 'Ideas');
     await expect(page.getByText('Pieces that would unlock more outfits from what you already own.')).toBeVisible();
     await expect(page.locator('.gap-card').first()).toBeVisible();
+    // Each says what it is worth, the same number as on the next screen.
+    const worth = page.locator('.gap-card').getByRole('button', { name: /^Adds (at least )?\d+ good outfits?$/ }).first();
+    await expect(worth).toBeVisible();
     await shot(page, '12_suggestions');
+    const n = /\d+/.exec(await worth.innerText())![0];
+    await worth.click();
+    await expect(page.getByTestId('whatif')).toContainText(`+${n}`);
+    await page.goBack();
   });
 
   test('what if I bought it: counts new outfits and compares colours', async () => {

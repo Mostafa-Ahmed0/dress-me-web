@@ -35,6 +35,9 @@ export function useWorth(items: ClothingItem[], data: AppData): Map<number, What
 export const worthText = (w: WhatIf) =>
   w.added === 0 ? 'No good new outfit with your clothes yet' : `${w.atLeast ? 'At least ' : ''}${w.added} good new ${w.added === 1 ? 'outfit' : 'outfits'} with your clothes`;
 
+/** The same, short enough for one line of a card. */
+export const addsText = (w: WhatIf) => (w.added === 0 ? 'No good new outfit yet' : `Adds ${w.atLeast ? 'at least ' : ''}${w.added} good ${w.added === 1 ? 'outfit' : 'outfits'}`);
+
 export function WishesScreen({ data }: { data: AppData }) {
   const worth = useWorth(data.wanted, data);
   const counted = data.wanted.every((i) => worth.has(i.id) || itemSlot(i) === 'ACCESSORY' || dominantColor(i) == null);
