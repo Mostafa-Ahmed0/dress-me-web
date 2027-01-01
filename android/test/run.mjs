@@ -147,12 +147,15 @@ await step('chooses several photos at once in the gallery', async () => {
 
 await step('takes a picture that another app shares', async () => {
   const id = /_id=(\d+)/.exec(sh(`content query --uri content://media/external/images/media --projection _id --where "_display_name='03_tan_chinos_light.png'"`))?.[1];
-  const share = (extra = '') => sh(`am start -W -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM ${extra || `content://media/external/images/media/${id}`} --grant-read-uri-permission -n ${PKG}/.MainActivity`);
+  if (!id) throw new Error('the picture is not in the gallery');
+  // "am" gives the permission to read only for the data (-d); apps give it for what they share.
+  const share = (uri, more = '') => sh(`am start -W -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM ${uri} ${more} -n ${PKG}/.MainActivity`);
+  const shop = `content://media/external/images/media/${id}`;
   await go('today');
   share(`content://${PKG}.files/shared/x.png`); // the app's own files are nobody's to share
   await wait(1500);
   if (await page.getByRole('heading', { name: 'Is it yours already?' }).count()) throw new Error('took its own file');
-  share();
+  console.log(share(shop, `-d ${shop} --grant-read-uri-permission`));
   await page.getByRole('heading', { name: 'Is it yours already?' }).waitFor();
   await page.getByRole('img', { name: 'The shared picture' }).waitFor();
   await wait(800);

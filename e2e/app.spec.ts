@@ -736,7 +736,6 @@ test.describe.serial('Wardrobe Match on a phone', () => {
         return (await fetch('./share', { method: 'POST', body: form, redirect: 'manual' })).type; // as the phone does for the installed app
       }, files.map((f) => readFileSync(QA(f)).toString('base64')));
       expect(answer).toBe('opaqueredirect');
-      await page.goto('about:blank');
       await page.goto('./#/add/shared');
     };
     await share('07_burgundy_jumper_wood.png');
@@ -755,10 +754,9 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Remove 2 photos' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     // Opened again there is nothing left.
-    await page.goto('about:blank');
     await page.goto('./#/add/shared');
     await expect(page.locator('.snackbar')).toContainText('No picture arrived.');
-    await page.goto('./#/wardrobe'); // Back would lead to the blank page above
+    await page.goto('./#/wardrobe');
   });
 
   test('a big wardrobe: pieces are found by part and by word when putting an outfit together', async () => {
