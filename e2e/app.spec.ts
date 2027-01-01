@@ -417,6 +417,37 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('button', { name: /In the wash/ })).toHaveCount(0);
   });
 
+  test('several clothes are put in the wash together, and Back ends the selection', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Sort, currently/ }).click();
+    await page.getByRole('menuitem', { name: 'Select several' }).click();
+    await expect(page.getByRole('heading', { name: 'Select clothes' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+    const jeans = page.getByRole('button', { name: /^Jeans,/ });
+    await jeans.click();
+    await page.getByRole('button', { name: /^Chinos,/ }).click();
+    await expect(jeans).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: '2 selected' })).toBeVisible();
+    await shot(page, '49_selected');
+    await page.getByRole('button', { name: 'Put in the wash' }).click();
+    await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(2);
+    await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('button', { name: /in the wash,/ })).toHaveCount(0);
+
+    // Holding a piece begins it too; the same touch does not open the piece.
+    await jeans.click({ delay: 800 });
+    await expect(page.getByRole('heading', { name: '1 selected' })).toBeVisible();
+    await page.getByRole('button', { name: 'Select all' }).click();
+    await expect(page.getByRole('heading', { name: '6 selected' })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete 6 items' }).click();
+    await page.getByRole('alertdialog', { name: 'Delete 6 items?' }).getByRole('button', { name: 'Cancel' }).click();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Wardrobe', level: 1 })).toBeVisible();
+    await expect(page.getByText('6 items', { exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  });
+
   test('puts an own outfit together, names it and changes it', async () => {
     await nav(page, 'Plan');
     await page.getByRole('button', { name: 'Put your own outfit together' }).click();

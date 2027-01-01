@@ -156,6 +156,9 @@ a { color: var(--accent); }
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
 .bottom-bar > * { pointer-events: auto; }
+/* What to do with the selected clothes, in the place of the tabs. */
+.select-bar { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; padding-bottom: var(--nav-gap); max-width: 600px; }
+.with-nav:has(.select-bar) .bottom-nav { visibility: hidden; }
 
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: var(--nav-gap); z-index: 10; margin: 0 auto;
@@ -355,6 +358,9 @@ button.swatch { cursor: pointer; min-width: 44px; min-height: 44px; }
 .grid .thumb-photo { aspect-ratio: auto; height: 100%; }
 .grid .thumb-photo.cutout img { padding: 5%; }
 .thumb-fav { position: absolute; top: 12px; right: 12px; color: #fff; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .8)); }
+.grid .thumb { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.thumb.on .thumb-photo { box-shadow: inset 0 0 0 3px var(--accent); }
+.thumb.on .photo img { scale: .9; }
 .thumb.away .photo img { opacity: .45; }
 .thumb-away { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: var(--pill); background: var(--toast); color: var(--on-toast); }
 :is(.garments, .shelf, .look, .anchor-thumb, .mini) .thumb-fav { display: none; }

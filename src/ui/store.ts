@@ -231,9 +231,9 @@ export const scrollFor = (route: string) => (cameBack && scrolled.get(route)) ||
 
 /**
  * Protects unsaved work while [active]: the phone's or browser's Back button calls [onLeave] (ask first) instead
- * of leaving, closing the page asks too, and a new version of the app waits before it reloads.
+ * of leaving, closing the page asks too (not if [light]: there is little to lose), and a new version of the app waits before it reloads.
  */
-export function useUnsavedWork(active: boolean, onLeave?: () => void) {
+export function useUnsavedWork(active: boolean, onLeave?: () => void, light = false) {
   const leave = useRef(onLeave);
   leave.current = onLeave;
   const guarded = onLeave != null;
@@ -243,13 +243,13 @@ export function useUnsavedWork(active: boolean, onLeave?: () => void) {
     const ask = () => leave.current?.();
     if (guarded) guard = ask;
     const unload = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', unload);
+    if (!light) window.addEventListener('beforeunload', unload);
     return () => {
       window.removeEventListener('beforeunload', unload);
       if (guard === ask) guard = null;
       release();
     };
-  }, [active, guarded]);
+  }, [active, guarded, light]);
 }
 
 export function useRoute(): string[] {

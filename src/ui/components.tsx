@@ -150,11 +150,13 @@ export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: str
   );
 }
 
-export function ItemThumb({ item, onClick, style }: { item: ClothingItem; onClick?: () => void; style?: CSSProperties }) {
+/** [picked]: it is there to be selected, and is or is not. */
+export function ItemThumb({ item, onClick, style, picked }: { item: ClothingItem; onClick?: () => void; style?: CSSProperties; picked?: boolean }) {
   return (
-    <button data-item={item.id} style={style} className={'thumb' + (item.away ? ' away' : '')} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}. Opens the item.`}>
+    <button data-item={item.id} style={style} className={'thumb' + (item.away ? ' away' : '') + (picked ? ' on' : '')} aria-pressed={picked} onClick={onClick ?? (() => go(`item/${item.id}`))} aria-label={`${displayName(item)}, ${item.colors.length ? nameOf(item.colors[0].argb) + ', ' : ''}${item.away ? 'in the wash, ' : ''}${SLOT_NAME[itemSlot(item)]}${item.favorite ? ', favourite' : ''}.${picked == null ? ' Opens the item.' : ''}`}>
       <Photo imageId={item.imageId} alt="" className="thumb-photo" />
-      {item.favorite && <Icon name="heart" size={18} className="thumb-fav" />}
+      {item.favorite && !picked && <Icon name="heart" size={18} className="thumb-fav" />}
+      {picked && <span className="pick-check"><Icon name="check" size={16} /></span>}
       {item.away && <span className="thumb-away label-s">In the wash</span>}
     </button>
   );

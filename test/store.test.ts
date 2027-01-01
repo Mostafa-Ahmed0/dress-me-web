@@ -10,7 +10,7 @@ const mem = new Map<string, string>();
 };
 
 import { newItem, wearable } from '../src/engine/model';
-import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, saveOutfit, setAway, setCutout, toggleSavedOutfit } from '../src/data/db';
+import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, saveOutfit, setAway, setCutout, setFavorite, deleteItems, toggleSavedOutfit } from '../src/data/db';
 import { pickPiece } from '../src/ui/pick';
 import { holdReload, reloadWhenSafe } from '../src/ui/reload';
 import { photoUrl, prunePhotoUrls, updateProfile } from '../src/ui/store';
@@ -125,6 +125,19 @@ describe('clothes in the wash', () => {
     expect(wearable(mine)).toEqual([]);
     await setAway(ids, false);
     expect(wearable((await allItems()).filter((i) => ids.includes(i.id)))).toHaveLength(2);
+  });
+});
+
+describe('several clothes together', () => {
+  it('become favourites and are deleted, and only those', async () => {
+    const ids: number[] = [];
+    for (const name of ['a', 'b', 'c']) ids.push(await addItem(newItem({ category: 'SCARF', name }), new Blob(['x'])));
+    const mine = async () => (await allItems()).filter((i) => ids.includes(i.id)).map((i) => [i.name, i.favorite]).sort();
+    await setFavorite(ids.slice(0, 2), true);
+    expect(await mine()).toEqual([['a', true], ['b', true], ['c', false]]);
+    await setFavorite(ids.slice(0, 1), false);
+    await deleteItems(ids.slice(1));
+    expect(await mine()).toEqual([['a', false]]);
   });
 });
 

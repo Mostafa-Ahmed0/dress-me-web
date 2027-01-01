@@ -224,13 +224,16 @@ export async function updateItem(item: ClothingItem): Promise<void> {
 }
 
 /** Puts items in the wash, or takes them out again. */
-export async function setAway(ids: number[], away: boolean): Promise<void> {
+export const setAway = (ids: number[], away: boolean) => setForAll(ids, 'away', away);
+export const setFavorite = (ids: number[], favorite: boolean) => setForAll(ids, 'favorite', favorite);
+
+async function setForAll(ids: number[], what: 'away' | 'favorite', value: boolean): Promise<void> {
   const tx = (await db()).transaction(['items', 'pending'], 'readwrite');
   for (const id of ids) {
     const item = await tx.objectStore('items').get(id);
-    if (!item || !!item.away === away) continue;
+    if (!item || !!item[what] === value) continue;
     const modifiedAt = nextEditTime(item.modifiedAt);
-    await tx.objectStore('items').put({ ...item, away, modifiedAt });
+    await tx.objectStore('items').put({ ...item, [what]: value, modifiedAt });
     await markPending(tx, 'items', item.uid, false, modifiedAt);
   }
   await tx.done;
@@ -276,6 +279,10 @@ export async function replacePhoto(id: number, photo: Blob): Promise<void> {
   await markPending(tx, 'items', item.uid, false, modifiedAt, true);
   await tx.done;
   notify();
+}
+
+export async function deleteItems(ids: number[]): Promise<void> {
+  for (const id of ids) await deleteItem(id);
 }
 
 export async function deleteItem(id: number): Promise<void> {
