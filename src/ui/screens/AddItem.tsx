@@ -6,7 +6,7 @@ import { addPhotos, missedText, tidy, useArriving, usePieces } from '../batch';
 import { clearByItself } from '../clear';
 import { Confirm, Icon, Loading, TopBar } from '../components';
 import { Draft, emptyDraft, type ItemDraft } from '../draft';
-import { back, go, toast, useUnsavedWork } from '../store';
+import { back, go, goInstead, toast, useUnsavedWork } from '../store';
 import { AddManyScreen, PieceScreen } from './AddMany';
 import { AddSteps, StepsFooter, useSteps } from './AddSteps';
 import { colourAt } from './ReviewForm';
@@ -100,7 +100,8 @@ function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wis
       void getItem(id).then((i) => i && clearByItself([i]));
       if (gone.current) return;
       setStage('choose');
-      history.replaceState(null, '', wish ? '#/wishes' : '#/wardrobe');
+      if (wish) return goInstead(`item/${id}`); // Back leads to the wish list
+      history.replaceState(null, '', '#/wardrobe');
       go(`item/${id}`);
     } catch {
       setStage('review');
@@ -124,7 +125,7 @@ function AddOne({ onMany, wish = false }: { onMany: (files: File[]) => void; wis
             <button className="btn filled wide" onClick={() => cameraRef.current?.click()}><Icon name="camera" /> Take photo</button>
             <button className="btn tonal wide" onClick={() => galleryRef.current?.click()}><Icon name="gallery" /> Choose from gallery</button>
             {!wish && <p className="body-s muted">Choose as many photos as you like. You then sort them together: all T-shirts at once, all jeans at once.</p>}
-            {!wish && <button className="btn text" onClick={() => go('add/wish')}>Not yours yet? Put it on your wish list</button>}
+            {!wish && <button className="btn text" onClick={() => goInstead('add/wish')}>Not yours yet? Put it on your wish list</button>}
           </div>
         )}
         {stage === 'importing' && <Loading text="Preparing photo…" />}

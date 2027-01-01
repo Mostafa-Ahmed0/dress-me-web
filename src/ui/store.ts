@@ -94,10 +94,29 @@ const loadedUrls = new Map<string, string>();
 let cutouts = new Set<string>();
 export const hasCutout = (imageId: string) => cutouts.has(cutoutId(imageId));
 
-/** The picture to show for an item: without its background if the user chose that. */
-export function usePictureUrl(imageId: string): { url: string | null; cutout: boolean } {
+/** The picture to show for an item at [place], once that comes near: without its background if the user chose that. */
+export function usePictureUrl(imageId: string, place: React.RefObject<Element>): { url: string | null; cutout: boolean } {
   const cutout = hasCutout(imageId);
-  return { url: usePhotoUrl(cutout ? cutoutId(imageId) : imageId), cutout };
+  const id = cutout ? cutoutId(imageId) : imageId;
+  const near = useNear(place, loadedUrls.has(id));
+  return { url: usePhotoUrl(near ? id : null), cutout };
+}
+
+const nearby = new WeakMap<Element, () => void>();
+let watcher: IntersectionObserver | null = null;
+/** Whether an element is, or ever was, about to come into view. Opening hundreds of photos at once stalls a phone. */
+function useNear(ref: React.RefObject<Element>, already: boolean): boolean {
+  const [near, setNear] = useState(already || typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    const el = ref.current;
+    if (near || !el) return;
+    watcher ??= new IntersectionObserver((all) => all.forEach((e) => e.isIntersecting && nearby.get(e.target)?.()), { rootMargin: '800px' });
+    const w = watcher;
+    nearby.set(el, () => setNear(true));
+    w.observe(el);
+    return () => w.unobserve(el);
+  }, [ref, near]);
+  return near;
 }
 
 /** Stores or removes (null) the cut-out of an item's photo. */
@@ -257,6 +276,12 @@ export function useRoute(): string[] {
 export const go = (path: string) => {
   if (location.hash !== '#/' + path) ownNavigation = true;
   location.hash = '#/' + path;
+};
+/** Goes there in place of the current screen, which Back then does not show again. */
+export const goInstead = (path: string) => {
+  ownNavigation = true;
+  history.replaceState(null, '', '#/' + path);
+  dispatchEvent(new HashChangeEvent('hashchange'));
 };
 export const back = (fallback = 'wardrobe') => {
   if (history.length > 1 && sessionStorage.getItem('wm.navigated') === '1') {

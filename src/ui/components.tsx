@@ -140,10 +140,11 @@ export function ColorBar({ colors, height = 10, label }: { colors: ItemColor[]; 
 }
 
 export function Photo({ imageId, alt, className, fit = 'cover' }: { imageId: string; alt: string; className?: string; fit?: 'cover' | 'contain' }) {
-  const { url, cutout } = usePictureUrl(imageId);
+  const box = useRef<HTMLDivElement>(null);
+  const { url, cutout } = usePictureUrl(imageId, box);
   const fresh = useRef(url == null); // appears softly, unless it was there from the start
   return (
-    <div className={'photo ' + (cutout ? 'cutout ' : '') + (className ?? '')}>
+    <div ref={box} className={'photo ' + (cutout ? 'cutout ' : '') + (className ?? '')}>
       {url ? <img src={url} alt={alt} className={fresh.current ? 'fresh' : undefined} style={{ objectFit: cutout ? 'contain' : fit }} draggable={false} /> : <span className="photo-ph" {...(alt ? { role: 'img', 'aria-label': alt } : {})} />}
     </div>
   );
