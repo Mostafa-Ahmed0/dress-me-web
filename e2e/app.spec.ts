@@ -417,6 +417,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByRole('button', { name: 'Edit item' }).click();
     await page.getByRole('button', { name: 'Joggers / tracksuit bottoms' }).click();
     await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.locator('.snackbar')).toHaveText('Changes saved.'); // the form names joggers too: a reload before this would stop the saving
     await expect(page.locator('main')).toContainText('Joggers / tracksuit bottoms');
     await page.reload();
     await expect(page.locator('main')).toContainText('Joggers / tracksuit bottoms');
