@@ -1,4 +1,4 @@
-import { CATEGORY, itemColor, newItem, usualFormality, type Category, type ClothingItem, type Formality, type ItemColor, type Pattern, type Season } from '../engine/model';
+import { CATEGORY, SPECIAL, categoryOf, isSpecial, itemColor, kindOf, newItem, specialOf, usualFormality, type Category, type ClothingItem, type Formality, type ItemColor, type Kind, type Pattern, type Season, type Special } from '../engine/model';
 
 // Port of ui/wardrobe/ItemDraft.kt
 export interface DraftColor {
@@ -8,6 +8,7 @@ export interface DraftColor {
 export type Field = 'WARMTH' | 'FORMALITY' | 'WATER' | 'COLORS';
 export interface ItemDraft {
   category: Category | null;
+  kind?: Special | '';
   colors: DraftColor[];
   warmth: number;
   formality: Formality;
@@ -24,13 +25,18 @@ export const emptyDraft = (): ItemDraft => ({
 });
 export const touch = (d: ItemDraft, f: Field) => (d.touched.includes(f) ? d.touched : [...d.touched, f]);
 export const Draft = {
-  withCategory: (d: ItemDraft, c: Category): ItemDraft => ({
-    ...d,
-    category: c,
-    warmth: d.touched.includes('WARMTH') ? d.warmth : CATEGORY[c].defaultWarmth,
-    formality: d.touched.includes('FORMALITY') ? d.formality : usualFormality(c),
-    waterResistant: d.touched.includes('WATER') ? d.waterResistant : CATEGORY[c].defaultWaterResistant,
-  }),
+  kind: (d: ItemDraft): Kind | null => d.category && kindOf({ category: d.category, kind: d.kind }),
+  withCategory: (d: ItemDraft, k: Kind): ItemDraft => {
+    const [c, special] = [categoryOf(k), isSpecial(k) ? SPECIAL[k] : null];
+    return {
+      ...d,
+      category: c,
+      kind: special?.id ?? '',
+      warmth: d.touched.includes('WARMTH') ? d.warmth : special?.warmth ?? CATEGORY[c].defaultWarmth,
+      formality: d.touched.includes('FORMALITY') ? d.formality : special?.formality ?? usualFormality(c),
+      waterResistant: d.touched.includes('WATER') ? d.waterResistant : CATEGORY[c].defaultWaterResistant,
+    };
+  },
   withExtracted: (d: ItemDraft, cs: ItemColor[]): ItemDraft => (d.touched.includes('COLORS') ? d : { ...d, colors: cs.map((c) => ({ argb: c.argb, proportion: c.proportion })) }),
   removeColor: (d: ItemDraft, i: number): ItemDraft => ({ ...d, colors: d.colors.filter((_, k) => k !== i), touched: touch(d, 'COLORS') }),
   makeDominant: (d: ItemDraft, i: number): ItemDraft =>
@@ -46,13 +52,15 @@ export const Draft = {
     return d.colors.map((c, i) => itemColor(c.argb, props[i]));
   },
   /** A new item. Only for a draft that has a category. */
-  toItem: (d: ItemDraft): ClothingItem =>
-    newItem({
+  toItem: (d: ItemDraft): ClothingItem => ({
+    ...newItem({
       category: d.category!, name: d.name.trim() || null, colors: Draft.normalizedColors(d), warmth: d.warmth, formality: d.formality, pattern: d.pattern,
       waterResistant: d.waterResistant, seasons: d.seasons, createdAt: Date.now(),
     }),
+    ...(d.kind ? { kind: d.kind } : {}),
+  }),
   from: (i: ClothingItem): ItemDraft => ({
-    category: i.category, colors: i.colors.map((c) => ({ ...c })), warmth: i.warmth, formality: i.formality, pattern: i.pattern,
+    category: i.category, kind: specialOf(i), colors: i.colors.map((c) => ({ ...c })), warmth: i.warmth, formality: i.formality, pattern: i.pattern,
     waterResistant: i.waterResistant, name: i.name ?? '', seasons: [...i.seasons], touched: ['WARMTH', 'FORMALITY', 'WATER', 'COLORS'],
   }),
   /** For the same piece in another colour: all but the colours and the name. */
@@ -61,6 +69,7 @@ export const Draft = {
     ...i,
     name: d.name.trim() || null,
     category: d.category ?? i.category,
+    ...(d.kind || i.kind ? { kind: d.kind ?? '' } : {}),
     colors: Draft.normalizedColors(d),
     warmth: d.warmth,
     formality: d.formality,

@@ -2,7 +2,7 @@
 // so nothing but what is visible in it leaves the device (no score, no place, no camera data).
 import { inApp, saveFile, shareFile } from './phone';
 import { nameOf } from '../engine/analyzer';
-import { shortName, type ClothingItem, type Outfit } from '../engine/model';
+import { kindOf, shortName, type ClothingItem, type Outfit } from '../engine/model';
 import { cutoutId, getImage } from '../data/db';
 import { cssColor, orderedItems, palette } from './format';
 import { hasCutout } from './store';
@@ -39,7 +39,7 @@ export function wrap(text: string, width: number, max: number, measure: (s: stri
 
 /** "Camel coat, navy jumper, Dad's scarf". */
 export function caption(items: ClothingItem[]): string {
-  const text = items.map((i) => i.name || [i.colors.length ? nameOf(i.colors[0].argb) : '', shortName(i.category)].join(' ').trim()).join(', ');
+  const text = items.map((i) => i.name || [i.colors.length ? nameOf(i.colors[0].argb) : '', shortName(kindOf(i))].join(' ').trim()).join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

@@ -1,7 +1,7 @@
 // Many photos added at once. They wait here, each with what is known about it, until the user has said what they are.
 // The photos are stored as they arrive and the rest is remembered, so nothing is lost when the app closes.
 import { useSyncExternalStore } from 'react';
-import type { Category, ClothingItem } from '../engine/model';
+import type { Kind, ClothingItem } from '../engine/model';
 import { WAITING_KEY, addItems, dropPhotos, getImage, keepPhoto, onChange, photoSizes, readJsonValue, samePhoto, storedAlready, writeJsonValue } from '../data/db';
 import { splitPhoto } from '../image/cutoutClient';
 import { importPhoto } from '../image/photo';
@@ -117,18 +117,18 @@ export function lookAtPhotos(): Promise<void> {
 }
 
 /** The pieces not sorted yet of which the app is sure what they are. */
-export const sortable = (l: Piece[]) => new Map(l.flatMap((p): [string, Category][] => {
+export const sortable = (l: Piece[]) => new Map(l.flatMap((p): [string, Kind][] => {
   const kind = p.draft.category ? null : sureKind(p.looks);
   return kind ? [[p.id, kind]] : [];
 }));
 /** A kind for each piece; null takes it away again. */
-export const setKinds = (kinds: Map<string, Category | null>) => update((l) => l.map((p) => {
+export const setKinds = (kinds: Map<string, Kind | null>) => update((l) => l.map((p) => {
   const kind = kinds.get(p.id);
   return kind === undefined ? p : { ...p, draft: kind ? Draft.withCategory(p.draft, kind) : { ...p.draft, category: null } };
 }));
 
 export const changeDraft = (id: string, change: (d: ItemDraft) => ItemDraft) => update((l) => l.map((p) => (p.id === id ? { ...p, draft: change(p.draft) } : p)));
-export const setKind = (ids: string[], kind: Category) => update((l) => l.map((p) => (ids.includes(p.id) ? { ...p, draft: Draft.withCategory(p.draft, kind) } : p)));
+export const setKind = (ids: string[], kind: Kind) => update((l) => l.map((p) => (ids.includes(p.id) ? { ...p, draft: Draft.withCategory(p.draft, kind) } : p)));
 
 /** Makes a photo of its own of each piece on [photo], and adds them. False if they can't be told apart. Throws if it could not look. */
 export async function addEach(photo: Blob): Promise<boolean> {

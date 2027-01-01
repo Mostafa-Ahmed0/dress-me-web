@@ -52,6 +52,11 @@ describe('importing a backup', () => {
     expect((await allItems()).map((i) => i.note?.length).sort()).toEqual([500, 8, undefined]);
   });
 
+  it('keeps the exact kind, if there is such a one', async () => {
+    await importBackup(file({ items: [{ ...tee(), category: 'TROUSERS', kind: 'JOGGERS' }, { ...tee(), id: 2, uid: undefined, kind: 'SPACESUIT' }] }));
+    expect((await allItems()).map((i) => i.kind).sort()).toEqual(['JOGGERS', undefined]);
+  });
+
   it('keeps what is put away apart', async () => {
     await importBackup(file({ items: [{ ...tee(), stored: true }, { ...tee(), id: 2, uid: undefined, stored: 'yes' }] }));
     expect((await allItems()).filter((i) => i.stored != null).map((i) => i.stored)).toEqual([true]);

@@ -2,7 +2,7 @@
 import * as A from './analyzer';
 import { byName, distance, isNeutralLab, lab, labDistance } from './color';
 import {
-  capFirst, dominantColor, formalityLevel, idsKey, itemColor, itemSlot, makeOutfit, missingSlots, newItem,
+  capFirst, dominantColor, formalityLevel, idsKey, itemColor, itemSlot, kindOf, makeOutfit, missingSlots, newItem,
   PRIORITIES, isComplete,
   type Category, type ClothingItem, type GapPriority, type GapSuggestion, type NamedColor, type Outfit, type Slot,
 } from './model';
@@ -467,7 +467,7 @@ export class GapFinder {
         if (total === 1) {
           // "all 1 of your tops" reads badly: name the garment instead.
           const only = this.wardrobe.find((i) => itemSlot(i) === (itemSlot(sim.item) === 'TOP' ? 'BOTTOM' : 'TOP'))!;
-          return 'pair well with ' + (this.ownedNames([only], sim.item) ?? `your only ${Labels.noun(only.category)}`);
+          return 'pair well with ' + (this.ownedNames([only], sim.item) ?? `your only ${Labels.noun(kindOf(only))}`);
         }
         const noun = itemSlot(sim.item) === 'TOP' ? 'bottoms' : 'tops';
         const countText = good === total ? `all ${total} of your ${noun}` : `${good} of your ${total} ${noun}`;

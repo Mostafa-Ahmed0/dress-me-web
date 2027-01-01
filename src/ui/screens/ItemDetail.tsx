@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, MAX_NOTE, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
+import { kindName, kindOf, MAX_NOTE, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEASON_NAME, dominantColor, makeOutfit, wearable, type ClothingItem } from '../../engine/model';
 import { DEVICE_FULL, deleteItem, getImage, getItem, isFull, replacePhoto, setAway, setStored, setNote, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
 import { importPhoto } from '../../image/photo';
@@ -160,7 +160,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
             <section className="card">
               <h2>Details</h2>
               <div>
-              {attr('Kind', CATEGORY[item.category].displayName)}
+              {attr('Kind', kindName(kindOf(item)))}
               {attr('Warmth', `${item.warmth} of 5 · ${warmthLabel(item.warmth)}`)}
               {attr('Formality', FORMALITY_NAME[item.formality])}
               {attr('Pattern', PATTERN_NAME[item.pattern])}

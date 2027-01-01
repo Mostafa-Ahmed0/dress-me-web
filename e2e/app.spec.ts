@@ -411,6 +411,21 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
   });
 
+  test('joggers are called joggers, not trousers', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    await page.getByRole('button', { name: 'Edit item' }).click();
+    await page.getByRole('button', { name: 'Joggers / tracksuit bottoms' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.locator('main')).toContainText('Joggers / tracksuit bottoms');
+    await page.reload();
+    await expect(page.locator('main')).toContainText('Joggers / tracksuit bottoms');
+    await page.getByRole('button', { name: 'Edit item' }).click();
+    await page.getByRole('button', { name: 'Jeans', exact: true }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.locator('main')).not.toContainText('Joggers');
+  });
+
   test('a note on a piece is kept, its links open, and the search finds it', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Jeans,/ }).click();
@@ -1222,6 +1237,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.goBack();
     await asks('What is it?', 1);
     await shot(page, '34_add_what');
+    for (const [part, kind, one] of [['Bottom', 'bottoms', 'Joggers / tracksuit bottoms'], ['Accessory', 'accessory', 'Sunglasses'], ['Outerwear', 'outerwear', 'Gilet / body warmer']]) {
+      await page.getByRole('button', { name: part, exact: true }).click();
+      await asks(`Which kind of ${kind}?`, 2);
+      await expect(page.getByRole('button', { name: one, exact: true })).toBeVisible();
+      await page.goBack();
+      await asks('What is it?', 1);
+    }
     await page.getByRole('button', { name: 'Top', exact: true }).click(); // a tap answers and goes on
     await asks('Which kind of top?', 2);
     await page.getByRole('button', { name: 'T-shirt', exact: true }).click();
@@ -1256,7 +1278,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
     await save.click();
     await page.getByRole('region', { name: 'Just added' }).getByRole('button', { name: 'Open Striped tee' }).click();
-    await expect(page.getByRole('heading', { name: 'Striped tee' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Striped tee', exact: true })).toBeVisible();
     await expect(page.locator('main')).toContainText('Striped');
     await expect(page.locator('main')).toContainText('Summer');
   });

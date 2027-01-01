@@ -3,6 +3,7 @@ import { nameOf } from '../../engine/analyzer';
 import {
   CATEGORY, FORMALITIES, FORMALITY_NAME, PATTERNS, PATTERN_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME,
   type Formality, type Slot,
+  kindName,
 } from '../../engine/model';
 import { fitImage, toNormalized } from '../../image/skin';
 import { Chip, Segmented, Swatch, useDismiss } from '../components';
@@ -124,7 +125,7 @@ export const WaterPart = ({ draft, onChange }: Part) => (
 export const NamePart = ({ draft, onChange }: Part) => (
   <label className="field">
     <span className="label-l">Name (optional)</span>
-    <input type="text" value={draft.name} maxLength={MAX_NAME} placeholder={draft.category ? CATEGORY[draft.category].displayName : 'e.g. Grey wool jumper'}
+    <input type="text" value={draft.name} maxLength={MAX_NAME} placeholder={draft.category ? kindName(Draft.kind(draft)!) : 'e.g. Grey wool jumper'}
       onChange={(e) => onChange((d) => ({ ...d, name: e.target.value.slice(0, MAX_NAME) }))} autoCapitalize="sentences" enterKeyHint="done" />
   </label>
 );
@@ -144,7 +145,7 @@ export const SeasonsPart = ({ draft, onChange }: Part) => (
 export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFailed, onPickAt }: FormProps) {
   const [picking, setPicking] = useState(false);
   const [slot, setSlot] = useState<Slot | null>(draft.category ? CATEGORY[draft.category].slot : null);
-  const part = { draft, onChange };
+  const part = { draft, onChange }, kind = Draft.kind(draft);
   return (
     <div className="col gap20 form">
       <GarmentPhoto url={photoUrl} picking={picking} onPick={(x, y) => (setPicking(false), onPickAt(x, y))} />
@@ -152,7 +153,7 @@ export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFai
       <section className="col gap8" aria-labelledby="cat-h">
         <div>
           <h2 id="cat-h" className="title-m">Category</h2>
-          <p className="body-s muted">{draft.category ? CATEGORY[draft.category].displayName : 'Required. What kind of garment is it?'}</p>
+          <p className="body-s muted">{kind ? kindName(kind) : 'Required. What kind of garment is it?'}</p>
         </div>
         <div className="chips-row scroll-x" role="group" aria-label="Slot">
           {SLOTS.map((s) => <Chip key={s} selected={s === slot} onClick={() => setSlot(s)}>{SLOT_NAME[s]}</Chip>)}
@@ -160,7 +161,7 @@ export function ReviewForm({ photoUrl, draft, onChange, colorsLoading, colorsFai
         {slot && (
           <div className="row wrap gap8" role="group" aria-label="Category">
             {kindsIn(slot).map((c) => (
-              <Chip key={c} selected={draft.category === c} onClick={() => onChange((d) => Draft.withCategory(d, c))}>{CATEGORY[c].displayName}</Chip>
+              <Chip key={c} selected={kind === c} onClick={() => onChange((d) => Draft.withCategory(d, c))}>{kindName(c)}</Chip>
             ))}
           </div>
         )}

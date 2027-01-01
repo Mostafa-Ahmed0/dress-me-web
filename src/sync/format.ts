@@ -20,6 +20,7 @@ import {
   type Undertone,
   type UserProfile,
   type WearEntry,
+  isSpecial, type Special,
 } from '../engine/model';
 import type { TripData } from '../data/trip';
 import type { WeekData } from '../data/week';
@@ -50,6 +51,8 @@ export interface ItemData {
   price?: number;
   /** What the user wrote down about it. Missing as with [price]; '' if it was taken out. */
   note?: string;
+  /** More exact than the category, such as JOGGERS. Missing as with [price]; '' if there is none any more. */
+  kind?: string;
   /** On the wish list. Missing as with [away]. */
   wanted?: boolean;
 }
@@ -120,6 +123,7 @@ export function encodeItem(it: ClothingItem): ItemData {
     ...(it.wanted != null ? { wanted: it.wanted } : {}),
     ...(it.price != null ? { price: it.price } : {}),
     ...(it.note != null ? { note: it.note } : {}),
+    ...(it.kind != null ? { kind: it.kind } : {}),
   };
 }
 
@@ -149,6 +153,7 @@ export function decodeItem(d: ItemData, base: Pick<ClothingItem, 'id' | 'imageId
       ...(typeof d.wanted === 'boolean' ? { wanted: d.wanted } : {}),
       ...(isPrice(d.price) ? { price: d.price } : {}),
       ...(typeof d.note === 'string' ? { note: d.note.slice(0, MAX_NOTE) } : {}),
+      ...(d.kind === '' || isSpecial(d.kind) ? { kind: d.kind as Special | '' } : {}),
     };
   } catch {
     return null;

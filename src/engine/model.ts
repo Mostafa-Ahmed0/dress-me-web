@@ -103,9 +103,33 @@ export const categoryOrdinal = (c: Category) => CATEGORIES.indexOf(c);
 export const slotOf = (c: Category): Slot => CATEGORY[c].slot;
 export const categoriesForSlot = (s: Slot): Category[] => CATEGORIES.filter((c) => CATEGORY[c].slot === s);
 
+/** Kinds that the engine (and Android) does not tell apart from a category, each with a warmth and dressiness of its own. Web only. */
+const SPECIALS = [
+  ['JOGGERS', 'Joggers / tracksuit bottoms', 'TROUSERS', 3, 'CASUAL'],
+  ['CROPPED_TROUSERS', 'Cropped trousers / capris', 'TROUSERS', 1, 'SMART_CASUAL'],
+  ['WAISTCOAT', 'Waistcoat / vest', 'CARDIGAN', 1, 'FORMAL'],
+  ['FLEECE', 'Fleece', 'CARDIGAN', 4, 'CASUAL'],
+  ['GILET', 'Gilet / body warmer', 'LIGHT_JACKET', 2, 'CASUAL'],
+  ['SUNGLASSES', 'Sunglasses', 'BELT', 1, 'CASUAL'],
+  ['JEWELLERY', 'Jewellery', 'BELT', 1, 'SMART_CASUAL'],
+  ['WATCH', 'Watch', 'BELT', 1, 'SMART_CASUAL'],
+] as const;
+export type Special = (typeof SPECIALS)[number][0];
+/** What the user chooses from: a category, or something more exact within one. */
+export type Kind = Category | Special;
+export const SPECIAL = Object.fromEntries(SPECIALS.map(([id, displayName, category, warmth, formality]) => [id, { id, displayName, category, warmth, formality }])) as Record<Special, { id: Special; displayName: string; category: Category; warmth: number; formality: Formality }>;
+export const isSpecial = (k: unknown): k is Special => typeof k === 'string' && Object.hasOwn(SPECIAL, k);
+export const categoryOf = (k: Kind): Category => (isSpecial(k) ? SPECIAL[k].category : k);
+/** The special kind of a piece, or '' if it is plainly of its category. (An older device may have changed the category alone.) */
+export const specialOf = (i: { category: Category | null; kind?: unknown }): Special | '' => (isSpecial(i.kind) && SPECIAL[i.kind].category === i.category ? i.kind : '');
+export const kindOf = (i: { category: Category; kind?: unknown }): Kind => specialOf(i) || i.category;
+export const kindName = (k: Kind): string => (isSpecial(k) ? SPECIAL[k] : CATEGORY[k]).displayName;
+/** The kinds of a part of the body, the special ones behind their category. */
+export const kindsForSlot = (s: Slot): Kind[] => categoriesForSlot(s).flatMap((c): Kind[] => [c, ...SPECIALS.filter((k) => k[2] === c).map((k) => k[0])]);
+
 /** "coat", "jumper", "puffer", "t-shirt". */
-export function shortName(c: Category): string {
-  let n = CATEGORY[c].displayName;
+export function shortName(c: Kind): string {
+  let n = kindName(c);
   const i = n.indexOf(' (');
   if (i >= 0) n = n.substring(0, i);
   const j = n.indexOf(' /');
@@ -136,6 +160,8 @@ export interface ClothingItem {
   imageId: string;
   name: string | null;
   category: Category;
+  /** A more exact kind than the category. '': none (any more). Missing: as with [stored]. */
+  kind?: Special | '';
   colors: ItemColor[];
   warmth: number;
   formality: Formality;
@@ -188,7 +214,7 @@ export const wearable = (items: ClothingItem[]): ClothingItem[] => items.filter(
 export const itemSlot = (i: ClothingItem): Slot => CATEGORY[i.category].slot;
 export const dominantColor = (i: ClothingItem): number | null => (i.colors.length ? i.colors[0].argb : null);
 export const displayName = (i: ClothingItem): string =>
-  i.name && i.name.trim() !== '' ? i.name : CATEGORY[i.category].displayName;
+  i.name && i.name.trim() !== '' ? i.name : kindName(kindOf(i));
 
 export type Undertone = 'WARM' | 'COOL' | 'NEUTRAL';
 export const UNDERTONES: Undertone[] = ['WARM', 'COOL', 'NEUTRAL'];

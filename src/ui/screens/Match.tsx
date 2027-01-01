@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CATEGORY, CONDITION_NAME, FORMALITY_NAME, dominantColor, isComplete, outfitKey, wearable, type GapSuggestion, type Outfit } from '../../engine/model';
+import { kindName, kindOf, CONDITION_NAME, FORMALITY_NAME, dominantColor, isComplete, outfitKey, wearable, type GapSuggestion, type Outfit } from '../../engine/model';
 import { toggleSavedOutfit } from '../../data/db';
 import { localDay, toggleWornToday, wornOn } from '../wear';
 import { pool, rank, thumbs } from '../rank';
@@ -55,7 +55,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
                 <div className="anchor-thumb"><ItemThumb item={anchor} /></div>
                 <div className="col gap4 grow">
                   <h2 className="title-l">{titleOf(anchor)}</h2>
-                  <p className="body-m">{CATEGORY[anchor.category].displayName} · {FORMALITY_NAME[anchor.formality]}</p>
+                  <p className="body-m">{kindName(kindOf(anchor))} · {FORMALITY_NAME[anchor.formality]}</p>
                   {anchor.colors.length > 0 && <ColorBar colors={anchor.colors} height={8} />}
                 </div>
               </div>

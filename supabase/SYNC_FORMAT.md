@@ -17,6 +17,8 @@ Colours are `"#RRGGBB"` strings (alpha is always opaque). Enum values are the Ko
   "photoAt": 1765900000000 }   // only if the photo was changed later: a device whose own photoAt is lower fetches the photo again
 // optional "away": true = in the wash, not suggested. Missing: the reader keeps what it has (Android leaves it out)
 // optional "stored": true = put away for long: kept with its history, never counted or suggested. Missing: as with "away"
+// optional "kind": more exact than the category, such as "JOGGERS" within TROUSERS (`SPECIALS` in src/engine/model.ts); "" = none. Missing: as with "away";
+// one that does not belong to the category counts for nothing
 // outfits
 { "v": 1, "name": null, "items": ["<item uid>", ...], "createdAt": 1765800000000 }
 // wears

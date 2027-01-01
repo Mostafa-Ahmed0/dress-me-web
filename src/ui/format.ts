@@ -1,8 +1,8 @@
 // Port of ui/outfit/OutfitFormat.kt and small wording helpers.
 import { nameOf } from '../engine/analyzer';
 import {
-  CATEGORY, SLOT_NAME, capFirst, categoriesForSlot, fromCelsius, itemSlot, itemColor, missingSlots, shortName, UNIT_SYMBOL, wornAlone,
-  type Category, type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type ScoreReason, type Slot, type TemperatureUnit,
+  CATEGORY, SLOT_NAME, capFirst, fromCelsius, itemSlot, itemColor, missingSlots, kindName, kindOf, kindsForSlot, shortName, specialOf, UNIT_SYMBOL, wornAlone,
+  type Kind, type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type ScoreReason, type Slot, type TemperatureUnit,
 } from '../engine/model';
 
 export const SLOT_ORDER: Slot[] = ['OUTERWEAR', 'MID_LAYER', 'TOP', 'ONE_PIECE', 'BOTTOM', 'SHOES', 'ACCESSORY'];
@@ -84,7 +84,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 
 /** Whether every word of [query] appears in the item's name, note, category, slot or colour names. */
 export function matchesSearch(i: ClothingItem, query: string): boolean {
-  const text = plain([i.name ?? '', i.note ?? '', CATEGORY[i.category].displayName, SLOT_NAME[itemSlot(i)], ...i.colors.map((c) => nameOf(c.argb))].join(' '));
+  const text = plain([i.name ?? '', i.note ?? '', kindName(kindOf(i)), specialOf(i) && itemSlot(i) !== 'ACCESSORY' ? CATEGORY[i.category].displayName : '', SLOT_NAME[itemSlot(i)], ...i.colors.map((c) => nameOf(c.argb))].join(' '));
   return plain(query).split(/\s+/).every((w) => text.includes(w));
 }
 
@@ -119,13 +119,13 @@ export function colorSortKey(argb: number | null): number {
 }
 
 /** The kinds to choose from. What is worn as a top just as often is offered there too, though it can go over one. */
-export const kindsIn = (slot: Slot): Category[] => [...categoriesForSlot(slot), ...(slot === 'TOP' ? (['SWEATER', 'HOODIE'] as const) : [])];
+export const kindsIn = (slot: Slot): Kind[] => [...kindsForSlot(slot), ...(slot === 'TOP' ? (['SWEATER', 'HOODIE'] as const) : [])];
 
 /** What a piece is called on the screen: its name, or "Navy jumper" rather than "Jumper / pullover / sweater". */
-export const titleOf = (i: ClothingItem): string => i.name?.trim() || capFirst([i.colors.length ? nameOf(i.colors[0].argb) : '', shortName(i.category)].join(' ').trim());
+export const titleOf = (i: ClothingItem): string => i.name?.trim() || capFirst([i.colors.length ? nameOf(i.colors[0].argb) : '', shortName(kindOf(i))].join(' ').trim());
 
 /** The kind alone, for small labels: "Shirt" rather than "Shirt (button-up)". */
-export const kindLabel = (c: Category): string => capFirst(shortName(c));
+export const kindLabel = (c: Kind): string => capFirst(shortName(c));
 
 /** The reasons without those that only repeat something: the colours the "all-neutral palette" has just named, and what is missing. */
 export function plainReasons(all: ScoreReason[]): ScoreReason[] {

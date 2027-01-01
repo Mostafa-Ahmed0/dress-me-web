@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CATEGORY, PATTERNS, PATTERN_NAME, SLOTS, SLOT_NAME, type Category, type Slot } from '../../engine/model';
+import { CATEGORY, PATTERNS, PATTERN_NAME, SLOTS, SLOT_NAME, kindName, type Kind, type Slot } from '../../engine/model';
 import { Draft, type ItemDraft } from '../draft';
 import { Icon } from '../components';
 import { kindsIn } from '../format';
@@ -44,8 +44,8 @@ export const whichKind = (slot: Slot | null) => `Which kind of ${slot ? WHICH[sl
 export const SlotChoices = ({ chosen, onChoose }: { chosen: Slot | null; onChoose: (s: Slot) => void }) => (
   <div className="choices">{SLOTS.map((s) => <Choice key={s} on={s === chosen} hint={EXAMPLES[s]} onClick={() => onChoose(s)}>{SLOT_NAME[s]}</Choice>)}</div>
 );
-export const KindChoices = ({ slot, chosen, onChoose }: { slot: Slot; chosen: Category | null; onChoose: (c: Category) => void }) => (
-  <div className="choices">{kindsIn(slot).map((c) => <Choice key={c} on={c === chosen} onClick={() => onChoose(c)}>{CATEGORY[c].displayName}</Choice>)}</div>
+export const KindChoices = ({ slot, chosen, onChoose }: { slot: Slot; chosen: Kind | null; onChoose: (c: Kind) => void }) => (
+  <div className="choices">{kindsIn(slot).map((c) => <Choice key={c} on={c === chosen} onClick={() => onChoose(c)}>{kindName(c)}</Choice>)}</div>
 );
 
 /** One question about a new piece on each screen. A tap on an answer goes on by itself where there is only one to give. [looks]: the app's guess; undefined while it looks. */
@@ -76,7 +76,7 @@ export function AddSteps({ at, photoUrl, draft, onChange, colorsLoading, colorsF
       )}
       <SlotChoices chosen={slot} onChoose={at.choose} />
     </>],
-    [whichKind(slot), null, slot && <KindChoices slot={slot} chosen={draft.category} onChoose={(c) => (onChange((d) => Draft.withCategory(d, c)), at.next())} />],
+    [whichKind(slot), null, slot && <KindChoices slot={slot} chosen={Draft.kind(draft)} onChoose={(c) => (onChange((d) => Draft.withCategory(d, c)), at.next())} />],
     ['Are these the colours?', 'Main colour first. Tap a colour to change it.',
       <ColoursPart {...part} loading={colorsLoading} failed={colorsFailed} picking={picking} setPicking={setPicking} />],
     ['Does it have a pattern?', null,

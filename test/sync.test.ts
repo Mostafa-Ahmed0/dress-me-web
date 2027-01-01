@@ -571,6 +571,25 @@ describe('sync format', () => {
     expect((await D.getItem(id))!.note).toBe('');
   });
 
+  it('a kind within a category syncs, and a device that does not know it does not lose it', async () => {
+    const user = crypto.randomUUID();
+    await D.clearAll();
+    local.setState({ userId: null, cursors: {} });
+    const id = await D.addItem({ ...item('joggers', 0x222222), category: 'TROUSERS', kind: 'JOGGERS' }, photo('k'));
+    await runSync(local, server.remote(user), user);
+    const { uid } = (await D.getItem(id))!;
+    expect(server.get(user, 'items', uid!)!.data).toMatchObject({ category: 'TROUSERS', kind: 'JOGGERS' });
+    const elsewhere = (data: object, ms: number) => server.remote(user).push('items', [{ id: uid!, data, deleted: false, modified_at: later(ms), photo_path: photoPath(user, uid!) }]);
+    const { kind: _kind, ...older } = encodeItem((await D.getItem(id))!);
+    void _kind;
+    await elsewhere({ ...older, name: 'renamed' }, 60_000);
+    await runSync(local, server.remote(user), user);
+    expect(await D.getItem(id)).toMatchObject({ name: 'renamed', kind: 'JOGGERS' });
+    await elsewhere({ ...older, kind: '' }, 120_000); // plain trousers after all
+    await runSync(local, server.remote(user), user);
+    expect((await D.getItem(id))!.kind).toBe('');
+  });
+
   it('the wish list syncs, also when a piece was bought, and a device that does not know it does not lose it', async () => {
     const user = crypto.randomUUID();
     await D.clearAll();

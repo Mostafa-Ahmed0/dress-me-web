@@ -1,6 +1,6 @@
 // What can be said about shop-style pictures without drawing one (see shop.ts).
 import { nameOf } from '../engine/analyzer';
-import { shortName, type ClothingItem } from '../engine/model';
+import { kindOf, shortName, type ClothingItem } from '../engine/model';
 
 /** 'own': the user went back to the photo. 'refused': the service would not, or the answer was no good. */
 export type Mark = 'made' | 'own' | 'refused';
@@ -28,7 +28,7 @@ const differs = (x: Look, y: Look) => Math.hypot(x.a - y.a, x.b - y.b) > 15 || M
 export function lookOf(item: ClothingItem): { kind: string; colour: string } {
   const [main, ...more] = item.colors.filter((c, i) => i === 0 || c.proportion >= 0.15);
   const one = main && item.pattern === 'SOLID' && !more.some((c) => differs(rgb(main.argb), rgb(c.argb)));
-  return { kind: item.category === 'SWEATER' ? 'sweater' : shortName(item.category), colour: one ? nameOf(main.argb) : 'multicoloured' };
+  return { kind: item.category === 'SWEATER' ? 'sweater' : shortName(kindOf(item)), colour: one ? nameOf(main.argb) : 'multicoloured' };
 }
 
 /** The average colour of a piece from the colours the app found in it: for when it could not be cut out. */

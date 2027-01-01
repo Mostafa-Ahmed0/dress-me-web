@@ -2,8 +2,8 @@
 import * as A from './analyzer';
 import { familyPenalty, hueFamilies, isNeutralLab, lab, labDistance, pair, separation, temperature, distance } from './color';
 import {
-  CATEGORY, FORMALITY_NAME, SEASON_NAME, SEASONS, capFirst, dominantColor, formalityLevel, fround, isBusy, isTopOf, itemSlot, shortName, wornAlone,
-  type Category, type ClothingItem, type Formality, type OutfitScore, type ReasonImpact, type ScoreReason, type Slot,
+  CATEGORY, FORMALITY_NAME, SEASON_NAME, SEASONS, capFirst, dominantColor, formalityLevel, fround, isBusy, isTopOf, itemSlot, kindOf, shortName, wornAlone,
+  type Category, type Kind, type ClothingItem, type Formality, type OutfitScore, type ReasonImpact, type ScoreReason, type Slot,
   type Undertone, type UserProfile, type WeatherSnapshot,
 } from './model';
 import { Band, WARM_ACCESSORIES, WeatherNeeds, looksDelicate } from './weather';
@@ -317,11 +317,12 @@ export class OutfitScorer {
 
 // ------------------------------------------------------------------ Labels
 
-const PLURAL = new Set<Category>([
+const PLURAL = new Set<Kind>([
+  'JOGGERS', 'CROPPED_TROUSERS', 'SUNGLASSES',
   'JEANS', 'TROUSERS', 'CHINOS', 'SHORTS', 'LEGGINGS', 'SNEAKERS', 'BOOTS', 'DRESS_SHOES', 'LOAFERS', 'SANDALS', 'HEELS', 'GLOVES',
 ]);
 
-const NOUNS: Partial<Record<Category, string>> = {
+const NOUNS: Partial<Record<Kind, string>> = {
   SNEAKERS: 'sneakers', SWEATER: 'jumper', HOODIE: 'hoodie', LONG_SLEEVE_TOP: 'long-sleeve top', TANK_TOP: 'tank top',
   LIGHT_JACKET: 'jacket', COAT: 'coat', PUFFER: 'puffer jacket', RAINCOAT: 'raincoat', HAT: 'hat', LOAFERS: 'loafers',
 };
@@ -364,25 +365,25 @@ const CLASSICS: [string, string, string][] = [
 ];
 
 export const Labels = {
-  noun(c: Category): string {
+  noun(c: Kind): string {
     return NOUNS[c] ?? shortName(c);
   },
-  isPlural(c: Category): boolean {
+  isPlural(c: Kind): boolean {
     return PLURAL.has(c);
   },
   label(item: ClothingItem, name: (c: number) => string): string {
     const c = dominantColor(item);
-    if (c == null) return Labels.noun(item.category);
-    return `${name(c)} ${Labels.noun(item.category)}`;
+    if (c == null) return Labels.noun(kindOf(item));
+    return `${name(c)} ${Labels.noun(kindOf(item))}`;
   },
   patterned(item: ClothingItem, name: (c: number) => string): string {
     const adj = item.pattern === 'STRIPED' ? 'striped' : item.pattern === 'CHECKED' ? 'checked' : item.pattern === 'PRINTED' ? 'printed' : 'patterned';
-    const base = `${adj} ${Labels.noun(item.category)}`;
+    const base = `${adj} ${Labels.noun(kindOf(item))}`;
     const c = dominantColor(item);
     return c != null ? `${name(c)} ${base}` : base;
   },
   be(item: ClothingItem): string {
-    return Labels.isPlural(item.category) ? 'are' : 'is';
+    return Labels.isPlural(kindOf(item)) ? 'are' : 'is';
   },
   withArticle(colourName: string, c: Category): string {
     const phrase = `${colourName} ${Labels.noun(c)}`;
@@ -490,7 +491,7 @@ export class ReasonWriter {
       const ns = [...new Set(neutrals.map((n) => s.name(this.dom(n))))].slice(0, 2);
       let text: string;
       if (itemSlot(accent) === 'SHOES') {
-        const verb = Labels.isPlural(accent.category) ? 'add' : 'adds';
+        const verb = Labels.isPlural(kindOf(accent)) ? 'add' : 'adds';
         text = `The ${this.label(accent)} ${verb} a touch of colour to the ${Labels.list(ns)}`;
       } else {
         const verb = ns.length > 1 ? 'let' : 'lets';
@@ -597,7 +598,7 @@ export class ReasonWriter {
     if (busy.length === 1 && (this.c.harmony ?? 0.0) >= 0.65) {
       this.add(
         `The ${Labels.patterned(busy[0], nm)} ${Labels.be(busy[0])} the only pattern, so ` +
-          `${Labels.isPlural(busy[0].category) ? 'they stand' : 'it stands'} out without clashing`,
+          `${Labels.isPlural(kindOf(busy[0])) ? 'they stand' : 'it stands'} out without clashing`,
         'POSITIVE',
         4.5,
       );
@@ -656,7 +657,7 @@ export class ReasonWriter {
       } else if (needs.thinTopOnly(items) && top) {
         const lt = this.label(top);
         this.add(
-          `${'aeiou'.includes(lt[0]) ? 'An' : 'A'} ${lt} alone under the ${Labels.noun(outer!.category)} will feel cold at ${temp}; add a jumper`,
+          `${'aeiou'.includes(lt[0]) ? 'An' : 'A'} ${lt} alone under the ${Labels.noun(kindOf(outer!))} will feel cold at ${temp}; add a jumper`,
           'NEGATIVE',
           9.0,
         );

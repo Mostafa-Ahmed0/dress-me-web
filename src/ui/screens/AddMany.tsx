@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { nameOf } from '../../engine/analyzer';
-import { CATEGORY, type Category, type Slot } from '../../engine/model';
+import { categoryOf, slotOf, type Kind, type Slot } from '../../engine/model';
 import { DEVICE_FULL, getImage, isFull } from '../../data/db';
 import { changeDraft, removePieces, savePieces, setKind, setKinds, sortable, splitPieces, useLooking, type Arriving, type Piece } from '../batch';
 import { noteAdded } from '../added';
 import { clearByItself } from '../clear';
 import { Chip, Confirm, Icon, Photo, Sheet, Swatch, TopBar } from '../components';
-import { Draft } from '../draft';
+import { Draft, emptyDraft } from '../draft';
 import { guessOf, groups, looksLabel } from '../looks';
 import { kindLabel } from '../format';
 import { back, go, toast, usePhotoUrl, useUnsavedWork } from '../store';
@@ -86,7 +86,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
       {list.map((p) => {
         const on = picked.includes(p.id);
         const main = p.draft.colors[0];
-        const kind = p.draft.category && (p.draft.name.trim() || kindLabel(p.draft.category));
+        const is = Draft.kind(p.draft), kind = is && (p.draft.name.trim() || kindLabel(is));
         const guess = kind || !p.looks ? null : p.looks === 'several' ? 'Several?' : looksLabel(p.looks);
         const colour = main ? nameOf(main.argb) : 'no colour found';
         return (
@@ -166,7 +166,7 @@ export function AddManyScreen({ pieces, arriving, onAdd }: { pieces: Piece[]; ar
         </footer>
       )}
       {asking === 'kind' && (
-        <KindSheet count={picked.length} now={pieces.find((p) => p.id === picked[0])?.draft.category ?? null} guessed={sameSlot(pieces.filter((p) => picked.includes(p.id)))} onClose={() => setAsking(null)}
+        <KindSheet count={picked.length} now={Draft.kind(pieces.find((p) => p.id === picked[0])?.draft ?? emptyDraft())} guessed={sameSlot(pieces.filter((p) => picked.includes(p.id)))} onClose={() => setAsking(null)}
           onChoose={(c) => (setKind(picked, c), setTapped([]), setAsking(null))} />
       )}
       {turn && onTurn && (
@@ -188,7 +188,7 @@ function sameSlot(chosen: Piece[]): Slot | null {
 }
 
 /** What the chosen photos show, in the same two questions as for a single piece. [now]: what the first of them was said to be. [guessed]: the first question need not be asked. [turn]: one of several that are gone through. */
-function KindSheet({ count, now, guessed, turn: by, onClose, onChoose }: { count: number; now: Category | null; guessed: Slot | null; turn?: { id: string; text: string; skip: () => void }; onClose: () => void; onChoose: (c: Category) => void }) {
+function KindSheet({ count, now, guessed, turn: by, onClose, onChoose }: { count: number; now: Kind | null; guessed: Slot | null; turn?: { id: string; text: string; skip: () => void }; onClose: () => void; onChoose: (c: Kind) => void }) {
   const [said, setSaid] = useState<{ of?: string; slot: Slot | null }>({ of: by?.id, slot: guessed });
   const slot = said.of === by?.id ? said.slot : guessed; // the next photo starts anew
   const answers = useRef<HTMLDivElement>(null);
@@ -205,7 +205,7 @@ function KindSheet({ count, now, guessed, turn: by, onClose, onChoose }: { count
         <button className="btn text small" onClick={by.skip}>Skip</button>
       </div>}
       <div key={`${by?.id}-${slot}`} ref={answers} tabIndex={-1} role="group" aria-label={title} className={'question' + (slot ? '' : ' back')}>
-        {slot ? <KindChoices slot={slot} chosen={now} onChoose={onChoose} /> : <SlotChoices chosen={now && CATEGORY[now].slot} onChoose={turn} />}
+        {slot ? <KindChoices slot={slot} chosen={now} onChoose={onChoose} /> : <SlotChoices chosen={now && slotOf(categoryOf(now))} onChoose={turn} />}
         {slot && <button className="btn text self-start" onClick={() => turn(null)}>Something else</button>}
       </div>
     </Sheet>
