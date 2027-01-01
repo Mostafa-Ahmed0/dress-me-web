@@ -102,19 +102,26 @@ export function usePictureUrl(imageId: string, place: React.RefObject<Element>):
   return { url: usePhotoUrl(near ? id : null), cutout };
 }
 
-const nearby = new WeakMap<Element, () => void>();
+const nearby = new WeakMap<Element, Set<() => void>>();
+/** What the browser leaves out while it is off the screen (content-visibility). Safari then sees nothing inside come near. */
+const LEFT_OUT = '.grid .thumb, .outfit-card, .sorting li';
 let watcher: IntersectionObserver | null = null;
 /** Whether an element is, or ever was, about to come into view. Opening hundreds of photos at once stalls a phone. */
 function useNear(ref: React.RefObject<Element>, already: boolean): boolean {
   const [near, setNear] = useState(already || typeof IntersectionObserver === 'undefined');
   useEffect(() => {
-    const el = ref.current;
+    const el = ref.current?.closest(LEFT_OUT) ?? ref.current;
     if (near || !el) return;
-    watcher ??= new IntersectionObserver((all) => all.forEach((e) => e.isIntersecting && nearby.get(e.target)?.()), { rootMargin: '800px' });
+    watcher ??= new IntersectionObserver((all) => all.forEach((e) => e.isIntersecting && nearby.get(e.target)?.forEach((f) => f())), { rootMargin: '800px' });
     const w = watcher;
-    nearby.set(el, () => setNear(true));
+    const all = nearby.get(el) ?? new Set();
+    const come = () => setNear(true);
+    nearby.set(el, all.add(come));
     w.observe(el);
-    return () => w.unobserve(el);
+    return () => {
+      all.delete(come);
+      if (!all.size) w.unobserve(el);
+    };
   }, [ref, near]);
   return near;
 }
