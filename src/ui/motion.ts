@@ -34,12 +34,29 @@ const garment = (route: string, other: string) => {
   return other.startsWith('item/') ? thumbOf(other.slice(5)) : null;
 };
 
+/**
+ * Safari's engine, also in every other browser on an iPhone. It never gives back the pictures it takes for a view
+ * transition: over 100 MB a screen, until it ends the page (measured on GitHub: 0.4 GB, and 7.5 GB after 60 screens).
+ */
+const keepsPictures = () => navigator.vendor?.startsWith('Apple');
+const SPRING = 'cubic-bezier(.32, .72, 0, 1)'; // --spring in styles.css
+/** The content of the new screen moves in, without a picture of the old one. */
+function moveIn(direction: Direction) {
+  const x = direction === 'forward' ? 24 : direction === 'back' ? -24 : 0;
+  document.querySelector('main')?.animate([{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: x ? 300 : 200, easing: SPRING });
+}
+
 /** Shows the next screen with [update]. */
 export function showScreen(from: string, to: string, back: boolean, update: () => void) {
   const native = shownByBrowser;
   shownByBrowser = false;
   const tapped = navigator.userActivation?.hasBeenActive ?? true; // not e.g. while opening from an email link
-  if (from === to || native || !tapped || !document.startViewTransition || document.visibilityState !== 'visible' || calm()) return update();
+  if (from === to || native || !tapped || document.visibilityState !== 'visible' || calm()) return update();
+  if (keepsPictures()) {
+    flushSync(update);
+    return moveIn(directionOf(from, to, back));
+  }
+  if (!document.startViewTransition) return update();
   const mark = (el: HTMLElement | null) => {
     if (el) el.style.viewTransitionName = NAME;
     return el;

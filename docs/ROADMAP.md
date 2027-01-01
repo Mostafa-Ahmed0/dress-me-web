@@ -84,6 +84,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   The clothes of a day cost extra for a week (`repeatPenalty`), or a small wardrobe had one outfit six days running (found by using the app for seven days with real photos).
 - **Wear today** on the page of a piece logs it by itself, without an outfit (Indyx users miss that).
 - **Before buying**, a wish says what the wardrobe has already that is much like it: same kind, pattern and nearly the same colour (`src/ui/like.ts`).
+- **Safari ran out of memory:** its engine keeps the pictures of every view transition, over 100 MB a screen, until it ends the page. There the next screen now moves in by itself
+  (`moveIn` in `src/ui/motion.ts`). This was the "freeze" of the Safari tests on GitHub. Chrome gives the memory back.
 
 ## Next
 
