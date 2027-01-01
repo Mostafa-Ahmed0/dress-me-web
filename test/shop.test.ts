@@ -24,7 +24,13 @@ describe('shop-style pictures', () => {
       expect(words(colour, 60), colour).toBe(colour);
     }
     for (let c = 0; c < 4096; c++) expect(words(lookOf(item('a', [[(0xff000000 | ((c >> 8) * 0x110000) | (((c >> 4) & 15) * 0x1100) | ((c & 15) * 0x11)) >>> 0, 1]])).colour, 60)).not.toBeNull();
-    expect(lookOf(item('a', [[0xff1b2a4a, 0.6], [0xffffffff, 0.3], [0xffff0000, 0.05]])).colour).toBe('navy and white');
+    // One colour is named, or it drifts. Several are not: told "olive", the model painted bright green stripes olive.
+    const colour = (...c: [number, number][]) => lookOf(item('a', c)).colour;
+    expect(colour([0xff1b2a4a, 0.6], [0xffff0000, 0.05])).toBe('navy');
+    expect(colour([0xff4a3933, 0.6], [0xff2c211d, 0.4])).toBe('dark brown'); // the same in the shade
+    expect(colour([0xff1b2a4a, 0.6], [0xffffffff, 0.3])).toBe('multicoloured');
+    expect(colour([0xff4a3f2e, 0.5], [0xff63793c, 0.3], [0xff9a9088, 0.2])).toBe('multicoloured');
+    expect(lookOf({ ...item('a'), pattern: 'CHECKED' }).colour).toBe('multicoloured');
     expect(lookOf({ ...item('a'), category: 'SWEATER' }).kind).toBe('sweater'); // elsewhere a jumper is a dress
     expect(words(lookOf(item('a', [])).colour, 60)).toBe('multicoloured');
   });
@@ -50,6 +56,7 @@ describe('shop-style pictures', () => {
     expect(sameLook(look(30, 2, -14), look(29, 8, -22))).toBe(true);
     expect(sameLook(look(22, 3, 6), look(54, 0, 0))).toBe(false);
     expect(sameLook(look(20), look(38))).toBe(false);
+    expect(sameLook(look(40, 3, -4), look(60, 3, -9))).toBe(true); // a checked shirt
     expect(sameLook(look(50, 40, 20), look(50, 0, 0))).toBe(false);
     // The same from real colours, which the engine measures on another scale.
     expect(cielab(255, 255, 255).l).toBeCloseTo(100, 0);

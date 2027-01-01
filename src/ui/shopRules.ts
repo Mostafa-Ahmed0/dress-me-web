@@ -9,10 +9,18 @@ export type Marks = Record<string, Mark | undefined>;
 /** The next piece to draw: one without its background that has neither been drawn nor left alone. */
 export const nextToDraw = (items: ClothingItem[], hasCutout: (imageId: string) => boolean, marks: Marks) => items.find((i) => hasCutout(i.imageId) && !marks[i.imageId]);
 
-/** The piece in a few plain words. Colours drift without them. (A jumper is a dress to American models.) */
+const rgb = (argb: number) => cielab((argb >> 16) & 255, (argb >> 8) & 255, argb & 255);
+/** Another colour, not the same one in the shade. */
+const differs = (x: Look, y: Look) => Math.hypot(x.a - y.a, x.b - y.b) > 15 || Math.abs(x.l - y.l) > 40;
+
+/**
+ * The piece in a few plain words. (A jumper is a dress to American models.) The colour is named only if there is one: without
+ * its name it drifts, but with several the model paints what it is told, olive for a bright green, and not what it sees.
+ */
 export function lookOf(item: ClothingItem): { kind: string; colour: string } {
-  const names = [...new Set(item.colors.filter((c, i) => i === 0 || c.proportion >= 0.15).map((c) => nameOf(c.argb)))].slice(0, 2);
-  return { kind: item.category === 'SWEATER' ? 'sweater' : shortName(item.category), colour: names.join(' and ') || 'multicoloured' };
+  const [main, ...more] = item.colors.filter((c, i) => i === 0 || c.proportion >= 0.15);
+  const one = main && item.pattern === 'SOLID' && !more.some((c) => differs(rgb(main.argb), rgb(c.argb)));
+  return { kind: item.category === 'SWEATER' ? 'sweater' : shortName(item.category), colour: one ? nameOf(main.argb) : 'multicoloured' };
 }
 
 /** The average colour of a piece from the colours the app found in it: for when it could not be cut out. */
@@ -21,7 +29,7 @@ export function lookOfColours(item: Pick<ClothingItem, 'colors'>): Look | null {
   if (!all) return null;
   const sum = { l: 0, a: 0, b: 0 };
   for (const c of item.colors) {
-    const x = cielab((c.argb >> 16) & 255, (c.argb >> 8) & 255, c.argb & 255);
+    const x = rgb(c.argb);
     sum.l += (x.l * c.proportion) / all; sum.a += (x.a * c.proportion) / all; sum.b += (x.b * c.proportion) / all;
   }
   return sum;
@@ -41,5 +49,5 @@ export function cielab(r: number, g: number, b: number): Look {
  */
 export function sameLook(own: Look, drawn: Look): boolean {
   const brighter = drawn.l - own.l;
-  return Math.hypot(drawn.a - own.a, drawn.b - own.b) <= 20 && brighter >= -25 && brighter <= (own.l < 45 ? 14 : 30);
+  return Math.hypot(drawn.a - own.a, drawn.b - own.b) <= 20 && brighter >= -25 && brighter <= Math.min(30, Math.max(14, 14 + (own.l - 30) * 0.8));
 }
