@@ -105,6 +105,8 @@ export function WeekScreen({ data }: { data: AppData }) {
       return { ...w, occasions, days };
     });
   };
+  const turned = plan.state === 'ready' && !plan.updating ? plan.value.filter((d) => d.weatherChanged).map((d) => d.date) : [];
+  const againFor = (dates: string[]) => store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(dates.map((d) => [d, { itemIds: [], skipped: w.days[d]?.skipped ?? [] }])) } }));
   const again = () => store((w) => ({ ...w, days: {} }));
   const dayName = (d: string) => (d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : parseDay(d).toLocaleDateString(undefined, { weekday: 'long' }));
   const unit = profile.temperatureUnit;
@@ -125,6 +127,10 @@ export function WeekScreen({ data }: { data: AppData }) {
     body = (
       <>
         {plan.updating && <div className="progress" role="progressbar" aria-label="Updating the plan" />}
+        {turned.length > 0 && (
+          <InfoCard icon="refresh" title="The forecast has changed" message={`${turned.length === 1 ? '1 day' : `${turned.length} days`} may not suit the weather any more.${turned.length < plan.value.length ? ' The others stay as they are.' : ''}`}
+            actionLabel={turned.length === 1 ? 'Plan that day again' : 'Plan those days again'} onAction={() => againFor(turned)} />
+        )}
         {plan.value.map((d) => (
           <section key={d.date} className="col gap8" aria-label={dayName(d.date)} data-testid="week-day">
             <div className="row center-v gap8">
@@ -141,7 +147,7 @@ export function WeekScreen({ data }: { data: AppData }) {
                 {FORMALITIES.map((f) => <option key={f} value={f}>{FORMALITY_NAME[f]}</option>)}
               </select>
             </div>
-            {d.weatherChanged && <p className="body-m error-text">The forecast has changed: this may not suit the weather any more.</p>}
+            {d.weatherChanged && <p className="body-m error-text">This may not suit the weather any more.</p>}
             {d.outfit ? (
               <OutfitCard outfit={d.outfit} maxCollapsed={1} rating={thumbs(d.outfit, data, d.occasion)}
                 wornToday={d.date === today ? wornOn(data.wears, d.outfit.items.map((i) => i.id), today) != null : undefined} onToggleWorn={() => void toggleWornToday(d.outfit!, data.wears)}

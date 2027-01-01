@@ -12,11 +12,12 @@ const FORECAST = {
   hourly: { precipitation_probability: [10, 20, 35, 40, 30, 20, 10, 5, 5, 0, 0, 0] },
   daily: { temperature_2m_min: [7.1], temperature_2m_max: [13.0], precipitation_probability_max: [40] },
 };
+let warmer = 0;
 /** Seven days for the trip and week planners, starting on the first day asked for. */
 const DAILY = (start: string) => ({
   daily: {
     time: Array.from({ length: 7 }, (_, i) => new Date(Date.parse(start) + i * 86_400_000).toISOString().slice(0, 10)),
-    weather_code: [3, 61, 0, 3, 71, 2, 0], temperature_2m_min: [7, 6, 8, 5, -2, 9, 10], temperature_2m_max: [13, 11, 16, 12, 2, 17, 19],
+    weather_code: [3, 61, 0, 3, 71, 2, 0], temperature_2m_min: [7, 6, 8, 5, -2, 9, 10].map((t) => t + warmer), temperature_2m_max: [13, 11, 16, 12, 2, 17, 19].map((t) => t + warmer),
     precipitation_probability_max: [40, 80, 0, 10, 60, 5, 0],
   },
 });
@@ -691,6 +692,29 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await shot(page, '26_plan');
     await nav(page, 'Today');
     await expect(page.getByRole('article', { name: 'Planned for today' })).toHaveAttribute('data-key', after[0]!);
+  });
+
+  test('when the forecast turns, only the days it no longer suits are planned again', async () => {
+    await nav(page, 'Plan');
+    await page.getByRole('button', { name: /^(See|Open|Plan) my week/ }).click();
+    const days = page.getByTestId('week-day');
+    const plan = () => days.evaluateAll((l) => l.map((e) => ({ key: e.querySelector('.outfit-card')?.getAttribute('data-key'), off: /may not suit/.test(e.textContent!) })));
+    await expect(days.locator('.outfit-card')).toHaveCount(7);
+    warmer = 7;
+    await page.reload();
+    const turned = page.getByRole('region', { name: 'The forecast has changed' });
+    await expect(turned).toBeVisible();
+    const before = await plan();
+    const off = before.filter((d) => d.off).length;
+    expect(off).toBeGreaterThan(0);
+    expect(off).toBeLessThan(7);
+    await expect(turned).toContainText(off === 1 ? '1 day' : `${off} days`);
+    await shot(page, '47_forecast_turned');
+    await turned.getByRole('button').click();
+    await expect(turned).toHaveCount(0);
+    await expect(days.locator('.outfit-card')).toHaveCount(7);
+    (await plan()).forEach((d, i) => before[i].off || expect(d.key, `day ${i} stays`).toBe(before[i].key));
+    warmer = 0;
   });
 
   test('export then import a backup', async () => {

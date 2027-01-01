@@ -82,7 +82,7 @@ export function InfoCard({ icon, title, message, actionLabel, onAction, secondar
   icon: string; title: string; message: string; actionLabel?: string; onAction?: () => void; secondaryLabel?: string; onSecondary?: () => void;
 }) {
   return (
-    <section className="card info-card">
+    <section className="card info-card" aria-label={title}>
       <div className="row gap8 center-v">
         <Icon name={icon} className="muted" />
         <h2 className="title-m">{title}</h2>
