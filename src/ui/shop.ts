@@ -166,6 +166,13 @@ let again = false;
 /** The day on which there were no more: no use asking for every piece. */
 let enough = '';
 const day = () => new Date().toISOString().slice(0, 10); // as the service counts
+/** How often a piece failed since the app was opened. It is left alone until the next round, so that the others get theirs. */
+const failures = new Map<string, number>();
+let round = 1;
+/** A piece that fails this often is the trouble itself: each time costs one of the day's pictures. */
+const MOST_TRIES = 3;
+/** So many failures in a row, and it is the service that is down. */
+const DOWN_AFTER = 2;
 /** Draws what is still to be drawn, one after the other, unless the user does not want that. Goes on the next time the app opens. */
 export async function drawShopPictures(): Promise<void> {
   if (running) again = true;
@@ -174,29 +181,40 @@ export async function drawShopPictures(): Promise<void> {
   again = false;
   const release = holdReload();
   let stopped: Drawing['stopped'] = null;
+  let inRow = 0;
   try {
     while (shopOn() && ready()) {
       const [items, cuts] = [await allItems(), await allCutouts()];
       const has = (id: string) => cuts.has(cutoutId(id));
       const known = marks();
       const whole = wholeAllowed() ? toAsk(items).filter((i) => !has(i.imageId)) : [];
-      const left = [...leftToDraw(items, has, known, from()), ...whole];
+      const left = [...leftToDraw(items, has, known, from()), ...whole].filter((i) => (failures.get(i.imageId) ?? 0) < Math.min(round, MOST_TRIES));
       const item = left[0];
-      tell({ left: left.length, stopped: null });
+      tell({ left: left.length, stopped });
       if (!item) {
         writeJsonValue(MARKS_KEY, Object.fromEntries(Object.entries(known).filter(([id]) => items.some((i) => i.imageId === id)))); // not of pieces that are gone
         break;
       }
       const asked = whole.includes(item);
-      const picture = await getImage(asked ? item.imageId : cutoutId(item.imageId));
-      const outcome = picture ? await draw(item, { picture, whole: asked }) : 'gone';
+      let outcome: Outcome;
+      try {
+        const picture = await getImage(asked ? item.imageId : cutoutId(item.imageId));
+        outcome = picture ? await draw(item, { picture, whole: asked }) : 'gone';
+        inRow = 0;
+      } catch {
+        stopped = 'failed';
+        failures.set(item.imageId, (failures.get(item.imageId) ?? 0) + 1);
+        if (++inRow >= DOWN_AFTER) break;
+        continue;
+      }
       if (outcome === 'today') {
         stopped = 'today';
         enough = day();
         break;
       }
       if (asked) stopAsking([item.imageId]);
-      if (outcome !== 'gone') await setMark(item.imageId, outcome);
+      if (outcome === 'gone') failures.set(item.imageId, MOST_TRIES); // never the same one over and over
+      else await setMark(item.imageId, outcome);
     }
   } catch {
     stopped = 'failed';
@@ -204,8 +222,21 @@ export async function drawShopPictures(): Promise<void> {
     running = false;
     release();
     tell({ left: 0, stopped });
-    if (again && !stopped) void drawShopPictures();
+    if (again && stopped !== 'today') void drawShopPictures();
   }
+}
+
+const AGAIN_EVERY_MS = 10 * 60_000;
+/** Goes on when the connection is back, and on coming back to an app that stayed open: on a phone it may for days. */
+export function drawOnReturn(page: Document = document, win: Window = window, clock = Date.now) {
+  let last = clock();
+  const goOn = () => {
+    last = clock();
+    round++;
+    void drawShopPictures();
+  };
+  win.addEventListener('online', goOn);
+  page.addEventListener('visibilitychange', () => { if (page.visibilityState === 'visible' && clock() - last >= AGAIN_EVERY_MS) goOn(); });
 }
 
 export function setShopOn(on: boolean) {

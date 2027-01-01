@@ -35,6 +35,8 @@ export function goOn(left: Left | null, open: string[]): Left {
 export interface Job { done: number; of: number; made: number; failed: boolean }
 let job: Job | null = null;
 let queue: string[] = [];
+/** What was given up when the model could not be had, e.g. without a connection: goes on with the next piece or the connection. */
+let waiting: string[] = [];
 let tries = 0;
 const remember = () => writeJsonValue(LEFT_KEY, { ids: queue, tries } satisfies Left);
 const listeners = new Set<() => void>();
@@ -53,21 +55,34 @@ export function useClearing(): Job | null {
 let running: Promise<Job> | null = null;
 /** Starts, or adds to what is being done. Resolves when nothing is left to do. [first]: before all that waits. */
 export function clearBackgrounds(items: ClothingItem[], first = false): Promise<Job> {
-  const more = items.map((i) => i.imageId).filter((id) => !queue.includes(id) && !hasCutout(id));
+  return start(items.map((i) => i.imageId), first);
+}
+function start(ids: string[], first: boolean): Promise<Job> {
+  const more = ids.filter((id) => !queue.includes(id) && !hasCutout(id));
   queue.splice(first ? (running ? 1 : 0) : queue.length, 0, ...more);
+  const before = waiting.filter((id) => !queue.includes(id) && !hasCutout(id));
+  waiting = [];
+  queue.push(...before);
   remember();
   writeJsonValue(KEPT_KEY, kept().filter((id) => !more.includes(id))); // asked for now
   job ??= { done: 0, of: 0, made: 0, failed: false };
-  job.of += more.length;
+  job.of += more.length + before.length;
   tell();
   running ??= work().finally(() => (running = null));
   return running;
 }
 export function stopClearing() {
   queue = [];
+  waiting = [];
   tries = 0;
   remember();
   tell();
+}
+/** Its background is taken away later: the model could not be had. */
+export const clearsLater = (imageId: string) => waiting.includes(imageId);
+/** Goes on with what was given up, when the connection is back. */
+export function clearOnReturn(win: Window = window) {
+  win.addEventListener('online', () => { if (waiting.length) void start([], false); });
 }
 
 /** When the app opens: goes on with what it was closed in the middle of. */
@@ -109,6 +124,7 @@ async function work(): Promise<Job> {
     job!.failed = true; // e.g. offline on first use: tried again the next time the app opens
     tries = 0;
     remember();
+    waiting = queue;
     queue = [];
   } finally {
     result = job!;

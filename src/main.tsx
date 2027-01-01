@@ -6,8 +6,8 @@ import { requestPersistence } from './data/db';
 import { reloadWhenSafe, updateOnReturn } from './ui/reload';
 import { startAccount } from './sync/account';
 import { whenPhotosArrive } from './sync/local';
-import { clearByItself } from './ui/clear';
-import { drawShopPictures, shareOldMarks, shopSince } from './ui/shop';
+import { clearByItself, clearOnReturn } from './ui/clear';
+import { drawOnReturn, drawShopPictures, shareOldMarks, shopSince } from './ui/shop';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(
@@ -23,3 +23,5 @@ whenPhotosArrive((items) => clearByItself(items)); // the account keeps the phot
 // Optional account: restores a signed-in session and starts background sync (no-op when signed out).
 shopSince(); // what is added from here on gets a shop picture by itself
 void shareOldMarks().catch(() => undefined).then(startAccount).then(drawShopPictures);
+drawOnReturn();
+clearOnReturn();

@@ -105,6 +105,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Shop pictures by themselves** for every piece added while signed in (asked for by the user, who could not find the switch); off in the profile. Older pieces follow if asked.
   What cannot be cut out is asked about on Today, once or for good (`toAsk`, `allowWhole` in `src/ui/shop.ts`); before, nothing happened and nobody said why.
 - **A new piece goes first:** its background and shop picture no longer wait for the photos of the whole account on a new device (over a minute, found by trying it with the real service).
+- **Pictures go on by themselves** after a failure: one piece that keeps failing no longer holds up all others, and a lost connection no longer stops everything until the app is restarted (`drawOnReturn` in `src/ui/shop.ts`, `clearOnReturn` in `src/ui/clear.ts`).
 
 ## Next
 

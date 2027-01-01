@@ -4,7 +4,7 @@ import { itemSlot, type ClothingItem } from '../../engine/model';
 import { canCutOut } from '../../image/cutoutClient';
 import { accountsConfigured, useAccount } from '../../sync/account';
 import { forgetAdded, useAdded } from '../added';
-import { useClearing } from '../clear';
+import { clearsLater, useClearing } from '../clear';
 import { Icon, Photo } from '../components';
 import { titleOf } from '../format';
 import { allowWhole, drawOne, drawShopPictures, shopMark, shopOn, stopAsking, toAsk, useDrawing, wholeAllowed, type Sent } from '../shop';
@@ -33,13 +33,14 @@ export function JustAdded({ data }: { data: AppData }) {
   if (busy || (drawing.left > 0 && wholeAllowed() && ask)) [status, working] = ['Making the shop picture…', true];
   else if (drawing.left > 0 && drawn.length) [status, working] = ['Making the shop picture. Only the cut-out piece is sent.', true];
   else if (clearing && waiting) [status, working] = ['Taking the background away…', true];
+  else if (added.some((i) => clearsLater(i.imageId))) status = 'No connection. The background goes away by itself once it is back.';
   else if (ask) status = `The app couldn't cut ${one ? 'it' : `${open.length === 1 ? 'one piece' : `${open.length} pieces`}`} out. A shop picture needs the whole photo.`;
   else if (wanted && !acct.user) status = 'Sign in, and your clothes get pictures as in a shop by themselves.';
-  else if (drawing.stopped === 'today') status = 'No more shop pictures today. The rest follow when you open the app tomorrow.';
-  else if (drawing.stopped === 'failed') status = "Couldn't reach the service for shop pictures. It goes on the next time you open the app.";
+  else if (drawn.length && drawing.stopped === 'today') status = 'No more shop pictures today. The rest follow tomorrow.';
+  else if (drawn.length && drawing.stopped === 'failed') status = "Couldn't reach the service for shop pictures. The app tries again by itself.";
   else if (added.some((i) => shopMark(i) === 'refused')) status = "The shop picture didn't look like your piece, so your own picture stays.";
   else if (added.some((i) => shopMark(i) === 'made')) status = one ? 'Its shop picture is ready.' : 'The shop pictures are ready.';
-  else status = 'Your outfits below already count with what is new.';
+  else status = one ? "It's in your wardrobe." : "They're in your wardrobe.";
 
   const signIn = !ask && wanted && !acct.user;
   const matched = added.length > 0 && one != null && itemSlot(one) !== 'ACCESSORY';

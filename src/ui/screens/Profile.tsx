@@ -439,7 +439,7 @@ function ShopPictures({ items }: { items: ClothingItem[] }) {
       {!acct.user && <button className="btn text self-start" onClick={() => go('account')}>Sign in to use this</button>}
       {on && acct.user && (drawing.left > 0
         ? <p className="row center-v gap12 body-m" role="status"><span className="spinner small" aria-hidden="true" /> Drawing, {drawing.left} to go</p>
-        : drawing.stopped && <p className="body-s muted" role="status">{drawing.stopped === 'today' ? 'That was all for today. The others follow when you open the app tomorrow.' : "Couldn't reach the service. It goes on the next time you open the app."}</p>)}
+        : drawing.stopped && <p className="body-s muted" role="status">{drawing.stopped === 'today' ? 'That was all for today. The others follow tomorrow.' : "Couldn't reach the service. The app tries again by itself."}</p>)}
       {older > 0 && <button className="btn outlined self-start" onClick={() => setShopOn(true)}><Icon name="sparkle" size={18} /> {older === 1 ? 'Also for the piece you had before' : `Also for the ${older} pieces you had before`}</button>}
     </div>
   );
