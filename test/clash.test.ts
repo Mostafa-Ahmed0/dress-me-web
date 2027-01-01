@@ -1,10 +1,11 @@
 // Winter and summer clothes do not go together, whatever the score says.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { clash } from '../src/engine/clash';
-import { makeOutfit, newItem, type Category, type Outfit } from '../src/engine/model';
+import { makeOutfit, newItem, type Category, type Outfit, type WeatherSnapshot } from '../src/engine/model';
 import { choose } from '../src/engine/trip';
 import type { AppData } from '../src/ui/store';
 import { tasteRound } from '../src/ui/taste';
+import { chooseWeek } from '../src/ui/week';
 import { localDay } from '../src/ui/wear';
 
 let id = 0;
@@ -28,6 +29,33 @@ describe('winter and summer clothes together', () => {
   });
   it('go by how warm the user said a coat is', () => {
     expect(clash([{ ...piece('COAT'), warmth: 2 }, piece('SHORTS')])).toBe(0);
+  });
+});
+
+const at = (t: number): WeatherSnapshot => ({
+  temperatureC: t, feelsLikeC: t, precipitationProbability: 0, isRaining: false, windKph: 5, condition: 'CLOUDY', locationName: null, fetchedAt: 0, isManualOverride: true, dailyMinC: null, dailyMaxC: null,
+});
+
+describe('bare legs and feet when it is cool', () => {
+  const shorts = of(92, 'T_SHIRT', 'SHORTS', 'SNEAKERS'), jeans = of(84, 'T_SHIRT', 'JEANS', 'SNEAKERS');
+  it('cost more the cooler it is, and nothing from 20 degrees on or without weather', () => {
+    const cost = [12, 16, 18, 20, 27].map((t) => clash(shorts.items, at(t)));
+    expect(cost[0]).toBe(cost[1]);
+    expect(cost[1]).toBeGreaterThan(cost[2]);
+    expect(cost[2]).toBeGreaterThan(0);
+    expect(cost.slice(3)).toEqual([0, 0]);
+    expect(clash(shorts.items)).toBe(0);
+    expect(clash(jeans.items, at(12))).toBe(0);
+  });
+  it('are not planned for a cool day of the week or a trip if there is something else', () => {
+    const day = (t: number) => ({ date: '2027-04-01', occasion: null, candidates: [shorts, jeans], fixed: null, skipped: [], weather: at(t) });
+    const own = { items: [], ratings: [], wears: [] };
+    expect([16, 24].map((t) => kinds(chooseWeek([day(t)], own)[0])![1])).toEqual(['JEANS', 'SHORTS']);
+    expect([16, 24].map((t) => kinds(choose([[shorts, jeans]], undefined, [at(t)])[0])![1])).toEqual(['JEANS', 'SHORTS']);
+  });
+  it('nor is a down jacket over shorts in the week', () => {
+    const odd = of(82, 'PUFFER', 'T_SHIRT', 'SHORTS'), good = of(76, 'PUFFER', 'T_SHIRT', 'JEANS');
+    expect(chooseWeek([{ date: '2027-04-01', occasion: null, candidates: [odd, good], fixed: null, skipped: [] }], { items: [], ratings: [], wears: [] })).toEqual([good]);
   });
 });
 

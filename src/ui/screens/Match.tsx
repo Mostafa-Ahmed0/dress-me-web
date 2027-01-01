@@ -20,7 +20,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
   const consider = weather != null && (choice ?? true);
   const ctx = { profile: data.profile, weather: consider ? weather : null, targetFormality: null };
   const key = data.loaded && anchor ? `${data.rev}|${consider}` : null;
-  const [outfits, retry] = useAsync<Outfit[]>(key, () => pool(data, wearable(data.items), (from, n) => engine.outfitsAround(anchor!, from, ctx, n)), "Couldn't build outfits right now.");
+  const [outfits, retry] = useAsync<Outfit[]>(key, () => pool(data, wearable(data.items), (from, n) => engine.outfitsAround(anchor!, from, ctx, n), ctx.weather ?? undefined), "Couldn't build outfits right now.");
   const [gaps, setGaps] = useState<Record<string, GapsState>>({});
   const [gapsKey, setGapsKey] = useState(key);
   if (gapsKey !== key) {
@@ -85,7 +85,7 @@ export function MatchScreen({ id, data }: { id: number; data: AppData }) {
                 {!outfits.value.some(isComplete) && (
                   <InfoCard icon="sparkle" title="No complete outfit yet" message="These are the closest combinations. Open “Better with…” to see what's missing." />
                 )}
-                {rank(outfits.value, data, null).map((o, i) => (
+                {rank(outfits.value, data, null, ctx.weather ?? undefined).map((o, i) => (
                   <OutfitCard
                     key={outfitKey(o)}
                     outfit={o}

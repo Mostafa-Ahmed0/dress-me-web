@@ -64,11 +64,8 @@ export interface TripOptions {
 const REWEAR_SLOTS = new Set(['TOP', 'ONE_PIECE']);
 const PACK_ORDER = ['OUTERWEAR', 'MID_LAYER', 'ONE_PIECE', 'TOP', 'BOTTOM', 'SHOES', 'ACCESSORY'];
 
-/** The score, less for winter and summer clothes together. */
-const worth = (o: Outfit) => o.score.total - clash(o.items);
-
-function cost(o: Outfit, packed: Map<number, number>, best: number, rules: PackingRules): number {
-  let c = best - worth(o);
+function cost(o: Outfit, worth: number, packed: Map<number, number>, best: number, rules: PackingRules): number {
+  let c = best - worth;
   if (c > MAX_DROP) c += rules.poorCost ?? 0;
   for (const it of o.items) {
     const uses = packed.get(it.id) ?? 0;
@@ -78,12 +75,14 @@ function cost(o: Outfit, packed: Map<number, number>, best: number, rules: Packi
   return c;
 }
 
-/** Picks one outfit per day from [candidates] (best first); deterministic. Exported for tests. */
-export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT): (Outfit | null)[] {
+/** Picks one outfit per day from [candidates] (best first), whose weather is [skies]; deterministic. Exported for tests. */
+export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT, skies: WeatherSnapshot[] = []): (Outfit | null)[] {
   const n = candidates.length;
-  const pools = candidates.map((list) => {
-    const best = list.length ? Math.max(...list.map(worth)) : 0;
-    return { best, list: list.filter((o) => worth(o) >= best - rules.maxDrop) };
+  const pools = candidates.map((all, day) => {
+    // The score, less for clothes that do not go together or leave too much bare for that day.
+    const list = all.map((o) => ({ o, worth: o.score.total - clash(o.items, skies[day]) }));
+    const best = list.length ? Math.max(...list.map((x) => x.worth)) : 0;
+    return { best, list: list.filter((x) => x.worth >= best - rules.maxDrop) };
   });
   const picks: (Outfit | null)[] = Array(n).fill(null);
   const usage = new Map<number, number>();
@@ -91,8 +90,8 @@ export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT): (Ou
   const pick = (day: number) => {
     let bestO: Outfit | null = null;
     let bestC = Infinity;
-    for (const o of pools[day].list) {
-      const c = cost(o, usage, pools[day].best, rules);
+    for (const { o, worth } of pools[day].list) {
+      const c = cost(o, worth, usage, pools[day].best, rules);
       if (c < bestC) {
         bestC = c;
         bestO = o;
@@ -132,7 +131,9 @@ export function rewornTops(picks: (Outfit | null)[]): number {
 
 export function planTrip(wardrobe: ClothingItem[], profile: UserProfile, days: TripDay[], options: TripOptions = { style: 'LIGHT', occasion: null }): TripPlan {
   const plan = (rules: PackingRules) => choose(days.map((d) =>
-    outfitsForWeather(wardrobe, { profile, weather: d.weather, targetFormality: options.occasion }, rules.candidates).filter(isComplete)), rules);
+    // Where shorts or sandals cost points, there have to be others to choose from.
+    outfitsForWeather(wardrobe, { profile, weather: d.weather, targetFormality: options.occasion }, clash(wardrobe, d.weather) ? Math.max(rules.candidates, PACK.candidates) : rules.candidates)
+      .filter(isComplete)), rules, days.map((d) => d.weather));
   let picks = plan(options.style === 'FRESH' ? FRESH : LIGHT);
   // Looking at more outfits takes longer, so only where the same top or dress would be worn day after day.
   if (options.style === 'LIGHT' && mostWorn(picks) > 2) picks = plan(PACK);

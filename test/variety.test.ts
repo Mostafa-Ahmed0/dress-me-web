@@ -1,7 +1,7 @@
 // Six weeks of wearing the first suggestion: the whole wardrobe should get its turn, without poor outfits.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as engine from '../src/engine/engine';
-import { makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type WearEntry } from '../src/engine/model';
+import { makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type WearEntry, type WeatherSnapshot } from '../src/engine/model';
 import type { AppData } from '../src/ui/store';
 
 const C = { white: 0xfff4f4f0, navy: 0xff1f2a44, grey: 0xff8a8d91, black: 0xff1c1c1e, olive: 0xff5b6236, tan: 0xffb99b6b, blue: 0xff8fb0d6, red: 0xff8c2f39 };
@@ -32,7 +32,7 @@ describe('wearing the first suggestion every day', () => {
     for (let d = 0; d < days; d++) {
       vi.setSystemTime(new Date(2027, 4, 1 + d, 9));
       const data = { items, owned: items, wears, ratings: [], saved: [] } as unknown as AppData;
-      const list = async () => ui.rank(await ui.pool(data, items, (from, n) => engine.outfitsForWeather(from, ctx, n)), data, null);
+      const list = async () => ui.rank(await ui.pool(data, items, (from, n) => engine.outfitsForWeather(from, ctx, n), ctx.weather), data, null, ctx.weather);
       const first = (await list())[0];
       lost += engine.outfitsForWeather(items, ctx, 1)[0].score.total - first.score.total;
       keys.push(outfitKey(first));
@@ -69,4 +69,25 @@ describe('wearing the first suggestion every day', () => {
     expect(r.outfits).toBeGreaterThanOrEqual(10);
     expect(r.lost).toBeLessThan(6);
   }, 30_000);
+
+  it('hardly ever shows bare legs or feet on a cool day if there is something else, and does on a warm one', async () => {
+    const kinds: Category[] = ['T_SHIRT', 'T_SHIRT', 'T_SHIRT', 'SHIRT', 'SHIRT', 'SWEATER', 'HOODIE', 'LIGHT_JACKET', 'SHORTS', 'SHORTS', 'CHINOS', 'JEANS', 'SANDALS', 'SNEAKERS', 'BOOTS'];
+    const items = kinds.map((category, i) => newItem({ id: i + 1, category, colors: [{ argb: Object.values(C)[i % 8] | 0, proportion: 1 }] }));
+    const bareDays = async (t: number) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const sky = { ...weather, temperatureC: t, feelsLikeC: t } as WeatherSnapshot;
+      const wears: WearEntry[] = [];
+      for (let d = 0; d < 14; d++) {
+        vi.setSystemTime(new Date(2027, 4, 1 + d, 9));
+        const data = { items, owned: items, wears, ratings: [], saved: [] } as unknown as AppData;
+        const first = ui.rank(await ui.pool(data, items, (from, n) => engine.outfitsForWeather(from, { ...ctx, weather: sky }, n), sky), data, null, sky)[0];
+        wears.push({ id: d + 1, date: wear.localDay(), itemIds: first.items.map((i) => i.id), createdAt: d });
+      }
+      vi.useRealTimers();
+      return wears.filter((w) => w.itemIds.some((id) => ['SHORTS', 'SANDALS'].includes(kinds[id - 1]))).length;
+    };
+    expect(await bareDays(16)).toBeLessThanOrEqual(1);
+    expect(await bareDays(18)).toBeLessThanOrEqual(4);
+    expect(await bareDays(25)).toBeGreaterThanOrEqual(6);
+  });
 });

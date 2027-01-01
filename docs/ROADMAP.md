@@ -97,6 +97,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   or for several under "Change". `data.items` is what is in use, `data.owned` also what is put away. Before, the only way was to delete them and lose what was worn.
 - **The filter in use stays in sight** (`FilterRow`), also after coming back; a search lists what is put away last.
 - **What's missing says what it is worth:** each suggestion counts the good outfits it would add, instead of "Medium priority" on all of them.
+- **Shorts and sandals on cool days** lose their place below 20 °C, more with each degree (`src/engine/clash.ts`; scores unchanged): at 16 to 18 °C every second day had bare legs,
+  because a hoodie made up for them in the score. In My week, winter coats over shorts do too now, as on Today and on trips.
 - **"Wear this" says what it is for** the first three times (asked by the user).
 
 ## Next
