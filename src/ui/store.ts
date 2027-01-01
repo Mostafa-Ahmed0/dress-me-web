@@ -96,6 +96,8 @@ const urlCache = new Map<string, Promise<string | null>>();
 const loadedUrls = new Map<string, string>();
 /** Ids of the cut-outs there are; loaded with the rest of the data. */
 let cutouts = new Set<string>();
+/** When all photos were replaced at once, and someone asks before the screens have loaded them. */
+export const refreshCutouts = async () => void (cutouts = await allCutouts());
 export const hasCutout = (imageId: string) => cutouts.has(cutoutId(imageId));
 
 /** The picture to show for an item at [place], once that comes near: without its background if the user chose that. */

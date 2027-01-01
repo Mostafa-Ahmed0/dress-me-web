@@ -1628,11 +1628,15 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 740, height: 340 }, serviceWorkers: 'block' });
     const phone = await context.newPage();
     await mockOpenMeteo(phone);
-    await phone.goto('./#/profile');
-    await phone.getByTestId('import-input').setInputFiles(fileURLToPath(new URL('../test-results/backup.json', import.meta.url)));
+    await phone.goto('./');
+    // On a new phone the first screen says how the clothes come back, and their backgrounds go by themselves.
+    await phone.getByRole('button', { name: 'I already have a wardrobe' }).click();
+    const back = phone.getByRole('dialog', { name: 'Get your clothes back' });
+    await expect(back.getByRole('button', { name: 'Choose backup file' })).toBeVisible();
+    await back.getByTestId('restore-input').setInputFiles(fileURLToPath(new URL('../test-results/backup.json', import.meta.url)));
     await expect(phone.getByText(/Backup restored: 6 items/)).toBeVisible();
+    await expect(back).toHaveCount(0);
     await phone.goto('./#/wardrobe');
-    await phone.getByRole('button', { name: 'Remove backgrounds' }).click();
     await expect(phone.locator('.grid .cutout img').first()).toBeVisible({ timeout: 60_000 });
     await phone.reload();
     await expect(phone.locator('.grid .cutout')).toHaveCount(6, { timeout: 60_000 });

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { estimateUndertone, nameOf } from '../../engine/analyzer';
 import { UNDERTONES, UNDERTONE_NAME, UNIT_SYMBOL, type NamedColor, type TemperatureUnit, type Undertone, type UserProfile } from '../../engine/model';
-import { importBackup } from '../../data/backup';
-import { markKept, saveBackupFile } from '../keep';
+import { saveBackupFile } from '../keep';
+import { restoreBackup } from '../restore';
 import { DEVICE_FULL, requestPersistence } from '../../data/db';
 import { canCutOut } from '../../image/cutoutClient';
 import { photoPixels } from '../../image/photo';
@@ -469,15 +469,8 @@ function DataCard({ count }: { count: number }) {
   const doImport = async (f: File) => {
     setPending(null);
     setBusy('import');
-    try {
-      const n = await importBackup(f);
-      markKept(); // the file is still there
-      toast(`Backup restored: ${n} item${n === 1 ? '' : 's'}.`);
-    } catch (e) {
-      toast((e as Error).message || "Couldn't import the backup.");
-    } finally {
-      setBusy(null);
-    }
+    toast(await restoreBackup(f));
+    setBusy(null);
   };
   return (
     <Section title="Your data" subtitle={acct.user ? `Stored in ${here()} and synced to your account.` : inApp() ? 'Everything is stored only in this app on this phone. Uninstalling the app deletes it.' : 'Everything is stored only in this browser on this device. Clearing site data or uninstalling the browser deletes it.'}>

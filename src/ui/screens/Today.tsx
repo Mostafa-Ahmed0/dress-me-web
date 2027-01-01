@@ -17,6 +17,8 @@ import {
 import { engine } from '../../worker/client';
 import { JustAdded } from './JustAdded';
 import { Chip, FilterRow, Icon, InfoCard, InstallCard, Loading, OutfitStage, Sheet, Skeleton, TopBar } from '../components';
+import { restoreBackup } from '../restore';
+import { accountsConfigured, useAccount } from '../../sync/account';
 import { freshness, stillNeeded, temperature } from '../format';
 import { roomColour, useTint } from '../motion';
 import { go, toast, updateProfile, useAsync, type AppData } from '../store';
@@ -450,6 +452,8 @@ function Carousel({ label, start, tints, children }: { label: string; start: str
 
 /** What to do first, for a new user. Finished steps are ticked. */
 function FirstSteps({ data, hasWeather, onWeather }: { data: AppData; hasWeather: boolean; onWeather: () => void }) {
+  const [bringing, setBringing] = useState(false);
+  const close = useCallback(() => setBringing(false), []);
   const steps: [string, string, boolean, () => void][] = [
     ['Photograph some clothes', 'A top, a bottom and shoes make a first outfit', false, () => go('add')],
     ['Set your colours', 'Your skin tone and favourites', data.profile.onboardingComplete, () => go('profile')],
@@ -476,7 +480,40 @@ function FirstSteps({ data, hasWeather, onWeather }: { data: AppData; hasWeather
         ))}
       </ol>
       <button className="btn filled full" onClick={() => go('add')}><Icon name="camera" size={20} /> Add your first item</button>
+      <button className="btn text full" onClick={() => setBringing(true)}>I already have a wardrobe</button>
+      {bringing && <BringBack onClose={close} />}
     </section>
+  );
+}
+
+/** For a new phone, or after the app was deleted: the clothes are in the account or in a backup file. */
+function BringBack({ onClose }: { onClose: () => void }) {
+  const signedIn = useAccount().user != null;
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const restore = async (file: File) => {
+    setBusy(true);
+    toast(await restoreBackup(file)); // with clothes, this screen makes way for the outfits
+    setBusy(false);
+    onClose();
+  };
+  return (
+    <Sheet title="Get your clothes back" onClose={onClose}>
+      {accountsConfigured && (signedIn
+        ? <p className="body-m muted">You're signed in, and clothes in your account appear here by themselves. If nothing comes, sign in with the account you used before.</p>
+        : (
+          <div className="col gap8">
+            <p className="body-m muted">If you had an account, sign in and everything comes back.</p>
+            <button className="btn filled full" onClick={() => go('account')}><Icon name="account" size={20} /> Sign in</button>
+          </div>
+        ))}
+      <div className="col gap8">
+        <p className="body-m muted">If you saved a backup, choose the file. Its name begins with “wardrobe-match-backup”.</p>
+        <button className="btn tonal full" onClick={() => input.current?.click()} disabled={busy}><Icon name="upload" size={20} /> {busy ? 'Restoring…' : 'Choose backup file'}</button>
+        <input ref={input} type="file" accept="application/json,.json" hidden data-testid="restore-input"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void restore(f); }} />
+      </div>
+    </Sheet>
   );
 }
 
