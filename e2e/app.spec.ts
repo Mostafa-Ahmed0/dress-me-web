@@ -898,6 +898,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByText('Not worn yet')).toBeVisible();
     await nav(page, 'Wardrobe');
     await expect(count).toHaveText(`${before + 1} items`);
+    // Wished for once more, it says that there is one.
+    await page.evaluate(() => { location.hash = '#/add/wish'; });
+    await page.getByTestId('gallery-input').setInputFiles(QA('07_burgundy_jumper_wood.png'));
+    await page.getByRole('button', { name: 'Top', exact: true }).click();
+    await page.getByRole('button', { name: /^Jumper/ }).click();
+    await page.getByRole('button', { name: 'Save to wish list' }).click();
+    await expect(page.getByRole('region', { name: 'You have one like it' }).getByRole('button')).toHaveCount(1);
+    await shot(page, '46_have_one');
+    await page.getByRole('button', { name: 'Delete item' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /jumper/i }).first().click();
     await page.getByRole('button', { name: 'Delete item' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();

@@ -8,6 +8,7 @@ import { engine } from '../../worker/client';
 import { localDay, relativeDay, toggleWornToday, wearStats, wornOn } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
 import { warmthLabel, titleOf } from '../format';
+import { alike, alikeText } from '../like';
 import { clearByItself, keepPhotos, useClearing } from '../clear';
 import { useTint } from '../motion';
 import { costPerWear, parsePrice, showMoney } from '../worth';
@@ -114,6 +115,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               <h1 className="item-name">{titleOf(item)}</h1>
               <p className="muted item-worn">{item.wanted ? 'On your wish list' : worn ? `Worn ${worn.count === 1 ? 'once' : `${worn.count} times`}, last ${relativeDay(worn.last)}` : 'Not worn yet'}</p>
             </div>
+            {item.wanted && <Alike item={item} data={data} />}
             {item.wanted && <Worth item={item} data={data} />}
             <ShopPicture key={item.imageId} item={item} />
             <GoesWith item={item} data={data} />
@@ -215,6 +217,18 @@ function Worth({ item, data }: { item: ClothingItem; data: AppData }) {
   const added = useWorth([item], data).get(item.id);
   const text = added && worthText(added);
   return text ? <p className="card tonal title-s" data-testid="worth">{text}</p> : null;
+}
+
+/** What the user has already that is much like it: worth knowing before buying. */
+function Alike({ item, data }: { item: ClothingItem; data: AppData }) {
+  const found = alike(item, data.items);
+  if (!found.length) return null;
+  return (
+    <section aria-labelledby="alike-h">
+      <h2 id="alike-h" className="title-m">{alikeText(found.length)}</h2>
+      <div className="shelf scroll-x">{found.map((i) => <ItemThumb key={i.id} item={i} />)}</div>
+    </section>
+  );
 }
 
 /** What the app would wear with it, one of a kind each, best first. */

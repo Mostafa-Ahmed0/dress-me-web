@@ -83,6 +83,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   different outfits, even from 150 pieces. Clothes now rest for up to two weeks, and a second search goes without those worn lately: 17 outfits from 15 pieces, for under 3 points of score a day.
   The clothes of a day cost extra for a week (`repeatPenalty`), or a small wardrobe had one outfit six days running (found by using the app for seven days with real photos).
 - **Wear today** on the page of a piece logs it by itself, without an outfit (Indyx users miss that).
+- **Before buying**, a wish says what the wardrobe has already that is much like it: same kind, pattern and nearly the same colour (`src/ui/like.ts`).
 
 ## Next
 

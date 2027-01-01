@@ -6,6 +6,7 @@ import { compareWhatIf, type WhatIf } from '../../engine/whatif';
 import { engine } from '../../worker/client';
 import { EmptyState, Icon, Loading, Photo, TopBar } from '../components';
 import { titleOf } from '../format';
+import { alike, alikeText } from '../like';
 import { back, go, type AppData } from '../store';
 import { showMoney } from '../worth';
 
@@ -61,7 +62,7 @@ export function WishesScreen({ data }: { data: AppData }) {
                       <Photo imageId={i.imageId} alt="" className="mini-thumb" />
                       <span className="grow col">
                         <span className="title-s">{titleOf(i)}</span>{' '}
-                        <span className="body-s muted">{w && worthText(w)}</span>
+                        <span className="body-s muted">{[alikeText(alike(i, data.items).length), w && worthText(w)].filter(Boolean).join('. ')}</span>
                       </span>{' '}
                       {i.price ? <span className="label-l muted">{showMoney(i.price)}</span> : null}
                     </button>
