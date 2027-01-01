@@ -1,6 +1,6 @@
 // Planning a week: variety between days, choices that stay, and what the user turned down.
 import { describe, expect, it } from 'vitest';
-import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
+import { UNSCORED, emptyProfile, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
 import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
 import { applyWeek, encodeWeek, laterDays, loadWeek, onlyMine, planDay, saveWeek, unplanDay } from '../src/data/week';
 
@@ -31,6 +31,13 @@ describe('a day at a glance', () => {
     const days = { [dates[0]]: { itemIds: [t1.id, b1.id, shoes.id] }, [dates[1]]: { itemIds: [t2.id, b2.id, shoes.id, 999] } };
     const wears = [{ id: 1, date: dates[0], itemIds: [t3.id, b2.id, shoes.id], createdAt: 0 }, { id: 2, date: dates[2], itemIds: [t1.id, b2.id, shoes.id], createdAt: 0 }];
     expect(dates.map((d) => onDay(d, days, wears, items).map((i) => i.id))).toEqual([[t3.id, b2.id, shoes.id], [], [t1.id, b2.id, shoes.id], []]);
+  });
+  it('bears with two pieces for the legs, logged for one day or saved before one of them was called something else', async () => {
+    const wears = [{ id: 1, date: dates[0], itemIds: [t1.id, b1.id, b2.id, shoes.id], createdAt: 0 }];
+    expect(wornOutfit(wears, items, dates[0])).toHaveLength(4);
+    const both = makeOutfit([t1, b1, b2, shoes]);
+    const engine = await import('../src/engine/engine');
+    expect(engine.scoreOutfit(both, { profile: emptyProfile(), weather: null, targetFormality: null }).total).toBeGreaterThan(0);
   });
   it('shows what was worn even if a piece was put away since, but plans nothing with it', () => {
     const planned = { [dates[1]]: { itemIds: [t1.id, b1.id, shoes.id] } };

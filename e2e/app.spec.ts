@@ -968,7 +968,8 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await days.nth(4).getByRole('button', { name: 'Choose myself' }).click();
     const sheet = page.getByRole('dialog', { name: /^What will you wear on \w+\?$/ });
     await expect(sheet.getByRole('button', { name: 'Pick at least 2 pieces' })).toBeDisabled();
-    for (const name of ['White shirt', 'Jeans', 'Dress shoes']) await sheet.locator('.pick-grid').getByRole('button', { name }).click();
+    // One pair of trousers at a time: the second takes the place of the first.
+    for (const name of ['White shirt', 'Chinos', 'Jeans', 'Dress shoes']) await sheet.locator('.pick-grid').getByRole('button', { name }).click();
     await shot(page, '51_choose_day');
     await sheet.getByRole('button', { name: 'Plan these 3 pieces' }).click();
     const fifth = days.nth(4).locator('.outfit-card');

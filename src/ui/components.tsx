@@ -9,6 +9,7 @@ import { go, hasCutout, toast, usePictureUrl } from './store';
 import { FILLED, LINES } from './icons';
 import { layOut, outfitName } from './lay';
 import { shareOutfit } from './collage';
+import { pickPiece } from './pick';
 import { calm } from './motion';
 import { isJustWorn } from './wear';
 import { install, useInstall } from './keep';
@@ -238,6 +239,7 @@ export function PickGrid({ items, picked, onPick }: { items: ClothingItem[]; pic
 }
 
 /** Asks for the pieces of an outfit: one by one, or a saved outfit at once. At [least] so many; [action] is the button's text for so many. */
+/** [least]: from two pieces on it is an outfit to put together, with one piece of each kind; otherwise anything goes. */
 export function PickOutfit({ items, saved, title, least = 1, action, onClose, onPick }: {
   items: ClothingItem[]; saved: SavedOutfit[]; title: string; least?: number; action: (n: number) => string; onClose: () => void; onPick: (ids: number[]) => void;
 }) {
@@ -259,7 +261,7 @@ export function PickOutfit({ items, saved, title, least = 1, action, onClose, on
         </div>
       )}
       <h3 className="title-s">Your clothes</h3>
-      <PickGrid items={items} picked={picked} onPick={(i) => setPicked(picked.includes(i.id) ? picked.filter((x) => x !== i.id) : [...picked, i.id])} />
+      <PickGrid items={items} picked={picked} onPick={(i) => setPicked(least > 1 ? pickPiece(picked, i, items) : picked.includes(i.id) ? picked.filter((x) => x !== i.id) : [...picked, i.id])} />
       <div className="sheet-actions">
         <button className="btn filled wide" disabled={picked.length < least} onClick={() => onPick(picked)}>{action(picked.length)}</button>
       </div>

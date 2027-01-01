@@ -314,12 +314,8 @@ export interface Outfit {
   anchorItemId: number | null;
 }
 
+/** What the app suggests has one piece of each kind; what the user wore or saved may have two, such as jeans and then shorts. */
 export function makeOutfit(items: ClothingItem[], score: OutfitScore = UNSCORED, anchorItemId: number | null = null): Outfit {
-  const counts = new Map<Slot, number>();
-  for (const i of items) counts.set(itemSlot(i), (counts.get(itemSlot(i)) ?? 0) + 1);
-  for (const [slot, n] of counts) {
-    if (slot !== 'ACCESSORY' && n > 1) throw new Error(`Outfit has ${n} items in slot ${slot}; max 1`);
-  }
   return { items, score, anchorItemId };
 }
 
