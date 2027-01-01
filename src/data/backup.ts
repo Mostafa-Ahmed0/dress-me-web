@@ -6,6 +6,7 @@ import {
 import { nextEditTime } from './clock';
 import { isPrice } from '../sync/format';
 import { SYNC_TABLES, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
+import { applyWeek, encodeWeek, type WeekData } from './week';
 
 export const BACKUP_FORMAT = 'wardrobe-match-backup';
 
@@ -21,6 +22,8 @@ export interface Backup {
   wears?: WearEntry[];
   /** Thumbs; missing in backups made before they existed. */
   ratings?: Rating[];
+  /** What the user chose for the week; missing in older backups. */
+  week?: WeekData;
 }
 
 function blobToDataUrl(b: Blob): Promise<string> {
@@ -58,6 +61,7 @@ export async function exportBackup(): Promise<Blob> {
     outfits: await allSavedOutfits(),
     wears: await allWears(),
     ratings: await allRatings(),
+    week: encodeWeek((id) => items.find((i) => i.id === id)?.uid),
   };
   return new Blob([JSON.stringify(backup)], { type: 'application/json' });
 }
@@ -197,6 +201,10 @@ export async function importBackup(file: Blob): Promise<number> {
     throw new Error((e as Error)?.name === 'QuotaExceededError' ? "There isn't enough space on this device for the backup. Nothing was changed." : DAMAGED);
   }
   writeJsonValue(WEEK_KEY, null); // the numbers in the plan may now belong to other items
+  if (data.week) {
+    const ids = new Map(data.items.map((i) => [i.uid, i.id]));
+    applyWeek(data.week, (uid) => (uid ? ids.get(uid) : undefined));
+  }
   if (data.profile) saveProfile(repairProfile(data.profile));
   notify();
   return data.items.length;

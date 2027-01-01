@@ -8,8 +8,20 @@ const mem = new Map<string, string>();
   setItem: (k: string, v: string) => void mem.set(k, String(v)),
   removeItem: (k: string) => void mem.delete(k),
 };
+// Node has no FileReader; the export only asks it for data URLs.
+(globalThis as { FileReader?: unknown }).FileReader = class {
+  result = '';
+  onload = () => undefined;
+  readAsDataURL(b: Blob) {
+    void b.arrayBuffer().then((a) => {
+      this.result = `data:${b.type};base64,${Buffer.from(a).toString('base64')}`;
+      this.onload();
+    });
+  }
+};
 
-import { BACKUP_FORMAT, backupFileName, importBackup } from '../src/data/backup';
+import { BACKUP_FORMAT, backupFileName, exportBackup, importBackup } from '../src/data/backup';
+import { loadWeek, saveWeek } from '../src/data/week';
 import { addItem, allItems, allSavedOutfits, allWears, clearAll, clearProfile, loadProfile } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 
@@ -72,6 +84,24 @@ describe('importing a backup', () => {
     await expect(importBackup(file({ items: twice }))).rejects.toThrow('Nothing was changed');
     await expect(importBackup(file({ items: [tee()], images: { a: 'not a photo' } }))).rejects.toThrow('Nothing was changed');
     expect((await allItems()).map((i) => i.category)).toEqual(['JEANS']);
+  });
+
+  it('brings back the outfits and occasions chosen for the week', async () => {
+    const top = await addItem(newItem({ category: 'T_SHIRT' }), new Blob(['x']));
+    const jeans = await addItem(newItem({ category: 'JEANS' }), new Blob(['x']));
+    saveWeek({ days: { '2027-01-06': { itemIds: [top, jeans], skipped: [], mine: true }, '2027-01-07': { itemIds: [top], skipped: [] } }, occasions: { 5: 'FORMAL' } }, '2027-01-01');
+    const backup = await exportBackup();
+    await clearAll();
+    clearProfile();
+    await importBackup(backup);
+    const ids = (await allItems()).sort((a, b) => (a.category === 'T_SHIRT' ? -1 : b.category === 'T_SHIRT' ? 1 : 0)).map((i) => i.id);
+    expect(loadWeek()).toMatchObject({ days: { '2027-01-06': { itemIds: ids, mine: true } }, occasions: { 5: 'FORMAL' } });
+    expect(Object.keys(loadWeek().days)).toEqual(['2027-01-06']);
+    // Backups made before this, or with a damaged plan, still come in.
+    await importBackup(file({ items: [tee()], week: { days: { '2027-01-06': [null], x: 3 }, occasions: 'no' } }));
+    expect(loadWeek()).toEqual({ days: {}, occasions: {} });
+    await importBackup(file({ items: [tee()] }));
+    expect(loadWeek()).toEqual({ days: {}, occasions: {} });
   });
 
   it('names the file after the local day', () => {

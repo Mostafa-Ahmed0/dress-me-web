@@ -88,7 +88,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   (`moveIn` in `src/ui/motion.ts`). This was the "freeze" of the Safari tests on GitHub. Chrome gives the memory back.
 - **The background model rests:** its worker ends half a minute after the last photo, which gives back 250 MB (`src/image/cutoutClient.ts`).
 - **The week on the Plan tab** shows today's worn outfit too, and the pieces that tell the days apart instead of the coat they share (`atAGlance` in `src/ui/week.ts`).
-- **Choose myself** in My week puts an own or saved outfit on a day; planning again leaves it. These choices and the weekday occasions sync with the profile (`src/data/week.ts`); what the app planned by itself stays on each device.
+- **Choose myself** in My week puts an own or saved outfit on a day; planning again leaves it. These choices and the weekday occasions sync with the profile (`src/data/week.ts`); what the app planned by itself stays on each device. Backups hold them too (`week`).
 - **Saved outfits** are a gallery, two in a row; a tap opens one with its score and buttons (twelve of them were eight screens long).
 - **When the forecast turns**, My week plans only the days it no longer suits again, with one button at the top.
 - **A note on a piece** (`src/ui/note.ts`): brand, size, a link to the shop or own words; the search finds them (asked for in Whering's reviews). Syncs; devices that do not know notes do not lose them.

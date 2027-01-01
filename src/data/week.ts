@@ -40,8 +40,9 @@ export function saveWeek(w: StoredWeek, today: string) {
 
 export function encodeWeek(uidOf: (id: number) => string | undefined): WeekData {
   const w = loadWeek();
-  const days = Object.entries(onlyMine(w.days)).map(([d, p]) => [d, p.itemIds.map(uidOf).filter((u) => u != null)] as const);
-  return { days: Object.fromEntries(days.filter(([, uids]) => uids.length)), occasions: w.occasions };
+  const days = Object.entries(onlyMine(w.days)).map(([d, p]) => [d, p.itemIds.map(uidOf)] as const);
+  // Without one of its pieces (just deleted) it is not the outfit that was chosen.
+  return { days: Object.fromEntries(days.filter(([, uids]) => uids.length && uids.every((u) => u != null))) as WeekData['days'], occasions: w.occasions };
 }
 
 /** Takes over what was chosen on another device. What the app planned here stays, unless the day or its occasion changed. */

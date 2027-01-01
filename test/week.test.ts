@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
 import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
-import { onlyMine } from '../src/data/week';
+import { encodeWeek, onlyMine } from '../src/data/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
@@ -92,5 +92,13 @@ describe('planning a week', () => {
   it('repeats when there is only one outfit, and leaves a day empty without any', () => {
     const only = outfit(90, t1, b1);
     expect(plan([day(0, { candidates: [only] }), day(1, { candidates: [only] }), day(2, { candidates: [] })])).toEqual([only, only, null]);
+  });
+});
+
+describe('what the account gets of the week', () => {
+  it('leaves out a day whose outfit lost a piece, not just the piece', () => {
+    const stored = JSON.stringify({ days: { '2027-01-06': { itemIds: [1, 2], skipped: [], mine: true }, '2027-01-07': { itemIds: [1], skipped: [], mine: true } }, occasions: {} });
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => stored, setItem: () => undefined, removeItem: () => undefined };
+    expect(encodeWeek((id) => (id === 1 ? 'a' : undefined)).days).toEqual({ '2027-01-07': ['a'] });
   });
 });
