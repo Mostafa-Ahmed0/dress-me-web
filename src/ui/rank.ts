@@ -1,5 +1,6 @@
-// The order in which outfits are suggested: the engine's score, less for clothes worn in the last days, and the
-// user's own taste.
+// The order in which outfits are suggested: the engine's score, less for clothes worn in the last days or that
+// do not go together, and the user's own taste.
+import { clash } from '../engine/clash';
 import type { Formality, Outfit } from '../engine/model';
 import { rateOutfit } from '../data/db';
 import { toast, type AppData } from './store';
@@ -8,16 +9,16 @@ import { seasonAt, seasonPenalty } from './season';
 import { localDay, preferFresh, recencyPenalty, wearStats } from './wear';
 
 const SHOWN = 10;
-/** With thumbs given or the season to go by, more outfits are fetched, so that good ones can move up and others drop off. */
-export const poolSize = (data: AppData, seasonal = false) => (data.ratings.length || seasonal ? 4 * SHOWN : SHOWN);
+/** With thumbs given, the season to go by or clothes that clash, more outfits are fetched, so that good ones can move up and others drop off. */
+export const poolSize = (data: AppData, seasonal = false) => (data.ratings.length || seasonal || clash(data.items) ? 4 * SHOWN : SHOWN);
 
 /** [seasonal]: there is no weather to go by, so the time of year counts. */
 export function rank(outfits: Outfit[], data: AppData, occasion: Formality | null, seasonal = false): Outfit[] {
   const season = seasonal ? seasonAt(new Date()) : null;
-  if (!data.ratings.length && !seasonal) return preferFresh(outfits, data.wears);
+  if (!data.ratings.length && !seasonal && !clash(data.items)) return preferFresh(outfits, data.wears);
   const stats = wearStats(data.wears);
   const today = localDay();
-  return byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + seasonPenalty(o.items, season)).slice(0, SHOWN);
+  return byTaste(outfits, data.items, data.ratings, occasion, (o) => recencyPenalty(o.items, stats, today) + seasonPenalty(o.items, season) + clash(o.items)).slice(0, SHOWN);
 }
 
 /** The thumbs of an outfit card. */

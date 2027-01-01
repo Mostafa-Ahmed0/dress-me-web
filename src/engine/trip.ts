@@ -2,6 +2,7 @@
 // engine worker. For each day it asks the engine for weather outfits, then picks one outfit per day so
 // that the suitcase stays small: a new item costs points, re-wearing a top on several days costs a few,
 // and no day may drop far below its best possible outfit.
+import { clash } from './clash';
 import { outfitsForWeather } from './engine';
 import { isComplete, itemSlot, type ClothingItem, type Formality, type Outfit, type UserProfile, type WeatherSnapshot } from './model';
 
@@ -57,8 +58,11 @@ export interface TripOptions {
 const REWEAR_SLOTS = new Set(['TOP', 'ONE_PIECE']);
 const PACK_ORDER = ['OUTERWEAR', 'MID_LAYER', 'ONE_PIECE', 'TOP', 'BOTTOM', 'SHOES', 'ACCESSORY'];
 
+/** The score, less for winter and summer clothes together. */
+const worth = (o: Outfit) => o.score.total - clash(o.items);
+
 function cost(o: Outfit, packed: Map<number, number>, best: number, rewearCost: number): number {
-  let c = best - o.score.total;
+  let c = best - worth(o);
   for (const it of o.items) {
     const uses = packed.get(it.id) ?? 0;
     if (uses === 0) c += NEW_ITEM_COST;
@@ -71,8 +75,8 @@ function cost(o: Outfit, packed: Map<number, number>, best: number, rewearCost: 
 export function choose(candidates: Outfit[][], rules: PackingRules = LIGHT): (Outfit | null)[] {
   const n = candidates.length;
   const pools = candidates.map((list) => {
-    const best = list[0]?.score.total ?? 0;
-    return { best, list: list.filter((o) => o.score.total >= best - rules.maxDrop) };
+    const best = list.length ? Math.max(...list.map(worth)) : 0;
+    return { best, list: list.filter((o) => worth(o) >= best - rules.maxDrop) };
   });
   const picks: (Outfit | null)[] = Array(n).fill(null);
   const usage = new Map<number, number>();
