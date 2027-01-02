@@ -7,6 +7,7 @@ import { tidy } from './ui/batch';
 import { resumeClearing } from './ui/clear';
 import { rightOlder } from './ui/colours';
 import { tellReminder } from './ui/morning';
+import { useTabSwipe } from './ui/swipe';
 import { AccountScreen } from './ui/screens/Account';
 import { AddItemScreen } from './ui/screens/AddItem';
 import { BuildScreen } from './ui/screens/Build';
@@ -136,6 +137,7 @@ export function App() {
     case 'match': screen = <MatchScreen key={id} id={id} data={data} />; tab = null; break;
     default: screen = <TodayScreen data={data} />; tab = 'today';
   }
+  useTabSwipe(tab);
 
   return (
     <div className={'app' + (tab ? ' with-nav' : '')}>

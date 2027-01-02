@@ -194,6 +194,8 @@ await step('removes the backgrounds', async () => {
     for (const name of answers) await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
   }
   await page.getByRole('button', { name: 'Save 3 items' }).click();
+  await page.getByRole('region', { name: 'Just added' }).waitFor();
+  await go('wardrobe');
   await until('backgrounds are removed', async () => (await page.locator('.grid .cutout img').count()) === 4, 180_000);
   await page.evaluate(() => scrollTo(0, 60));
   await wait(500);
@@ -227,7 +229,7 @@ await step('makes room for the keyboard', async () => {
   await until('the page is as tall as before', () => page.evaluate((t) => innerHeight === t, tall));
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
-  await until('the wardrobe', () => page.evaluate(() => location.hash === '#/wardrobe'));
+  await until('the form is closed', () => page.evaluate(() => !location.hash.startsWith('#/add')));
 });
 
 await step('gets the weather for where one is', async () => {
@@ -251,8 +253,9 @@ await step('reminds in the morning, once it is switched on', async () => {
   await tap('the phone asks for the permission', (n) => /^allow$/i.test(n.label));
   await card.getByLabel('Time').waitFor();
   await card.getByLabel('Time').fill('06:45');
-  const alarm = () => /origWhen=\S+ 06:45:00/.test(sh(`dumpsys alarm | grep -A4 ${PKG}/.Morning || true`));
-  await until('the alarm is set', alarm);
+  const alarms = () => sh('dumpsys alarm').split('\n');
+  const alarm = () => alarms().some((l, i, all) => l.includes(`Alarm{`) && l.includes(PKG) && / 06:45:00/.test(all.slice(i, i + 5).join(' ')));
+  await until('the alarm is set', alarm).catch((e) => { console.log(alarms().filter((l) => l.includes(PKG)).slice(0, 12).join('\n')); throw e; });
   await wait(500);
   picture('05_reminder');
   const today = sh('date +%Y-%m-%d').trim();

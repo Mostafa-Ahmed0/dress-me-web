@@ -6,7 +6,7 @@ import { lab } from '../engine/color';
 import { dominantColor, type ClothingItem } from '../engine/model';
 
 export type Direction = 'forward' | 'back' | 'tab';
-const TABS = ['today', 'wardrobe', 'plan', 'suggestions', 'profile'];
+export const TABS = ['today', 'wardrobe', 'plan', 'suggestions', 'profile'];
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -39,18 +39,28 @@ const garment = (route: string, other: string) => {
  * transition: over 100 MB a screen, until it ends the page (measured on GitHub: 0.4 GB, and 7.5 GB after 60 screens).
  */
 const keepsPictures = () => navigator.vendor?.startsWith('Apple');
-const SPRING = 'cubic-bezier(.32, .72, 0, 1)'; // --spring in styles.css
+export const SPRING = 'cubic-bezier(.32, .72, 0, 1)'; // --spring in styles.css
 /** The content of the new screen moves in, without a picture of the old one. */
 function moveIn(direction: Direction) {
   const x = direction === 'forward' ? 24 : direction === 'back' ? -24 : 0;
   document.querySelector('main')?.animate([{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: 'none' }], { duration: x ? 300 : 200, easing: SPRING });
 }
 
+/** After a swipe between the tabs, the next screen comes from that side (1: the right). */
+let side = 0;
+export const slideIn = (from: number) => { side = from; };
+
 /** Shows the next screen with [update]. */
 export function showScreen(from: string, to: string, back: boolean, update: () => void) {
   const native = shownByBrowser;
   shownByBrowser = false;
   const tapped = navigator.userActivation?.hasBeenActive ?? true; // not e.g. while opening from an email link
+  const swiped = side;
+  side = 0;
+  if (swiped) {
+    flushSync(update);
+    return void document.querySelector('.screen')?.animate([{ opacity: 0, transform: `translateX(${swiped * 60}%)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: SPRING });
+  }
   if (from === to || native || !tapped || document.visibilityState !== 'visible' || calm()) return update();
   if (keepsPictures()) {
     flushSync(update);

@@ -927,6 +927,60 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(mine).toHaveCount(0);
   });
 
+  test('a swipe sideways changes the tab, where nothing else takes it', async ({ browserName }) => {
+    test.skip(browserName !== 'chromium', 'only there a real finger can be played');
+    const cdp = await page.context().newCDPSession(page);
+    const bar = (await page.locator('.bottom-nav').boundingBox())!.y;
+    const finger = async (from: [number, number], to: [number, number], rest = 0) => {
+      const at = (type: string, [x, y]: [number, number]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await at('touchStart', from);
+      for (let i = 1; i <= 8; i++) {
+        await at('touchMove', [from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]);
+        await page.waitForTimeout(16);
+      }
+      expect((await page.locator('.bottom-nav').boundingBox())!.y, 'the bar stays where it is').toBeCloseTo(bar, 0);
+      await page.waitForTimeout(rest);
+      await at('touchEnd', to);
+      await page.waitForTimeout(500);
+    };
+    const on = (tab: string) => expect(page.locator('.bottom-nav a.active')).toHaveText(tab);
+    await nav(page, 'Plan');
+    await page.waitForTimeout(600); // the screen has come in
+    await finger([300, 400], [60, 410]);
+    await on('Ideas');
+    await finger([300, 400], [60, 410]);
+    await on('Profile');
+    await finger([300, 400], [60, 410]); // the last one
+    await on('Profile');
+    await finger([60, 400], [300, 410]);
+    await finger([60, 400], [300, 410]);
+    await finger([60, 400], [300, 410]);
+    await on('Wardrobe');
+    await finger([250, 400], [200, 405], 300); // thought better of it
+    await on('Wardrobe');
+    await expect.poll(() => page.locator('.screen').evaluate((e) => getComputedStyle(e).transform)).toBe('none');
+    await expect(page.locator('.bottom-nav')).not.toHaveClass(/follows/);
+    await finger([250, 600], [200, 300]); // scrolls
+    await on('Wardrobe');
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await page.evaluate(() => scrollTo(0, 0));
+    const chips = (await page.locator('main .scroll-x').first().boundingBox())!;
+    await finger([300, chips.y + chips.height / 2], [100, chips.y + chips.height / 2]); // the row of kinds scrolls itself
+    await on('Wardrobe');
+    // On Today the outfits come first; past the last one it is the next tab.
+    await nav(page, 'Today');
+    await page.waitForTimeout(600);
+    const n = await page.locator('.carousel .outfit-card').count();
+    const y = (await page.locator('.carousel').boundingBox())!.y + 80;
+    for (let i = 2; i <= n; i++) {
+      await finger([300, y], [60, y]);
+      await expect(page.getByText(`${i} of ${n}`, { exact: true })).toBeVisible();
+    }
+    await on('Today');
+    await finger([300, y], [60, y]);
+    await on('Wardrobe');
+  });
+
   test('shares an outfit as one picture', async () => {
     await nav(page, 'Today');
     const { sheet: card, close } = await details(page);

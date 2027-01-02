@@ -133,9 +133,9 @@ a { color: var(--accent); }
 .scroll-x::-webkit-scrollbar { display: none; }
 .section-gap { margin-top: 12px; }
 
-.app { min-height: 100dvh; padding-left: var(--safe-left); padding-right: var(--safe-right); }
+.app { min-height: 100dvh; overflow-x: clip; /* a screen that is swiped must not make the page wider */ padding-left: var(--safe-left); padding-right: var(--safe-right); }
 .screen { max-width: 720px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
-.with-nav .screen { padding-bottom: var(--nav-h); }
+.with-nav .screen { padding-bottom: var(--nav-h); touch-action: pan-y pinch-zoom; } /* sideways is for changing the tab (swipe.ts) */
 .topbar { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: calc(var(--safe-top) + 8px) 8px 0 20px; }
 .topbar-title { flex: 1; min-width: 0; }
 .topbar h1 { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -.026em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -176,6 +176,7 @@ a { color: var(--accent); }
   content: ''; position: absolute; inset: 6px auto 6px 6px; width: calc((100% - 12px) / 5); border-radius: 26px;
   background: color-mix(in srgb, var(--ink) 8%, transparent); transform: translateX(calc(var(--at) * 100%)); transition: transform .45s var(--spring);
 }
+.bottom-nav.follows::before { transition: none; }
 .bottom-nav a { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 26px; color: var(--ink); text-decoration: none; transition: scale .3s var(--spring); }
 .bottom-nav a:active { scale: .92; }
 .nav-label { font-size: 11px; line-height: 13px; font-weight: 500; letter-spacing: 0; white-space: nowrap; max-width: calc(100% + 18px); overflow: hidden; text-overflow: ellipsis; }
