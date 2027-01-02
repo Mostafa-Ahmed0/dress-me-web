@@ -19,6 +19,7 @@ import { useWorth, worthText } from './Wishes';
 import { backToPhoto, allowWhole, drawOne, drawShopPictures, forgetShopPicture, setShopOn, shopMark, shopOn, useDrawing, whatIsSent, type Sent } from '../shop';
 import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, type ItemDraft } from '../draft';
+import { TouchUp } from './TouchUp';
 import { ReviewForm, colourAt } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
@@ -187,6 +188,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
             </section>
             <div className="actions">
               <CutOutButton key={item.imageId} imageId={item.imageId} />
+              <TouchUpButton key={`touch-${item.imageId}`} item={item} />
               <UndoShopPicture key={`shop-${item.imageId}`} item={item} />
               <ChangePhotoButton id={item.id} />
             </div>
@@ -416,6 +418,19 @@ export function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; 
   );
 }
 
+/** Not while its shop picture is on the way: that would take the place of what was touched up. */
+function TouchUpButton({ item }: { item: ClothingItem }) {
+  const [open, setOpen] = useState(false);
+  const drawing = useDrawing();
+  if (!hasCutout(item.imageId)) return null;
+  return (
+    <>
+      <button className="btn action" onClick={() => setOpen(true)} disabled={drawing.left > 0 && !shopMark(item)}><Icon name="edit" size={18} /> Touch up</button>
+      {open && <TouchUp imageId={item.imageId} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 function UndoShopPicture({ item }: { item: ClothingItem }) {
   const [busy, setBusy] = useState(false);
   if (!isMade(item)) return null;
@@ -426,7 +441,7 @@ function UndoShopPicture({ item }: { item: ClothingItem }) {
   };
   return (
     <button className="btn action" onClick={() => void undo()} disabled={busy}>
-      {busy ? <span className="spinner small" aria-hidden="true" /> : <Icon name="back" size={18} />} Undo shop picture
+      {busy ? <span className="spinner small" aria-hidden="true" /> : <Icon name="back" size={18} />} Undo picture changes
     </button>
   );
 }

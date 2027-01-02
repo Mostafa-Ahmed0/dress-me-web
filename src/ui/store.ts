@@ -134,10 +134,23 @@ function useNear(ref: React.RefObject<Element>, already: boolean): boolean {
 
 /** Stores or removes (null) the cut-out of an item's photo. */
 export async function changeCutout(imageId: string, cut: Blob | null) {
-  const old = urlCache.get(cutoutId(imageId));
-  urlCache.delete(cutoutId(imageId));
-  loadedUrls.delete(cutoutId(imageId));
-  await setCutout(imageId, cut);
+  const id = cutoutId(imageId);
+  const old = urlCache.get(id);
+  // Known before it is stored: a screen that looks meanwhile must not find the old one again.
+  const url = cut && URL.createObjectURL(cut);
+  const show = (p: Promise<string | null> | undefined, u: string | null | undefined) => {
+    if (p) urlCache.set(id, p); else urlCache.delete(id);
+    if (u) loadedUrls.set(id, u); else loadedUrls.delete(id);
+  };
+  const before = loadedUrls.get(id);
+  show(url ? Promise.resolve(url) : undefined, url);
+  try {
+    await setCutout(imageId, cut);
+  } catch (e) {
+    show(old, before);
+    if (url) URL.revokeObjectURL(url);
+    throw e;
+  }
   void old?.then((u) => u && setTimeout(() => URL.revokeObjectURL(u), 1000));
 }
 
@@ -169,6 +182,7 @@ export function usePhotoUrl(imageId: string | null | undefined): string | null {
   const [url, setUrl] = useState<string | null>(() => (imageId && loadedUrls.get(imageId)) || null);
   const v = useVersion();
   const retry = url == null ? v : -1; // a missing photo is looked up again after every change
+  const known = imageId ? urlCache.get(imageId) : null; // another one once its picture was changed
   useEffect(() => {
     let live = true;
     if (!imageId) {
@@ -179,7 +193,7 @@ export function usePhotoUrl(imageId: string | null | undefined): string | null {
     return () => {
       live = false;
     };
-  }, [imageId, retry]);
+  }, [imageId, retry, known]);
   return url;
 }
 

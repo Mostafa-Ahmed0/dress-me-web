@@ -212,8 +212,8 @@ test.describe.serial('Accounts and sync', () => {
 
     await go(one, 'wardrobe');
     await one.locator('.grid .thumb').first().click();
-    await expect(one.getByRole('button', { name: 'Undo shop picture' })).toBeVisible();
-    await one.getByRole('button', { name: 'Undo shop picture' }).click();
+    await expect(one.getByRole('button', { name: 'Undo picture changes' })).toBeVisible();
+    await one.getByRole('button', { name: 'Undo picture changes' }).click();
     const again = one.getByRole('button', { name: 'Make a shop picture' });
     await expect(again).toBeVisible({ timeout: 30_000 });
     await one.reload(); // is not made again behind one's back
@@ -229,7 +229,7 @@ test.describe.serial('Accounts and sync', () => {
     await expect(one.locator('.snackbar')).toContainText('No more shop pictures today');
     server.shop.answer = '08_grey_tee_light.png';
     await again.click();
-    await expect(one.getByRole('button', { name: 'Undo shop picture' })).toBeVisible({ timeout: 30_000 });
+    await expect(one.getByRole('button', { name: 'Undo picture changes' })).toBeVisible({ timeout: 30_000 });
     await go(one, 'profile');
     await on.uncheck();
     // The other device gets it too, without drawing it itself.
@@ -240,7 +240,7 @@ test.describe.serial('Accounts and sync', () => {
     expect([...server.photos.keys()].some((k) => k.endsWith('.shop'))).toBe(true);
     await go(two, 'wardrobe');
     await piece(two).click();
-    await expect(two.getByRole('button', { name: 'Undo shop picture' })).toBeVisible();
+    await expect(two.getByRole('button', { name: 'Undo picture changes' })).toBeVisible();
     await expect(two.locator('.detail-photo.cutout img')).toBeVisible();
     expect(server.shop.asked).toHaveLength(drawn);
 
@@ -256,7 +256,7 @@ test.describe.serial('Accounts and sync', () => {
     await expect(sheet.locator('img')).toBeVisible({ timeout: 30_000 });
     expect(server.shop.asked).toHaveLength(before);
     await sheet.getByRole('button', { name: 'Make it' }).click();
-    await expect(one.getByRole('button', { name: 'Undo shop picture' })).toBeVisible({ timeout: 30_000 });
+    await expect(one.getByRole('button', { name: 'Undo picture changes' })).toBeVisible({ timeout: 30_000 });
     await go(one, 'profile');
     await expect(on).toBeChecked(); // new pieces are redrawn from now on
 

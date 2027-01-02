@@ -276,6 +276,12 @@ export async function drawOne(item: ClothingItem, sent: Sent): Promise<Outcome> 
   }
   return outcome;
 }
+/** The user wiped something off the picture. It is kept as a drawn one is: on every device of the account, and never drawn over. */
+export async function keepTouchedUp(imageId: string, picture: Blob): Promise<void> {
+  await changeCutout(imageId, picture);
+  stopAsking([imageId]);
+  await setMark(imageId, 'made');
+}
 /** Back to the user's own photo, without its background if that can be done cleanly. */
 export async function backToPhoto(item: ClothingItem): Promise<void> {
   const photo = await getImage(item.imageId);

@@ -349,6 +349,50 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     })).toEqual([0, 255]);
   });
 
+  test('wipes off the picture what does not belong there', async () => {
+    await nav(page, 'Wardrobe');
+    await page.getByRole('button', { name: /^Jeans,/ }).click();
+    const picture = page.locator('main .detail-photo.cutout img');
+    await expect(picture).toBeVisible();
+    /** How much of the picture is solid, and its height by its width. */
+    const solid = () => picture.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const c = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d')!;
+      c.drawImage(img, 0, 0);
+      const { data } = c.getImageData(0, 0, img.naturalWidth, img.naturalHeight);
+      return [data.filter((v, i) => i % 4 === 3 && v > 200).length, img.naturalHeight / img.naturalWidth];
+    });
+    const [all, shape] = await solid();
+    await page.getByRole('button', { name: 'Touch up' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Touch up the picture' });
+    const save = sheet.getByRole('button', { name: 'Save' });
+    await expect(save, 'nothing to save yet').toBeDisabled();
+    await sheet.getByRole('button', { name: 'Broad' }).click(); // once the sheet has come to rest
+    const box = (await sheet.locator('canvas').boundingBox())!;
+    const wipe = async (y: number, past = 0) => {
+      await page.mouse.move(box.x + 4, box.y + y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width + past, box.y + y, { steps: 12 });
+      await page.mouse.up();
+    };
+    await wipe(box.height / 2);
+    await sheet.getByRole('button', { name: 'Undo' }).click();
+    await expect(save, 'all undone').toBeDisabled();
+    for (const y of [0.05, 0.1, 0.15, 0.2]) await wipe(box.height * y, 30); // on past the edge of the picture
+    await shot(page, '20b_touch_up');
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Keep wiping' }).click();
+    await save.click();
+    await expect(sheet).toHaveCount(0);
+    await expect.poll(async () => (await solid())[0]).toBeLessThan(all * 0.97);
+    const [left, now] = await solid();
+    expect(left, 'the rest is still there').toBeGreaterThan(all * 0.5);
+    expect(now, 'no empty space where it was').toBeLessThan(shape * 0.95);
+    await shot(page, '20c_touched_up');
+    await page.getByRole('button', { name: 'Undo picture changes' }).click();
+    await expect.poll(async () => Math.abs((await solid())[0] / all - 1), { timeout: 60_000 }).toBeLessThan(0.05);
+  });
+
   test('changes the photo of an item, and its colours if asked to', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Chinos,/ }).click();
