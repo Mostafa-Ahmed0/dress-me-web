@@ -362,8 +362,7 @@ function BackupReminder({ items }: { items: ClothingItem[] }) {
   const save = async () => {
     setBusy(true);
     try {
-      await saveBackupFile();
-      toast('Backup saved to your downloads.');
+      toast(await saveBackupFile());
     } catch {
       toast("Couldn't save the backup. Please try again.");
     }

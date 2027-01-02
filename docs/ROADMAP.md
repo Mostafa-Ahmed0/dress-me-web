@@ -155,6 +155,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Planning a day that is planned already** (`takenBy`, `firstFree` in `src/data/week.ts`) says what it replaces, and suggests the next free day; before, a second plan two weeks ahead silently took the place of the first.
 - **New versions take over by themselves** (`updateWhenIdle` in `src/ui/reload.ts`): they were loaded but waited until the app had been closed completely, as the service worker was never told to go ahead. Now they come as soon as nothing is open, typed or being photographed; the old version keeps its files until then.
 - **Saving the form of a piece changes only what was changed in it** (`Draft.onto`): opened while the background was still being removed, it put back the colours from before they were corrected, or undid what another device had changed.
+- **A backup says when photos are missing from it** (`saveBackupFile`), as on a new phone while they still arrive from the account; it said "Backup exported." all the same. Long messages stay twice as long.
 - **A new picture shows at once** (`changeCutout`, `usePhotoUrl`): one that replaced another, such as a finished shop picture, stayed hidden until one left the screen and came back. Found by the test of touching up.
 
 ## Next

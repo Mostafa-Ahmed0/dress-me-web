@@ -493,8 +493,7 @@ function DataCard({ count }: { count: number }) {
   const doExport = async () => {
     setBusy('export');
     try {
-      await saveBackupFile();
-      toast('Backup exported.');
+      toast(await saveBackupFile(acct.user != null));
     } catch {
       toast("Couldn't export the backup.");
     } finally {

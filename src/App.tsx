@@ -36,7 +36,7 @@ const TABS = [
 ] as const;
 
 const TOAST_MS = 3000;
-/** Longer when there is something to tap. */
+/** Longer when there is something to tap, or much to read. */
 const ACTION_TOAST_MS = 6000;
 
 /** A screen that fails shows a way out instead of a blank page. Changing the screen clears it. */
@@ -72,7 +72,7 @@ export function App() {
     setToastHandler((m, action) => {
       setToast({ msg: m, route: currentRoute().join('/'), action });
       clearTimeout(t);
-      t = setTimeout(() => setToast(null), action ? ACTION_TOAST_MS : TOAST_MS);
+      t = setTimeout(() => setToast(null), action || m.length > 60 ? ACTION_TOAST_MS : TOAST_MS);
     });
     return () => clearTimeout(t);
   }, []);
