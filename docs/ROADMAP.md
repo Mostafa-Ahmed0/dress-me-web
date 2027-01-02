@@ -152,6 +152,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **After a change to its picture, the page of a piece goes back up to it** (`showPicture` in `ItemDetail.tsx`): the buttons are at the other end, and one could not see what had happened. The tools for it stood 500 random strokes and 28 saves without an error.
 - **The wardrobe by most or least worn** (`filterAndSort`): what is never worn comes first, to wear it again, put it away or part with it.
 - **An edited outfit can stay beside the one it came from** ("Keep both" in `Build.tsx`): saving other pieces replaced the original, a complaint about Whering too. Taking an outfit out of the saved ones can be undone and keeps its name, also by tapping the bookmark again on Today or Match (`namesBefore` in `src/data/db.ts`).
+- **Planning a day that is planned already** (`takenBy`, `firstFree` in `src/data/week.ts`) says what it replaces, and suggests the next free day; before, a second plan two weeks ahead silently took the place of the first.
 - **A new picture shows at once** (`changeCutout`, `usePhotoUrl`): one that replaced another, such as a finished shop picture, stayed hidden until one left the screen and came back. Found by the test of touching up.
 
 ## Next

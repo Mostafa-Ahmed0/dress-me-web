@@ -1247,6 +1247,14 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const row = page.getByRole('region', { name: 'Further ahead' }).getByRole('button', { name: /Anna's wedding/ });
     await expect(row).toBeVisible();
     await shot(page, '61_further_ahead');
+    // Another plan for the same day says what it would replace.
+    await page.getByRole('button', { name: /^Plan a day further ahead/ }).click();
+    const taken = page.getByText("Already planned: Anna's wedding. An outfit chosen here replaces it.");
+    await expect(page.getByLabel('Which day?')).toHaveValue(await day(14));
+    await expect(taken).toHaveCount(0);
+    await page.getByLabel('Which day?').fill(await day(21));
+    await expect(taken).toBeVisible();
+    await page.goBack();
     await page.reload();
     await row.click();
     await expect(page.getByRole('region', { name: 'You will wear' }).locator('.outfit-card')).toHaveAttribute('data-key', key!);

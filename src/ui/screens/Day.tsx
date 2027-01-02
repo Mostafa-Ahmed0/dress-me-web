@@ -1,7 +1,7 @@
 // An outfit for a day further ahead than the forecast, such as a wedding: what it is for, and what to wear.
 import { useState } from 'react';
 import { FORMALITIES, FORMALITY_NAME, isComplete, makeOutfit, wearable, type Formality, type Outfit } from '../../engine/model';
-import { MAX_DAY_NAME, loadWeek, planDay, saveWeek, unplanDay } from '../../data/week';
+import { MAX_DAY_NAME, firstFree, loadWeek, planDay, saveWeek, takenBy, unplanDay } from '../../data/week';
 import { engine } from '../../worker/client';
 import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Segmented, Skeleton, TopBar } from '../components';
 import { stillNeeded } from '../format';
@@ -22,7 +22,7 @@ export function DayScreen({ data, given }: { data: AppData; given?: string }) {
     const w = loadWeek(), d = given && given >= today ? w.days[given] : undefined;
     return d?.mine ? [given!, d.itemIds, w.names?.[given!] ?? ''] : [null, [], ''];
   });
-  const [date, setDate] = useState(was ?? addDays(today, 14));
+  const [date, setDate] = useState(() => was ?? firstFree(loadWeek(), addDays(today, 14)));
   const [name, setName] = useState(wasCalled);
   const [occasion, setOccasion] = useState<Formality | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -51,6 +51,7 @@ export function DayScreen({ data, given }: { data: AppData; given?: string }) {
     back('plan');
   };
   const changed = was != null && (was !== date || name.trim() !== wasCalled);
+  const taken = date === was ? null : takenBy(loadWeek(), date);
 
   return (
     <div className="screen">
@@ -65,6 +66,7 @@ export function DayScreen({ data, given }: { data: AppData; given?: string }) {
                 <span className="label-l">Which day?</span>
                 <input type="date" value={date} min={first} max={last} onChange={(e) => e.target.value >= first && e.target.value <= last && setDate(e.target.value)} />
               </label>
+              <p className="body-s" role="status" hidden={taken == null}>{taken != null && `Already planned${taken && `: ${taken}`}. An outfit chosen here replaces it.`}</p>
               <label className="field">
                 <span className="label-l">What is it for? (optional)</span>
                 <input type="text" value={name} maxLength={MAX_DAY_NAME} placeholder="e.g. Anna's wedding" autoCapitalize="sentences" enterKeyHint="done" onChange={(e) => setName(e.target.value)} />

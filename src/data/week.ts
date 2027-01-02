@@ -47,6 +47,15 @@ export function unplanDay(w: StoredWeek, date: string): StoredWeek {
   const without = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([d]) => d !== date));
   return { ...w, days: without(w.days), names: without(w.names ?? {}) };
 }
+/** What the user planned a day for, '' if it has no name; null if nothing was chosen for it. */
+export const takenBy = (w: StoredWeek, date: string): string | null => (w.days[date]?.mine && w.days[date].itemIds.length ? w.names?.[date] ?? '' : null);
+/** The first day from [date] on without an outfit chosen by the user. */
+export function firstFree(w: StoredWeek, date: string): string {
+  const next = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  let free = date;
+  while (takenBy(w, free) != null) free = next(free);
+  return free;
+}
 export interface LaterDay { date: string; itemIds: number[]; name: string | null }
 /** The days planned for after the coming week, and those before that have a name. */
 export function laterDays(w: StoredWeek, today: string): LaterDay[] {

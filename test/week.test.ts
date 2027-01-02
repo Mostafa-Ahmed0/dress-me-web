@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, emptyProfile, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
 import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
-import { applyWeek, encodeWeek, laterDays, loadWeek, onlyMine, planDay, saveWeek, unplanDay } from '../src/data/week';
+import { applyWeek, encodeWeek, firstFree, laterDays, loadWeek, onlyMine, planDay, saveWeek, takenBy, unplanDay } from '../src/data/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
@@ -152,5 +152,18 @@ describe('a day further ahead', () => {
     expect(laterDays(loadWeek(), today)).toEqual([{ date: far, itemIds: [1], name: 'A wedding' }]);
     applyWeek({ days: { [far]: ['u1'] }, occasions: {}, names: { [far]: 7, x: 'y' } as never }, (u) => Number(u.slice(1)));
     expect(loadWeek().names).toEqual({});
+  });
+});
+
+describe('a day that is planned already', () => {
+  const week = planDay(planDay({ days: { '2027-03-03': { itemIds: [5], skipped: [] } }, occasions: {} } as never, '2027-03-01', [1, 2], "Anna's wedding"), '2027-03-02', [3]);
+  it('is told by its name, or as one without', () => {
+    expect(takenBy(week, '2027-03-01')).toBe("Anna's wedding");
+    expect(takenBy(week, '2027-03-02')).toBe('');
+    expect(takenBy(week, '2027-03-03')).toBeNull(); // the app's own idea: nothing is lost
+  });
+  it('is not suggested for another plan', () => {
+    expect(firstFree(week, '2027-03-01')).toBe('2027-03-03');
+    expect(firstFree(week, '2027-02-28')).toBe('2027-02-28');
   });
 });
