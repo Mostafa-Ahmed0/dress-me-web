@@ -379,7 +379,17 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await sheet.getByRole('button', { name: 'Jeans' }).click();
     await sheet.getByRole('button', { name: 'White shirt' }).click();
     await shot(page, '22_log_past_day');
-    await sheet.getByRole('button', { name: 'Log 2 pieces' }).click();
+    await sheet.getByRole('button', { name: 'Chinos' }).click();
+    await sheet.getByRole('button', { name: 'Log 3 pieces' }).click();
+    // The chinos were a mistake.
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await expect(sheet.getByRole('button', { name: 'Save 3 pieces' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Chinos' }).click();
+    await sheet.getByRole('button', { name: 'Save 2 pieces' }).click();
+    await expect(page.locator('.snackbar')).toHaveText('Changed.');
+    await page.getByRole('button', { name: 'Save outfit' }).click();
+    await expect(page.locator('.snackbar')).toHaveText('Outfit saved.');
+    await expect(page.getByRole('button', { name: 'Save outfit' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /10.*, 1 outfit$/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Most worn' })).toBeVisible();
     const numbers = page.getByRole('region', { name: /^2 of \d+ pieces worn$/ });
@@ -402,11 +412,13 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     // Under each other on a narrow phone, both begin at the same line.
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 320, height: 700 });
-    const [wash, off] = [await page.getByRole('button', { name: 'Put in the wash' }).locator('svg').boundingBox(), await page.getByRole('button', { name: 'Remove from log' }).locator('svg').boundingBox()];
-    expect(off!.y).toBeGreaterThan(wash!.y + 20);
-    expect(off!.x).toBeCloseTo(wash!.x, 0);
+    const log = page.locator('article.card', { has: page.getByRole('button', { name: 'Put in the wash' }) });
+    const boxes = await log.locator('.row .btn svg').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).map(({ x, y }) => ({ x, y })));
+    const lines = [...new Set(boxes.map((b) => Math.round(b.y)))].map((y) => Math.min(...boxes.filter((b) => Math.round(b.y) === y).map((b) => b.x)));
+    expect(lines.length).toBeGreaterThan(1);
+    for (const x of lines) expect(x).toBeCloseTo(lines[0], 0);
     await page.setViewportSize(size);
-    await page.getByRole('button', { name: 'Remove from log' }).click();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
   });

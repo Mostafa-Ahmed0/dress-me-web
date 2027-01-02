@@ -423,7 +423,7 @@ export async function allWears(): Promise<WearEntry[]> {
   return (await (await db()).getAll('wears')).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 }
 
-const wearKey = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join('-');
+export const wearKey = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join('-');
 
 /** Logs [itemIds] as worn on [date]. The same set of items on the same day is stored once. */
 export async function logWear(itemIds: number[], date: string): Promise<number> {
@@ -438,6 +438,28 @@ export async function logWear(itemIds: number[], date: string): Promise<number> 
   await tx.done;
   notify();
   return id;
+}
+
+/** Corrects what was worn. If the same is logged for that day already, one entry is left. */
+export async function changeWear(id: number, itemIds: number[]): Promise<void> {
+  const ids = [...new Set(itemIds)];
+  const tx = (await db()).transaction(['wears', 'pending'], 'readwrite');
+  const entry = await tx.objectStore('wears').get(id);
+  if (!entry || wearKey(entry.itemIds) === wearKey(ids)) return;
+  const sameDay = (await tx.objectStore('wears').index('date').getAll(entry.date)).filter((w) => w.id !== id);
+  const there = sameDay.some((w) => wearKey(w.itemIds) === wearKey(ids));
+  const copies = sameDay.filter((w) => wearKey(w.itemIds) === wearKey(entry.itemIds)); // from other devices
+  for (const w of there ? [entry, ...copies] : copies) {
+    await tx.objectStore('wears').delete(w.id);
+    await markPending(tx, 'wears', w.uid, true, nextEditTime(w.modifiedAt));
+  }
+  if (!there) {
+    const modifiedAt = nextEditTime(entry.modifiedAt);
+    await tx.objectStore('wears').put({ ...entry, itemIds: ids, modifiedAt });
+    await markPending(tx, 'wears', entry.uid, false, modifiedAt);
+  }
+  await tx.done;
+  notify();
 }
 
 /** Removes a wear entry, and any copy of it (the same items on the same day, logged on another device). */

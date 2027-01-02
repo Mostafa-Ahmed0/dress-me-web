@@ -75,6 +75,8 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Without weather** the time of year counts (`season.ts`): told from the clock change, so also right in Australia, and not guessed in the tropics.
 - **Shop pictures on every device** of an account: kept beside the photo as `<item>.shop`, told by `shopAt` (see `supabase/SYNC_FORMAT.md`).
 - **How much is worn** in the last 90 days, by kind and colour, in Wear history (`used.ts`).
+- **Worn is counted in days** (`wearStats`): trousers kept on while the top was changed, or a piece logged by itself and in an outfit, counted twice that day and looked cheaper per wear than they were.
+- **A logged outfit can be corrected and saved** in Wear history (`changeWear`); before, one had to remove and log it again.
 - **It guesses what is on a photo** (`src/image/kind.ts`, `src/ui/looks.ts`): "Looks like a T-shirt" when adding one; with many, a label on each, "Sort 9 photos for me" and
   "Shoes (4)" to select those alike. On the device, from an inner layer of the background model, so 19 KB more and no second model. Weights fitted to "Clothing dataset small" (CC0):
   87 % right on its test photos, 97 % where it is sure. It only offers; the user decides.

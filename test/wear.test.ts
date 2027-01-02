@@ -19,6 +19,11 @@ describe('wear log rules', () => {
     expect(s.get(1)).toEqual({ count: 3, last: '2026-12-10' });
     expect(s.get(2)).toEqual({ count: 1, last: '2026-12-01' });
   });
+  it('counts days: trousers kept on while the top was changed were worn once', () => {
+    const s = wearStats([W(1, '2026-12-01', [1, 2]), W(2, '2026-12-03', [1]), W(3, '2026-12-01', [1, 3]), W(4, '2026-12-03', [1])]);
+    expect(s.get(1)).toEqual({ count: 2, last: '2026-12-03' });
+    expect(s.get(3)).toEqual({ count: 1, last: '2026-12-01' });
+  });
   it('penalises recently worn clothing but not shoes, less each day for two weeks', () => {
     const stats = wearStats([W(1, '2026-12-15', [top.id, shoes.id])]);
     expect(recencyPenalty([top, shoes], stats, '2026-12-15')).toBe(9);

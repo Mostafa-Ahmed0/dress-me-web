@@ -1,8 +1,8 @@
 // Wear history: a month calendar of logged outfits, the selected day's outfits, most-worn pieces and
 // pieces not worn for a month or more (or never).
 import { useMemo, useState } from 'react';
-import { type ClothingItem } from '../../engine/model';
-import { deleteWear, logWear, setAway } from '../../data/db';
+import { type ClothingItem, type WearEntry } from '../../engine/model';
+import { changeWear, deleteWear, logWear, saveOutfit, setAway, wearKey } from '../../data/db';
 import { Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, PickOutfit, Swatch, TopBar } from '../components';
 import { back, go, toast, type AppData } from '../store';
 import { titleOf } from '../format';
@@ -19,6 +19,9 @@ export function HistoryScreen({ data }: { data: AppData }) {
   const [shownToday, setShownToday] = useState(today);
   const [remove, setRemove] = useState<number | null>(null);
   const [logging, setLogging] = useState(false);
+  /** The entry that is corrected, while [logging]. */
+  const [changing, setChanging] = useState<WearEntry | null>(null);
+  const close = () => (setLogging(false), setChanging(null));
   if (today !== shownToday && !logging) {
     // A new day has begun: whoever was looking at today still is.
     setShownToday(today);
@@ -49,6 +52,8 @@ export function HistoryScreen({ data }: { data: AppData }) {
   const value = bestValue(data.owned, stats);
   const used = usage(data.items, data.wears, today);
   const idle = idleItems(data.items, data.wears, IDLE_DAYS, today);
+  /** An outfit one could save: more than one piece, all still there, and not saved yet. */
+  const isNew = (ids: number[]) => ids.length > 1 && ids.every((id) => byId.has(id)) && !data.saved.some((s) => wearKey(s.itemIds) === wearKey(ids));
   const firstThumb = (ids: number[]): ClothingItem | undefined => ids.map((id) => byId.get(id)).find(Boolean);
 
   return (
@@ -94,10 +99,14 @@ export function HistoryScreen({ data }: { data: AppData }) {
                 ))}
               </div>
               <div className="row wrap">
+                <button className="btn text small" onClick={() => (setChanging(w), setLogging(true))}><Icon name="edit" size={18} /> Change</button>
+                {isNew(w.itemIds) && (
+                  <button className="btn text small" onClick={() => saveOutfit(w.itemIds, '').then(() => toast('Outfit saved.'), () => toast("Couldn't save the outfit. Please try again."))}><Icon name="bookmarkOutline" size={18} /> Save outfit</button>
+                )}
                 {w.itemIds.some((id) => byId.get(id) && !byId.get(id)!.away) && (
                   <button className="btn text small" onClick={() => setAway(w.itemIds, true).then(() => toast('In the wash.', { label: 'Undo', run: () => void setAway(w.itemIds, false) }), () => toast("Couldn't save that. Please try again."))}><Icon name="refresh" size={18} /> Put in the wash</button>
                 )}
-                <button className="btn text small" onClick={() => setRemove(w.id)}><Icon name="trash" size={18} /> Remove from log</button>
+                <button className="btn text small" onClick={() => setRemove(w.id)}><Icon name="trash" size={18} /> Remove</button>
               </div>
             </article>
           ))}
@@ -176,11 +185,11 @@ export function HistoryScreen({ data }: { data: AppData }) {
         )}
       </main>
       {logging && (
-        <PickOutfit items={data.owned} saved={data.saved} action={(n) => (n === 0 ? 'Pick what you wore' : `Log ${n} ${n === 1 ? 'piece' : 'pieces'}`)} title={selected === today ? 'What did you wear today?' : `What did you wear on ${parseDay(selected).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}?`}
-          onClose={() => setLogging(false)}
+        <PickOutfit items={data.owned} saved={data.saved} action={(n) => (n === 0 ? 'Pick what you wore' : `${changing ? 'Save' : 'Log'} ${n} ${n === 1 ? 'piece' : 'pieces'}`)} title={selected === today ? 'What did you wear today?' : `What did you wear on ${parseDay(selected).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}?`}
+          given={changing?.itemIds.filter((id) => byId.has(id))} onClose={close}
           onPick={(ids) => {
-            setLogging(false);
-            logWear(ids, selected).then(() => toast('Logged.'), () => toast("Couldn't log it. Please try again."));
+            close();
+            (changing ? changeWear(changing.id, ids).then(() => toast('Changed.')) : logWear(ids, selected).then(() => toast('Logged.'))).catch(() => toast("Couldn't log it. Please try again."));
           }} />
       )}
       {remove != null && (

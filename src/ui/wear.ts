@@ -29,24 +29,16 @@ export function daysBetween(from: string, to: string): number {
 }
 
 export interface WearStat {
+  /** Days worn: what stayed on while the rest was changed, or was logged by itself and in an outfit, was worn once. */
   count: number;
   /** Most recent day worn. */
   last: string;
 }
 
 export function wearStats(wears: WearEntry[]): Map<number, WearStat> {
-  const out = new Map<number, WearStat>();
-  for (const w of wears) {
-    for (const id of new Set(w.itemIds)) {
-      const s = out.get(id);
-      if (!s) out.set(id, { count: 1, last: w.date });
-      else {
-        s.count++;
-        if (w.date > s.last) s.last = w.date;
-      }
-    }
-  }
-  return out;
+  const days = new Map<number, Set<string>>();
+  for (const w of wears) for (const id of w.itemIds) days.set(id, (days.get(id) ?? new Set()).add(w.date));
+  return new Map([...days].map(([id, on]) => [id, { count: on.size, last: [...on].reduce((a, b) => (a > b ? a : b)) }]));
 }
 
 /**

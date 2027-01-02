@@ -239,11 +239,11 @@ export function PickGrid({ items, picked, onPick }: { items: ClothingItem[]; pic
 }
 
 /** Asks for the pieces of an outfit: one by one, or a saved outfit at once. At [least] so many; [action] is the button's text for so many. */
-/** [least]: from two pieces on it is an outfit to put together, with one piece of each kind; otherwise anything goes. */
-export function PickOutfit({ items, saved, title, least = 1, action, onClose, onPick }: {
-  items: ClothingItem[]; saved: SavedOutfit[]; title: string; least?: number; action: (n: number) => string; onClose: () => void; onPick: (ids: number[]) => void;
+/** [given]: picked already. [least]: from two pieces on it is an outfit to put together, with one piece of each kind; otherwise anything goes. */
+export function PickOutfit({ items, saved, title, least = 1, given = [], action, onClose, onPick }: {
+  given?: number[]; items: ClothingItem[]; saved: SavedOutfit[]; title: string; least?: number; action: (n: number) => string; onClose: () => void; onPick: (ids: number[]) => void;
 }) {
-  const [picked, setPicked] = useState<number[]>([]);
+  const [picked, setPicked] = useState<number[]>(given);
   const known = new Map(items.map((i) => [i.id, i]));
   const ready = saved.map((s) => s.itemIds).filter((ids) => ids.length >= least && ids.every((id) => known.has(id)));
   return (

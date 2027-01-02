@@ -10,7 +10,7 @@ const mem = new Map<string, string>();
 };
 
 import { newItem, wearable } from '../src/engine/model';
-import { addItem, allItems, allSavedOutfits, allWears, db, deleteWear, getImage, loadProfile, logWear, saveOutfit, setAway, setCutout, setFavorite, changeItems, deleteItems, toggleSavedOutfit } from '../src/data/db';
+import { addItem, allItems, allSavedOutfits, allWears, changeWear, db, deleteWear, getImage, loadProfile, logWear, saveOutfit, setAway, setCutout, setFavorite, changeItems, deleteItems, toggleSavedOutfit } from '../src/data/db';
 import { pickPiece } from '../src/ui/pick';
 import { holdReload, reloadWhenSafe } from '../src/ui/reload';
 import { photoUrl, prunePhotoUrls, updateProfile } from '../src/ui/store';
@@ -57,6 +57,23 @@ describe('the same outfit from two devices', () => {
     expect(await (await db()).get('pending', 'outfits:other-device')).toMatchObject({ deleted: true });
   });
 
+  it('changes what was logged for a day, without leaving the same outfit twice', async () => {
+    const day = '2026-11-20';
+    const a = await logWear([41, 42], day), b = await logWear([43], day);
+    const on = async () => (await allWears()).filter((w) => w.date === day).sort((x, y) => x.id - y.id).map((w) => [w.id, w.itemIds]);
+    const before = (await allWears()).find((w) => w.id === a)!;
+    await changeWear(a, [42, 44, 44]);
+    expect(await on()).toEqual([[a, [42, 44]], [b, [43]]]);
+    const after = (await allWears()).find((w) => w.id === a)!;
+    expect(after).toMatchObject({ uid: before.uid, createdAt: before.createdAt });
+    expect(after.modifiedAt).toBeGreaterThan(before.modifiedAt!);
+    expect((await (await db()).getAll('pending')).some((p) => p.uid === before.uid && !p.deleted)).toBe(true);
+    await changeWear(b, [44, 42]);
+    expect(await on()).toEqual([[a, [42, 44]]]);
+    await changeWear(b, [1]); // gone meanwhile, such as by a sync
+    expect(await on()).toHaveLength(1);
+    await deleteWear(a);
+  });
   it('is no longer logged after one tap', async () => {
     const id = await logWear([1, 2], '2026-12-30');
     await logWear([3], '2026-12-30');
