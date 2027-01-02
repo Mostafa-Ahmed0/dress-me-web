@@ -157,6 +157,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Saving the form of a piece changes only what was changed in it** (`Draft.onto`): opened while the background was still being removed, it put back the colours from before they were corrected, or undid what another device had changed.
 - **A backup says when it is not whole** (`allArrived` in `src/sync/account.ts`): on a new phone the clothes come from the account little by little, and it said "Backup exported." with half of them. It waits for a sync in progress first. Long messages stay twice as long.
 - **A photo that a piece has already** (`addedBefore`) is noticed when adding a single one too, and the piece can be opened; before, only adding many left it out.
+- **The morning reminder minds the wash:** it went on naming an outfit of the app with a piece in the wash, where My week had another one. It names none then, and for an outfit the user chose it says what is in the wash (`daysToTell`).
 - **A new picture shows at once** (`changeCutout`, `usePhotoUrl`): one that replaced another, such as a finished shop picture, stayed hidden until one left the screen and came back. Found by the test of touching up.
 
 ## Next

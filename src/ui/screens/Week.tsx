@@ -1,6 +1,6 @@
 // Plan my week: an outfit for each of the next seven days, from the forecast and the occasion of each weekday.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, makeOutfit, outfitKey, wearable, type ClothingItem, type Formality, type Outfit, type WeatherSnapshot } from '../../engine/model';
+import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, makeOutfit, outfitKey, wearable, type Formality, type Outfit, type WeatherSnapshot } from '../../engine/model';
 import { OfflineError, fetchTripForecast } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Skeleton, TopBar } from '../components';
@@ -8,7 +8,7 @@ import { stillNeeded, temperature, titleOf } from '../format';
 import { useAccount } from '../../sync/account';
 import { thumbs } from '../rank';
 import { back, go, toast, updateProfile, useAsync, type AppData } from '../store';
-import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit, keptFor } from '../week';
+import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit, keptFor, availableOn } from '../week';
 import { loadTrip, outfitThere, tripNow } from '../../data/trip';
 import { loadWeek, onlyMine, planDay, saveWeek, settleDay, turnDown, type StoredWeek } from '../../data/week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
@@ -28,9 +28,6 @@ interface Planned {
   /** Where one is that day, on a trip: its outfit is the one packed for it. */
   away: string | null;
 }
-
-/** Clothes in the wash are not there today or tomorrow; after that they are expected back. */
-const availableOn = (date: string, today: string, items: ClothingItem[]) => (date <= addDays(today, 1) ? wearable(items) : items);
 
 export function WeekScreen({ data }: { data: AppData }) {
   const { profile } = data;

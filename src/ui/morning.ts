@@ -7,7 +7,7 @@ import { app } from './phone';
 import { titleOf } from './format';
 import type { AppData } from './store';
 import { addDays, localDay } from './wear';
-import { onDay } from './week';
+import { availableOn, keptFor } from './week';
 
 type Clothes = Pick<AppData, 'items' | 'owned' | 'wears'>;
 export const FIRST_TIME = '07:30';
@@ -28,10 +28,12 @@ export function daysToTell(data: Clothes, today = localDay()): Record<string, st
       says[date] = '';
       continue;
     }
-    const clothes = outfitThere(trip, date, data.owned)?.outfit?.items ?? onDay(date, week.days, [], data.items);
+    const clothes = outfitThere(trip, date, data.owned)?.outfit?.items ?? keptFor(week.days[date], availableOn(date, today, data.items), data.items) ?? [];
     const name = week.names?.[date];
     const text = inWords(clothes);
-    if (text) says[date] = name ? `${name}: ${clothes[0].name?.trim() ? text : small(text)}` : text;
+    if (!text) continue;
+    const gone = inWords(clothes.filter((i) => !availableOn(date, today, [i]).length));
+    says[date] = (name ? `${name}: ${clothes[0].name?.trim() ? text : small(text)}` : text) + (gone && `. In the wash: ${gone}`);
   }
   return says;
 }

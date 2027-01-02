@@ -1,9 +1,9 @@
 // The week plan: which outfit for which day. Unlike the trip planner, which packs as little as it can, this one
 // varies: pieces rest between days. What is kept of it: src/data/week.ts.
-import { isComplete, isTopOf, itemSlot, wornAlone, makeOutfit, outfitKey, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry, type WeatherSnapshot } from '../engine/model';
+import { isComplete, isTopOf, itemSlot, wornAlone, makeOutfit, outfitKey, wearable, type ClothingItem, type Formality, type Outfit, type Rating, type Slot, type WearEntry, type WeatherSnapshot } from '../engine/model';
 import { clash, outOfPlace } from '../engine/clash';
 import { tasteRanker } from './taste';
-import { daysBetween } from './wear';
+import { addDays, daysBetween } from './wear';
 import type { PlannedDay } from '../data/week';
 
 export { WEEK_DAYS } from '../data/week';
@@ -35,6 +35,9 @@ export function onDay(date: string, planned: Record<string, { itemIds: number[] 
   const there = (planned[date]?.itemIds ?? []).map((id) => items.find((i) => i.id === id));
   return there.every((i) => i != null) ? there : [];
 }
+
+/** Clothes in the wash are not there today or tomorrow; after that they are expected back. */
+export const availableOn = (date: string, today: string, items: ClothingItem[]) => (date <= addDays(today, 1) ? wearable(items) : items);
 
 const all = (ids: number[], items: ClothingItem[]) => {
   const found = ids.map((id) => items.find((i) => i.id === id)).filter((i) => i != null);

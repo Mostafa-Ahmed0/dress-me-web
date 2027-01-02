@@ -29,6 +29,16 @@ describe('the morning reminder', () => {
     saveWeek(planDay(planDay({ days: {}, occasions: {} }, TODAY, [1, 2, 3]), NEXT, [1, 99]), TODAY);
     expect(daysToTell({ ...data, wears: [{ id: 1, date: TODAY, itemIds: [1, 2], createdAt: 1 }] }, TODAY)).toEqual({ [TODAY]: '' });
   });
+  it('names no outfit of the app with a piece in the wash, and says so for one the user chose', () => {
+    const LATER = '2027-01-06';
+    const washed = { ...shirt, away: true }, wash = { ...data, items: [washed, chinos, shoes], owned: [washed, chinos, shoes] };
+    const planned = { itemIds: [1, 2, 3], skipped: [] };
+    saveWeek({ days: { [TODAY]: planned, [NEXT]: { ...planned, mine: true }, [LATER]: planned }, occasions: {} }, TODAY);
+    const says = daysToTell(wash, TODAY);
+    expect(Object.keys(says)).toEqual([NEXT, LATER]); // by then it is expected back
+    expect(says[NEXT]).toMatch(/black sneakers\. In the wash: white shirt$/i);
+    expect(says[LATER]).not.toContain('wash');
+  });
   it('is only for an app that can', () => {
     expect(canRemind()).toBe(false);
     vi.stubGlobal('WardrobeApp', { version: () => '1.4' });
