@@ -2,7 +2,7 @@
 import { showScreen } from './motion';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ClothingItem, Rating, SavedOutfit, UserProfile, WearEntry } from '../engine/model';
-import { allCutouts, allItems, allRatings, allSavedOutfits, allWears, cutoutId, getImage, loadProfile, loadWeather, onChange, saveProfile, setCutout, waitingPhotos, type StoredWeather } from '../data/db';
+import { allCutouts, allItems, allRatings, allSavedOutfits, allWears, cutoutId, getImage, loadProfile, loadWeather, notify, onChange, saveProfile, setCutout, waitingPhotos, type StoredWeather } from '../data/db';
 import { holdReload } from './reload';
 
 let version = 0;
@@ -97,7 +97,17 @@ const loadedUrls = new Map<string, string>();
 /** Ids of the cut-outs there are; loaded with the rest of the data. */
 let cutouts = new Set<string>();
 /** When all photos were replaced at once, and someone asks before the screens have loaded them. */
-export const refreshCutouts = async () => void (cutouts = await allCutouts());
+export async function refreshCutouts() {
+  cutouts = await allCutouts();
+  // Under the same name there may be another picture now.
+  for (const [id, p] of urlCache) {
+    if (!id.startsWith(cutoutId(''))) continue;
+    void p.then((u) => u && setTimeout(() => URL.revokeObjectURL(u), 1000));
+    urlCache.delete(id);
+    loadedUrls.delete(id);
+  }
+  notify();
+}
 export const hasCutout = (imageId: string) => cutouts.has(cutoutId(imageId));
 
 /** The picture to show for an item at [place], once that comes near: without its background if the user chose that. */

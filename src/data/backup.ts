@@ -6,7 +6,7 @@ import {
 } from '../engine/model';
 import { nextEditTime } from './clock';
 import { isPrice } from '../sync/format';
-import { SYNC_TABLES, TRIP_KEY, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
+import { SYNC_TABLES, TRIP_KEY, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, cutoutId, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
 import { applyTrip, encodeTrip, type TripData } from './trip';
 import { applyWeek, encodeWeek, type WeekData } from './week';
 
@@ -19,6 +19,7 @@ export interface Backup {
   exportedAt: string;
   profile: UserProfile;
   items: ClothingItem[];
+  /** Photos, and the pictures without background under [cutoutId]; those are missing in older backups. */
   images: Record<string, string>;
   outfits: SavedOutfit[];
   wears?: WearEntry[];
@@ -53,6 +54,9 @@ export async function exportBackup(): Promise<Blob> {
   for (const it of items) {
     const b = await getImage(it.imageId);
     if (b) images[it.imageId] = await blobToDataUrl(b);
+    // Its picture too: what was touched up by hand could not be made again, and a drawn one costs one of the day's.
+    const cut = b && (await getImage(cutoutId(it.imageId)));
+    if (cut) images[cutoutId(it.imageId)] = await blobToDataUrl(cut);
   }
   const backup: Backup = {
     format: BACKUP_FORMAT,
@@ -108,6 +112,7 @@ function repairItem(i: ClothingItem): ClothingItem {
     ...(i.wanted === true ? { wanted: true } : {}),
     ...(isPrice(i.price) ? { price: i.price } : {}),
     ...(typeof i.note === 'string' ? { note: i.note.slice(0, MAX_NOTE) } : {}),
+    ...(isNumber(i.shopAt) ? { shopAt: i.shopAt } : {}),
     ...(isSpecial(i.kind) ? { kind: i.kind } : {}),
   };
 }
@@ -166,7 +171,11 @@ export async function importBackup(file: Blob): Promise<number> {
     }
     const now = nextEditTime(newest);
     const withSync = <T extends { uid?: string }>(r: T): T => ({ ...r, uid: syncId(r.uid), modifiedAt: now });
-    const items = data.items.map(repairItem).map(withSync);
+    const there = new Set(photos.map((p) => p.id));
+    const items = data.items.map(repairItem).map(withSync).map(({ shopAt = 0, ...i }): ClothingItem =>
+      // As if made now, or the other devices of the account would think they have it.
+      shopAt > 0 && there.has(cutoutId(i.imageId)) ? { ...i, shopAt: now } : shopAt < 0 ? { ...i, shopAt: -1 } : i);
+    const used = new Set(items.flatMap((i) => [i.imageId, cutoutId(i.imageId)]));
     const known = new Set(items.map((i) => i.id));
     const withItems = <T extends { itemIds: number[] }>(r: T): T => ({ ...r, itemIds: r.itemIds.filter((id) => known.has(id)) });
     const outfits = (data.outfits ?? []).map(withItems).filter((o) => o.itemIds.length).map(withSync);
@@ -177,10 +186,10 @@ export async function importBackup(file: Blob): Promise<number> {
     const kept = new Set([...items, ...outfits, ...wears, ...ratings].map((r) => r.uid));
     const waiting = await Promise.all(waitingPhotos().map((id) => tx.objectStore('images').get(id))); // not in the wardrobe yet: they stay
     for (const s of ['items', 'images', 'outfits', 'wears', 'ratings', 'pending'] as const) await tx.objectStore(s).clear();
-    for (const p of [...waiting, ...photos]) if (p) await tx.objectStore('images').put(p);
+    for (const p of [...waiting, ...photos.filter((p) => used.has(p.id))]) if (p) await tx.objectStore('images').put(p);
     for (const it of items) {
       await tx.objectStore('items').put(it);
-      await pendingTx(tx, 'items', it.uid, false, now, true);
+      await pendingTx(tx, 'items', it.uid, false, now, true, (it.shopAt ?? 0) > 0);
     }
     for (const o of outfits) {
       await tx.objectStore('outfits').put(o);

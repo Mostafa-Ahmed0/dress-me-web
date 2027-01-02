@@ -11,7 +11,7 @@ export async function restoreBackup(file: Blob): Promise<string> {
     const n = await importBackup(file);
     markKept(); // the file is still there
     await refreshCutouts();
-    clearByItself(openPhotos(await allItems())); // a backup holds the photos only
+    clearByItself(openPhotos(await allItems())); // older backups hold the photos only
     return `Backup restored: ${n} item${n === 1 ? '' : 's'}.`;
   } catch (e) {
     return (e as Error).message || "Couldn't import the backup.";

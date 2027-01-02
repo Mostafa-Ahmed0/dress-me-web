@@ -1263,7 +1263,9 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await download.saveAs(path);
     const backup = JSON.parse(readFileSync(path, 'utf8'));
     expect(backup.items.length).toBe(6);
-    expect(Object.keys(backup.images).length).toBe(6);
+    const pictures = Object.keys(backup.images);
+    expect(pictures.filter((id) => !id.startsWith('cut:')).length).toBe(6);
+    expect(pictures.length, 'also those without background').toBeGreaterThan(6);
     // Remove one item, then restore.
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Jeans,/ }).click();

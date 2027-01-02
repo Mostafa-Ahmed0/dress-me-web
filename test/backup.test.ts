@@ -22,7 +22,7 @@ const mem = new Map<string, string>();
 
 import { BACKUP_FORMAT, backupFileName, exportBackup, importBackup } from '../src/data/backup';
 import { loadWeek, saveWeek } from '../src/data/week';
-import { addItem, allItems, allSavedOutfits, allWears, clearAll, clearProfile, loadProfile } from '../src/data/db';
+import { addItem, allItems, allSavedOutfits, allWears, clearAll, clearProfile, db, loadProfile } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 
 const file = (o: object) => new Blob([JSON.stringify({ format: BACKUP_FORMAT, version: 2, exportedAt: '', profile: {}, items: [], images: {}, outfits: [], ...o })]);
@@ -65,6 +65,16 @@ describe('importing a backup', () => {
   it('keeps what is only wished for apart', async () => {
     await importBackup(file({ items: [{ ...tee(), wanted: true }, { ...tee(), id: 2, uid: undefined, wanted: 'yes' }] }));
     expect((await allItems()).filter((i) => i.wanted != null).map((i) => i.wanted)).toEqual([true]);
+  });
+
+  it('sends a picture made for a piece to the account again, and keeps the wish to have none', async () => {
+    const images = { a: 'data:image/jpeg;base64,YQ==', 'cut:a': 'data:image/webp;base64,Yg==', b: 'data:image/jpeg;base64,YQ==', c: 'data:image/jpeg;base64,YQ==', 'cut:gone': 'data:image/webp;base64,Yg==' };
+    await importBackup(file({ images, items: [{ ...tee(), shopAt: 5 }, { ...tee(), id: 2, uid: undefined, imageId: 'b', shopAt: 5 }, { ...tee(), id: 3, uid: undefined, imageId: 'c', shopAt: -1 }] }));
+    const items = (await allItems()).sort((x, y) => x.id - y.id);
+    expect(items[0].shopAt, 'newer than what other devices have').toBe(items[0].modifiedAt);
+    expect(items.slice(1).map((i) => i.shopAt), 'without its picture there is none').toEqual([undefined, -1]);
+    const pending = await (await db()).getAll('pending');
+    expect(pending.filter((p) => p.shop).map((p) => p.uid)).toEqual([items[0].uid]);
   });
 
   it('ignores profile values it cannot use', async () => {

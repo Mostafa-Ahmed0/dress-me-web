@@ -19,11 +19,12 @@ vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, cutOut: asy
 };
 
 import { exportBackup } from '../src/data/backup';
-import { addItem, clearAll, getItem, setCutout } from '../src/data/db';
+import { addItem, clearAll, cutoutId, getImage, getItem, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 import { keepPhotos, setByItself } from '../src/ui/clear';
 import { restoreBackup } from '../src/ui/restore';
-import { refreshCutouts } from '../src/ui/store';
+import { keepTouchedUp, shopMark } from '../src/ui/shop';
+import { photoUrl, refreshCutouts } from '../src/ui/store';
 
 const add = async (name: string) => (await getItem(await addItem(newItem({ category: 'JEANS' }), new Blob([name]))))!;
 beforeEach(async () => {
@@ -57,6 +58,22 @@ it('leaves the photos to someone who wants none of it', async () => {
   expect(await restoreBackup(file)).toBe('Backup restored: 1 item.');
   await new Promise((r) => setTimeout(r, 20));
   expect(cut).toEqual([]);
+});
+it('brings back the picture that the user touched up, and shows it', async () => {
+  const jeans = await add('jeans');
+  await keepTouchedUp(jeans.imageId, new Blob(['by hand']));
+  const file = await exportBackup();
+  await setCutout(jeans.imageId, new Blob(['another']));
+  await refreshCutouts();
+  await photoUrl(cutoutId(jeans.imageId)); // on the screen at the moment
+  await restoreBackup(file);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(cut, 'nothing to take away').toEqual([]);
+  expect(await (await fetch((await photoUrl(cutoutId(jeans.imageId)))!)).text()).toBe('by hand');
+  expect(shopMark((await getItem(jeans.id))!), 'so no other is drawn over it').toBe('made');
+  await clearAll(); // and on a new phone
+  await restoreBackup(file);
+  expect(await (await getImage(cutoutId(jeans.imageId)))!.text()).toBe('by hand');
 });
 it('says what is wrong with a file', async () => {
   expect(await restoreBackup(new Blob(['x']))).toBe("That file isn't a Wardrobe Match backup.");
