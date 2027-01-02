@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, emptyProfile, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
 import { atAGlance, keptFor, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
-import { applyWeek, encodeWeek, firstFree, laterDays, loadWeek, onlyMine, planDay, saveWeek, takenBy, unplanDay } from '../src/data/week';
+import { applyWeek, encodeWeek, firstFree, laterDays, loadWeek, onlyMine, planDay, saveWeek, settleDay, takenBy, turnDown, unplanDay } from '../src/data/week';
 
 let id = 0;
 const piece = (category: Category): ClothingItem => newItem({ id: ++id, category });
@@ -180,5 +180,19 @@ describe('a planned outfit with a piece in the wash', () => {
     expect(there({ itemIds: ids, skipped: [], mine: true }, clean)).toBeNull();
     expect(there({ itemIds: [], skipped: [], mine: true })).toBeNull();
     expect(there(undefined)).toBeNull();
+  });
+});
+
+describe('turning down the outfit of a day', () => {
+  const empty = { days: {}, occasions: {} };
+  const wedding = planDay(empty, '2027-03-01', [1, 2], "Anna's wedding");
+  it('leaves a day with a name the user\'s own, so that the name is not lost with the next sync', () => {
+    const w = settleDay(turnDown(wedding, '2027-03-01', '1-2'), '2027-03-01', [3, 4], .8);
+    expect(w.days['2027-03-01']).toEqual({ itemIds: [3, 4], skipped: ['1-2'], fit: .8, mine: true });
+    expect(takenBy(w, '2027-03-01')).toBe("Anna's wedding");
+  });
+  it('gives any other day back to the app', () => {
+    const w = settleDay(turnDown(planDay(empty, '2027-03-01', [1, 2]), '2027-03-01', '1-2'), '2027-03-01', [3, 4], .8);
+    expect(w.days['2027-03-01']).toEqual({ itemIds: [3, 4], skipped: ['1-2'], fit: .8 });
   });
 });

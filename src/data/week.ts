@@ -47,6 +47,12 @@ export function unplanDay(w: StoredWeek, date: string): StoredWeek {
   const without = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([d]) => d !== date));
   return { ...w, days: without(w.days), names: without(w.names ?? {}) };
 }
+/** A day without the outfit [key], which was turned down. With a name it stays the user's own: the name goes with that. */
+export const turnDown = (w: StoredWeek, date: string, key: string): StoredWeek =>
+  ({ ...w, days: { ...w.days, [date]: { itemIds: [], skipped: [...(w.days[date]?.skipped ?? []), key], ...(w.names?.[date] ? { mine: true } : {}) } } });
+/** What the app found for a day. */
+export const settleDay = (w: StoredWeek, date: string, itemIds: number[], fit: number | null): StoredWeek =>
+  ({ ...w, days: { ...w.days, [date]: { itemIds, skipped: w.days[date]?.skipped ?? [], fit, ...(w.names?.[date] ? { mine: true } : {}) } } });
 /** What the user planned a day for, '' if it has no name; null if nothing was chosen for it. */
 export const takenBy = (w: StoredWeek, date: string): string | null => (w.days[date]?.mine && w.days[date].itemIds.length ? w.names?.[date] ?? '' : null);
 /** The first day from [date] on without an outfit chosen by the user. */

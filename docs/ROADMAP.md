@@ -16,7 +16,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
   on Safari's engine (photos could not be stored); fixed.
 - **Change the photo** of an item without losing its history (other devices fetch the new one), and **log earlier days**
   in the wear history.
-- **In the wash:** clothes that are away are not suggested; the week plan expects them back from the day after tomorrow. An outfit the user chose for today or tomorrow stays, marked as in the wash (`keptFor` in `src/ui/week.ts`); before, My week put its own in its place for good.
+- **In the wash:** clothes that are away are not suggested; the week plan expects them back from the day after tomorrow. An outfit the user chose for today or tomorrow stays, marked as in the wash (`keptFor` in `src/ui/week.ts`); before, My week put its own in its place for good. "Show another" on such a day can be undone, and a day with a name keeps it.
   A run of 1,600 random taps in the same round found no crash.
 - **Review of the fast work:** an update no longer waits forever for another open tab, a photo over the server's 3 MB
   limit is made smaller instead of stopping every sync, and removing the wardrobe also removes the last weather place.

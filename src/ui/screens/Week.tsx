@@ -7,10 +7,10 @@ import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Skeleton, TopBar } fro
 import { stillNeeded, temperature, titleOf } from '../format';
 import { useAccount } from '../../sync/account';
 import { thumbs } from '../rank';
-import { back, go, updateProfile, useAsync, type AppData } from '../store';
+import { back, go, toast, updateProfile, useAsync, type AppData } from '../store';
 import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit, keptFor } from '../week';
 import { loadTrip, outfitThere, tripNow } from '../../data/trip';
-import { loadWeek, onlyMine, planDay, saveWeek, type StoredWeek } from '../../data/week';
+import { loadWeek, onlyMine, planDay, saveWeek, settleDay, turnDown, type StoredWeek } from '../../data/week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
 
@@ -106,10 +106,14 @@ export function WeekScreen({ data }: { data: AppData }) {
     if (plan.value[0]?.from !== JSON.stringify(now.days)) return; // on its way out: a sync or a choice has changed the days since
     const fresh = plan.value.filter((d) => d.outfit && !d.worn && !d.away && !keptFor(now.days[d.date], availableOn(d.date, today, data.items), data.items));
     if (!fresh.length) return;
-    store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(fresh.map((d) => [d.date, { itemIds: d.outfit!.items.map((i) => i.id), skipped: w.days[d.date]?.skipped ?? [], fit: d.outfit!.score.weatherFit }])) } }));
+    store((w) => fresh.reduce((x, d) => settleDay(x, d.date, d.outfit!.items.map((i) => i.id), d.outfit!.score.weatherFit), w));
   }, [plan, data.items, today, store]);
 
-  const another = (d: Planned) => store((w) => ({ ...w, days: { ...w.days, [d.date]: { itemIds: [], skipped: [...(w.days[d.date]?.skipped ?? []), outfitKey(d.outfit!)] } } }));
+  const another = (d: Planned) => {
+    const was = week.days[d.date];
+    store((w) => turnDown(w, d.date, outfitKey(d.outfit!)));
+    if (was?.mine) toast('Your own choice was replaced.', { label: 'Undo', run: () => store((w) => ({ ...w, days: { ...w.days, [d.date]: was } })) });
+  };
   const setOccasion = (d: Planned, f: Formality | null) => {
     const weekday = parseDay(d.date).getDay();
     store((w) => {

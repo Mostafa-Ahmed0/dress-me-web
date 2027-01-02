@@ -1287,6 +1287,12 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(tomorrow.locator('.outfit-card')).toHaveAttribute('data-key', key!);
     await expect(tomorrow.getByText(/^In the wash: /)).toBeVisible();
     await shot(page, '84_week_in_the_wash');
+    // Another one instead, by mistake: what was chosen comes back, and the day keeps its name either way.
+    await tomorrow.getByRole('button', { name: 'Show another' }).click();
+    await expect(tomorrow.locator('.outfit-card')).not.toHaveAttribute('data-key', key!);
+    await expect(tomorrow).toContainText("Anna's wedding");
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(tomorrow.locator('.outfit-card')).toHaveAttribute('data-key', key!);
     await page.goto(`./#/item/${key!.split('-')[0]}`);
     await wash.click();
     await expect(wash).not.toBeChecked();
