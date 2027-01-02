@@ -248,6 +248,48 @@ export function tidy(alpha: Uint8ClampedArray, edge = MODEL_EDGE): Uint8ClampedA
   return out;
 }
 
+/** A hook is at most this wide for the widest part of the garment; just below it, the garment is at least as wide as [COLLAR]. */
+const HOOK = 0.16;
+const COLLAR = 0.3;
+/** The collar begins within this share of the picture below the hook, and there is no more than [HIGH] of hook for the garment. */
+const SOON = 0.05;
+const HIGH = 0.25;
+/** How far apart (Lab) the hook and the garment are in colour; nearer ones may be a strap or loop of its own. */
+const OTHER = 25;
+
+/** Takes away the hook of a hanger above the collar where [tidy] finds it too thick for a line. */
+export function unhook(alpha: Uint8ClampedArray, rgba: Uint8ClampedArray, edge = MODEL_EDGE): Uint8ClampedArray {
+  const rows = Array.from({ length: edge }, (_, y) => {
+    const xs: number[] = [];
+    for (let x = 0; x < edge; x++) if (alpha[y * edge + x] >= 128) xs.push(x);
+    return { span: xs.length ? xs[xs.length - 1] - xs[0] + 1 : 0, filled: xs.length };
+  });
+  const widest = Math.max(...rows.map((r) => r.span));
+  const top = rows.findIndex((r) => r.span);
+  if (top < 0) return alpha;
+  let end = top;
+  while (end < edge && rows[end].span <= widest * HOOK) end++;
+  const bottom = edge - [...rows].reverse().findIndex((r) => r.span);
+  if (end - top < LONG * (edge / MODEL_EDGE) || end - top > (bottom - top) * HIGH) return alpha;
+  // A collar comes at once and is solid; a chain or a cone opens bit by bit.
+  const collar = rows[Math.min(edge - 1, end + Math.round(edge * SOON))];
+  if (collar.span < widest * COLLAR || collar.filled < collar.span * 0.7) return alpha;
+  const colour = (from: number, to: number) => {
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let i = from * edge; i < to * edge; i++) if (alpha[i] >= 128) { n++; for (let c = 0; c < 3; c++) sum[c] += rgba[i * 4 + c]; }
+    const [r, g, b] = sum.map((v) => Math.round(v / n));
+    const lab = new Float32Array(3);
+    fromArgb(((255 << 24) | (r << 16) | (g << 8) | b) >>> 0, lab, 0);
+    return lab;
+  };
+  const [hook, garment] = [colour(top, end), colour(end, bottom)];
+  if (Math.hypot(...[0, 1, 2].map((c) => hook[c] - garment[c])) < OTHER) return alpha;
+  const out = alpha.slice();
+  out.fill(0, 0, end * edge);
+  return out;
+}
+
 /** A part of the picture smaller than this, or than this share of the biggest piece, is no piece of its own. */
 const LEAST_PIECE = 0.006;
 const LEAST_SHARE = 0.12;

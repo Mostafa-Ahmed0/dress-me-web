@@ -2,7 +2,7 @@
 // Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
-import { CUTOUT_EDGE, MODEL_EDGE, agree, bothLooks, clearGaps, frameOf, garmentBox, isWhole, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput } from '../image/cutout';
+import { CUTOUT_EDGE, MODEL_EDGE, agree, bothLooks, clearGaps, frameOf, garmentBox, isWhole, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput, unhook } from '../image/cutout';
 import type { Answer, Ask, How } from '../image/cutoutClient';
 import { evenOut, tiltOf } from '../image/finish';
 import { LAYER, guessKind, withLayer, type Guess } from '../image/kind';
@@ -129,7 +129,7 @@ async function cutOut(photo: Blob, how: How): Promise<Blob | null> {
       if (white && (!found || lacksPart(found, white))) found = white;
     }
     if (!found) return null;
-    const alpha = tidy(found);
+    const alpha = unhook(tidy(found), rgba);
     const box = garmentBox(alpha);
     if (!box) return null;
 

@@ -1,7 +1,7 @@
 // The steps around the cut-out model, and where cut-outs are kept. The model itself runs in the browser tests.
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, tidy, toAlpha, toModelInput } from '../src/image/cutout';
+import { agree, clearGaps, garmentBox, lacksPart, mirror, offWhite, tidy, toAlpha, toModelInput, unhook } from '../src/image/cutout';
 import { addItem, allCutouts, cutoutId, deleteItem, getImage, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 
@@ -138,6 +138,29 @@ describe('keeping cut-outs', () => {
     });
     it('a line that hangs on by one end goes, such as the hook of a hanger', () => {
       same(tidy(draw(SHIRT, [49, 5, 52, 30]), E), draw(SHIRT));
+    });
+    describe('a thick hook above the collar', () => {
+      const BLUE = [40, 60, 120], WHITE = [235, 235, 235];
+      /** The hook of a plastic hanger and the one on the wall that it hangs from, thicker than a line. */
+      const hook = [[46, 13, 53, 30], [44, 13, 53, 18]];
+      const photo = (top: number[]) => {
+        const rgba = new Uint8ClampedArray(E * E * 4);
+        for (let i = 0; i < E * E; i++) rgba.set([...(i < 30 * E ? top : BLUE), 255], i * 4);
+        return rgba;
+      };
+      it('goes where it has another colour', () => {
+        same(unhook(draw(SHIRT, ...hook), photo(WHITE), E), draw(SHIRT));
+      });
+      it('stays in the colour of the garment: a loop or a strap of its own', () => {
+        const own = draw(SHIRT, ...hook);
+        same(unhook(own, photo(BLUE), E), own);
+      });
+      it('leaves handles, chains and what grows wider slowly', () => {
+        const bag = draw(SHIRT, [30, 10, 36, 30], [64, 10, 70, 30], [30, 10, 70, 16]);
+        same(unhook(bag, photo(WHITE), E), bag);
+        const cone = draw(...Array.from({ length: 60 }, (_, k) => [50 - k / 2, 20 + k, 51 + k / 2, 21 + k].map(Math.floor)));
+        same(unhook(cone, photo(WHITE), E), cone);
+      });
     });
     it('straps, held at both ends, and sleeves stay', () => {
       const top = draw(SHIRT, [30, 10, 33, 30], [66, 10, 69, 30], [30, 10, 69, 13]);
