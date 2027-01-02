@@ -30,7 +30,7 @@ vi.mock('../src/ui/looks', async (original) => ({
 const apart: Record<string, string[]> = { heap: ['left', 'right'] };
 vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, splitPhoto: async (photo: Blob) => (apart[await photo.text()] ?? []).map((n) => new Blob([n])) }));
 
-import { addItem, allItems, clearAll, db, getImage } from '../src/data/db';
+import { addItem, addedBefore, allItems, clearAll, db, getImage } from '../src/data/db';
 import { exportBackup, importBackup } from '../src/data/backup';
 import { newItem } from '../src/engine/model';
 import { addEach, addPhotos, changeDraft, lookAtPhotos, missedText, pieces, removePieces, savePieces, setKind, setKinds, sortable, splitPieces, tidy } from '../src/ui/batch';
@@ -171,5 +171,15 @@ describe('many photos at once', () => {
     await clearAll();
     expect(pieces()).toEqual([]);
     expect(await getImage(id)).toBeUndefined();
+  });
+});
+
+describe('one photo', () => {
+  it('is known if a piece has it already, in the wardrobe or on the wish list', async () => {
+    const id = await addItem(newItem({ category: 'JEANS' }), new Blob(['jeans']));
+    await addPhotos(files('waits')); // not a piece yet
+    expect((await addedBefore(new Blob(['jeans'])))?.id).toBe(id);
+    expect(await addedBefore(new Blob(['jeanz']))).toBeUndefined();
+    expect(await addedBefore(new Blob(['waits']))).toBeUndefined();
   });
 });

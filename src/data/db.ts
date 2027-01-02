@@ -178,6 +178,15 @@ export async function samePhoto(id: string, photo: Blob): Promise<boolean> {
   const [a, b] = (await Promise.all([stored.arrayBuffer(), photo.arrayBuffer()])).map((x) => new Uint8Array(x));
   return a.every((x, i) => x === b[i]);
 }
+/** The piece that has this very [photo] already, also one on the wish list or put away. */
+export async function addedBefore(photo: Blob): Promise<ClothingItem | undefined> {
+  const items = await allItems();
+  for (const id of (await photoSizes()).get(photo.size) ?? []) {
+    const item = items.find((i) => i.imageId === id);
+    if (item && (await samePhoto(id, photo))) return item;
+  }
+  return undefined;
+}
 export async function dropPhotos(ids: string[]): Promise<void> {
   const tx = (await db()).transaction('images', 'readwrite');
   await Promise.all(ids.map((id) => tx.store.delete(id)));

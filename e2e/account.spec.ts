@@ -99,6 +99,8 @@ test.describe.serial('Accounts and sync', () => {
     const context: BrowserContext = await browser.newContext({ ...test.info().project.use, viewport: { width: 360, height: 780 }, serviceWorkers: 'block' });
     await context.route(`${ACCOUNTS_URL}/**`, (r) => server.handle(r));
     const page = await context.newPage();
+    // Every piece here has the same photo, which the app notices.
+    await page.addLocatorHandler(page.getByRole('alertdialog', { name: 'You added this photo before' }), (d) => d.getByRole('button', { name: 'Add again' }).click());
     await page.goto('./');
     return page;
   }

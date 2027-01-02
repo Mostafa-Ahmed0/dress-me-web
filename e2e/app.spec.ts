@@ -872,6 +872,22 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     }
     await page.goBack();
     await ask.getByRole('button', { name: 'Discard' }).click();
+    // A photo that a piece has already: it says so, and shows which one.
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByTestId('gallery-input').setInputFiles(QA('05_black_shoes_light.png'));
+    const twin = page.getByRole('alertdialog', { name: 'You added this photo before' });
+    await expect(twin).toContainText(/black dress shoes/i);
+    await shot(page, '85_added_before');
+    await twin.getByRole('button', { name: 'Add again' }).click();
+    await expect(page.getByRole('heading', { name: 'What is it?' })).toBeVisible();
+    await page.goBack();
+    await ask.getByRole('button', { name: 'Discard' }).click();
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await page.getByTestId('gallery-input').setInputFiles(QA('05_black_shoes_light.png'));
+    await twin.getByRole('button', { name: 'See it' }).click();
+    await expect(page.getByRole('heading', { name: /black dress shoes/i, level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/wardrobe$/);
     // A photo not saved yet: Back asks before dropping it.
     await page.getByRole('button', { name: 'Add item' }).click();
     await page.getByTestId('gallery-input').setInputFiles(QA('08_grey_tee_light.png'));
@@ -1691,6 +1707,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     // Wished for once more, it says that there is one.
     await page.evaluate(() => { location.hash = '#/add/wish'; });
     await page.getByTestId('gallery-input').setInputFiles(QA('07_burgundy_jumper_wood.png'));
+    await page.getByRole('alertdialog', { name: 'You added this photo before' }).getByRole('button', { name: 'Add again' }).click();
     await page.getByRole('button', { name: 'Top', exact: true }).click();
     await page.getByRole('button', { name: /^Jumper/ }).click();
     await page.getByRole('button', { name: 'Save to wish list' }).click();

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DEVICE_FULL, addItem, getItem, isFull } from '../../data/db';
+import { DEVICE_FULL, addItem, addedBefore, getItem, isFull } from '../../data/db';
 import type { ClothingItem } from '../../engine/model';
 import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
@@ -105,6 +105,8 @@ function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany:
   const [colorsFailed, setColorsFailed] = useState(false);
   const [looks, setLooks] = useState<Look>();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** The piece that has this photo already. */
+  const [twin, setTwin] = useState<ClothingItem | null>(null);
   const at = useSteps(draft, like ? 3 : 1);
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -153,6 +155,7 @@ function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany:
     setStage('review');
     setLooks(undefined);
     setColorsLoading(true);
+    void addedBefore(p.jpeg).then((i) => i && latest.current === p && !gone.current && setTwin(i), () => undefined);
     const colors = await engine.extractColors(p.analysis.pixels, p.analysis.width, p.analysis.height).catch(() => []);
     setDraft((d) => Draft.withExtracted(d, colors));
     setColorsFailed(colors.length === 0);
@@ -243,6 +246,11 @@ function AddOne({ onMany, onSplit, wish = false, photo: given, like }: { onMany:
         {reviewing && <AddSteps at={at} looks={looks} onSplit={wish || like ? undefined : () => void split()} photoUrl={url} draft={draft} onChange={(fn) => setDraft(fn)} colorsLoading={colorsLoading} colorsFailed={colorsFailed} onPickAt={pickAt} />}
       </main>
       {reviewing && <StepsFooter at={at} stop={wish ? 'Save to wish list' : 'Save to wardrobe'} onStop={() => void save()} busy={stage === 'saving'} />}
+      {twin && stage === 'review' && !confirmDiscard && (
+        <Confirm title="You added this photo before" message={`It belongs to this piece: ${titleOf(twin)}.`} confirmLabel="Add again" cancelLabel="Don't add"
+          instead={{ label: 'See it', run: () => (setStage('choose'), goInstead(`item/${twin.id}`)) }}
+          onConfirm={() => setTwin(null)} onCancel={() => (setTwin(null), setStage('choose'), leave())} />
+      )}
       {confirmDiscard && (
         <Confirm
           title="Discard this item?"
