@@ -151,6 +151,19 @@ final class Phone {
         return BuildConfig.VERSION_NAME;
     }
 
+    /** When the morning reminder comes; "" if it is off, or the phone does not let it be shown. */
+    @JavascriptInterface
+    public String reminder() {
+        return Morning.allowed(app) ? Morning.time(app) : "";
+    }
+
+    /** [at]: "" for never. [days]: what it says on which day, as JSON. */
+    @JavascriptInterface
+    public void remind(String at, String days) {
+        Morning.set(app, at, days);
+        if (!at.isEmpty() && !Morning.allowed(app)) app.runOnUiThread(app::askToNotify);
+    }
+
     /** What a page kept from before version 1.2 calls to sign in. */
     @JavascriptInterface
     public void openOutside(String url) {

@@ -7,8 +7,8 @@ android {
         applicationId 'io.github.mostafaahmed0.wardrobe'
         minSdk 29
         targetSdk 34 // from 35 on, the page would have to keep clear of the status bar itself
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
     }
     buildFeatures { buildConfig true }
     buildTypes {

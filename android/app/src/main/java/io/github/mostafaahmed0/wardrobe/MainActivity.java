@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.Gravity;
@@ -43,6 +44,7 @@ import java.util.List;
 public final class MainActivity extends Activity {
     private static final int PICK = 1;
     private static final int LOCATE = 2;
+    private static final int NOTIFY = 3;
     /** Closes what is open on top of the page, as Back does in Chrome; says whether there was something. */
     private static final String CLOSE_TOP = "(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (!d) return false;"
         + " d.dispatchEvent(new Event('cancel', { cancelable: true })); return true; })()";
@@ -85,6 +87,7 @@ public final class MainActivity extends Activity {
         super.onNewIntent(i);
         finishSignIn(i);
         takeIn(i);
+        if (i.getBooleanExtra(Morning.TODAY, false)) web.evaluateJavascript("location.hash = '#/today'", null);
     }
 
     /** A sign-in begun here has ended, with one of the two links in the manifest. Its code is of use only to the page that began it, which holds the secret to it. */
@@ -244,8 +247,20 @@ public final class MainActivity extends Activity {
         return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Before Android 13 there is nothing to ask: then it was switched off in the phone's settings. */
+    void askToNotify() {
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
+        else answerNotify();
+    }
+
+    private void answerNotify() {
+        if (!Morning.allowed(this)) Morning.set(this, "", "{}");
+        web.evaluateJavascript("dispatchEvent(new Event('wardrobe-reminder'))", null);
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        if (code == NOTIFY) answerNotify();
         if (code != LOCATE || afterLocate == null) return;
         Runnable then = afterLocate;
         afterLocate = null;

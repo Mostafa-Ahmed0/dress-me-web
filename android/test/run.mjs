@@ -244,6 +244,37 @@ await step('gets the weather for where one is', async () => {
   if (!weather) throw new Error((await page.locator('main').innerText()).slice(0, 300));
 });
 
+await step('reminds in the morning, once it is switched on', async () => {
+  await go('profile');
+  const card = page.getByRole('region', { name: 'Morning reminder' });
+  await card.getByRole('switch').click();
+  await tap('the phone asks for the permission', (n) => /^allow$/i.test(n.label));
+  await card.getByLabel('Time').waitFor();
+  await card.getByLabel('Time').fill('06:45');
+  const alarm = () => /origWhen=\S+ 06:45:00/.test(sh(`dumpsys alarm | grep -A4 ${PKG}/.Morning || true`));
+  await until('the alarm is set', alarm);
+  await wait(500);
+  picture('05_reminder');
+  const today = sh('date +%Y-%m-%d').trim();
+  const ring = () => sh(`su 0 am broadcast -n ${PKG}/.Morning -a ring`); // no need to wait for the morning
+  const shown = () => sh('dumpsys notification --noredact').includes('White shirt, blue jeans');
+  await page.evaluate((d) => window.WardrobeApp.remind('06:45', JSON.stringify({ [d]: '' })), today);
+  ring();
+  await wait(1500);
+  if (sh('dumpsys notification --noredact').includes('Planned for today')) throw new Error('reminds of a day that is logged');
+  await page.evaluate((d) => window.WardrobeApp.remind('06:45', JSON.stringify({ [d]: 'White shirt, blue jeans' })), today);
+  ring();
+  await until('the notification', shown, 10_000);
+  sh('cmd statusbar expand-notifications');
+  await wait(1500);
+  picture('05_notification');
+  await tap('the notification', (n) => n.label === 'White shirt, blue jeans');
+  await until('Today opens', () => page.evaluate(() => location.hash === '#/today'));
+  await go('profile');
+  await card.getByRole('switch').click();
+  await until('the alarm is gone', () => !alarm());
+});
+
 await step('Back closes what is on top', async () => {
   await go('today');
   await page.locator('.stage h2 button').first().click();

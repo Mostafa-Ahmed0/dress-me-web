@@ -14,6 +14,7 @@ import { accountsConfigured, useAccount } from '../../sync/account';
 import { appVersion, here, inApp } from '../phone';
 import type { ClothingItem } from '../../engine/model';
 import { setShopOn, shopOn, useDrawing } from '../shop';
+import { FIRST_TIME, REMINDER_EVENT, canRemind, reminderAt, setReminder } from '../morning';
 import { clearBackgrounds, drawOlder, keepPhotos, noRoom, olderOnes, setByItself, stopClearing, useClearing } from '../clear';
 import { changeCutout, go, hasCutout, toast, updateProfile as update, useAsync, useUnsavedWork, type AppData } from '../store';
 
@@ -87,6 +88,7 @@ export function ProfileScreen({ data }: { data: AppData }) {
           <Segmented<TemperatureUnit> label="Temperature unit" options={[['CELSIUS', UNIT_SYMBOL.CELSIUS], ['FAHRENHEIT', UNIT_SYMBOL.FAHRENHEIT]]}
             value={p.temperatureUnit} onChange={(u) => update((x) => ({ ...x, temperatureUnit: u }))} />
         </Section>
+        {canRemind() && <MorningCard data={data} />}
         {data.owned.length > 0 && canCutOut() && <PicturesCard data={data} />}
         <InstallCard hasClothes={data.items.length > 0} />
         <DataCard count={data.owned.length} />
@@ -110,6 +112,39 @@ export function ProfileScreen({ data }: { data: AppData }) {
         />
       )}
     </div>
+  );
+}
+
+function MorningCard({ data }: { data: AppData }) {
+  const [at, setAt] = useState(reminderAt);
+  const [refused, setRefused] = useState(false);
+  useEffect(() => {
+    // After the phone asked whether the app may show notifications, and on coming back from its settings.
+    const answered = () => (setAt(reminderAt()), setRefused(!reminderAt()));
+    const back = () => setAt(reminderAt());
+    addEventListener(REMINDER_EVENT, answered);
+    document.addEventListener('visibilitychange', back);
+    return () => (removeEventListener(REMINDER_EVENT, answered), document.removeEventListener('visibilitychange', back));
+  }, []);
+  const set = (time: string) => {
+    setRefused(false);
+    setReminder(time, data);
+    setAt(reminderAt());
+  };
+  return (
+    <Section title="Morning reminder">
+      <label className="switch-row">
+        <span className="body-s muted grow">A notification with the outfit you planned for the day.</span>
+        <input type="checkbox" role="switch" aria-label="Morning reminder" checked={!!at} onChange={(e) => set(e.target.checked ? FIRST_TIME : '')} />
+      </label>
+      {at && (
+        <label className="field">
+          <span className="label-l">Time</span>
+          <input type="time" value={at} onChange={(e) => e.target.value && set(e.target.value)} />
+        </label>
+      )}
+      {refused && !at && <p className="body-s error-text" role="alert">Your phone doesn't let Wardrobe show notifications. Allow it in the phone's settings, under Apps.</p>}
+    </Section>
   );
 }
 

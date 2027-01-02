@@ -75,6 +75,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Without weather** the time of year counts (`season.ts`): told from the clock change, so also right in Australia, and not guessed in the tropics.
 - **Shop pictures on every device** of an account: kept beside the photo as `<item>.shop`, told by `shopAt` (see `supabase/SYNC_FORMAT.md`).
 - **How much is worn** in the last 90 days, by kind and colour, in Wear history (`used.ts`).
+- **Morning reminder** in the Android app from version 1.5 on (`Morning.java`, `src/ui/morning.ts`; reviews praise a daily nudge): a notification at a chosen time names the outfit planned for the day, and a tap opens Today. Off until switched on in the profile, quiet on days already logged, and kept on the phone. Browsers would need a server that sends it.
 - **Worn is counted in days** (`wearStats`): trousers kept on while the top was changed, or a piece logged by itself and in an outfit, counted twice that day and looked cheaper per wear than they were.
 - **A logged outfit can be corrected and saved** in Wear history (`changeWear`); before, one had to remove and log it again.
 - **It guesses what is on a photo** (`src/image/kind.ts`, `src/ui/looks.ts`): "Looks like a T-shirt" when adding one; with many, a label on each, "Sort 9 photos for me" and

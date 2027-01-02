@@ -5,4 +5,8 @@
     <string name="offline_text">The first time, Wardrobe needs the internet. After that it opens without it.</string>
     <string name="retry">Try again</string>
     <string name="no_app">No app on this phone can do that.</string>
+    <string name="morning">Morning reminder</string>
+    <string name="morning_planned">Planned for today</string>
+    <string name="morning_open">What to wear today?</string>
+    <string name="morning_any">See what suits the weather.</string>
 </resources>

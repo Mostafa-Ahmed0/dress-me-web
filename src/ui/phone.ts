@@ -18,8 +18,11 @@ interface AndroidApp {
   arrived?(): number;
   arrivedPart?(i: number, at: number): string;
   forgetArrived?(): void;
+  /** The morning reminder (src/ui/morning.ts): when it comes ('' for never), and what it says on which day, as JSON. Missing before version 1.5. */
+  reminder?(): string;
+  remind?(at: string, days: string): void;
 }
-const app = () => (globalThis as { WardrobeApp?: AndroidApp }).WardrobeApp;
+export const app = () => (globalThis as { WardrobeApp?: AndroidApp }).WardrobeApp;
 export const inApp = () => app() !== undefined;
 /** Null in a browser. */
 export const appVersion = () => (inApp() ? (app()!.version?.() ?? '1.2 or older') : null);

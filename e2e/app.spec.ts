@@ -423,6 +423,36 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(page.getByRole('heading', { name: 'Nothing logged yet' })).toBeVisible();
   });
 
+  test('the Android app reminds in the morning, if the phone lets it', async ({ browser }) => {
+    const phone = await browser.newPage({ viewport: { width: 360, height: 780 } });
+    await phone.addInitScript(() => {
+      const kept = { at: '', allowed: false };
+      const answer = (yes: boolean) => { kept.allowed = yes; if (!yes) kept.at = ''; dispatchEvent(new Event('wardrobe-reminder')); };
+      Object.assign(window, { WardrobeApp: { reminder: () => (kept.allowed ? kept.at : ''), remind: (at: string) => { kept.at = at; } }, answer });
+    });
+    await phone.goto('./#/profile');
+    const card = phone.getByRole('region', { name: 'Morning reminder' });
+    const answer = (yes: boolean) => phone.evaluate((y) => (window as unknown as { answer: (y: boolean) => void }).answer(y), yes);
+    await card.getByRole('switch').click({ force: true });
+    await answer(false);
+    await expect(card.getByRole('alert')).toContainText("doesn't let Wardrobe show notifications");
+    await expect(card.getByRole('switch')).not.toBeChecked();
+    await card.getByRole('switch').click({ force: true });
+    await answer(true);
+    await expect(card.getByRole('switch')).toBeChecked();
+    await expect(card.getByLabel('Time')).toHaveValue('07:30');
+    await card.getByLabel('Time').fill('06:45');
+    await expect(card.getByLabel('Time')).toHaveValue('06:45');
+    await card.scrollIntoViewIfNeeded();
+    await shot(phone, '60_morning');
+    await card.getByRole('switch').click();
+    await expect(card.getByLabel('Time')).toHaveCount(0);
+    await phone.close();
+    // In a browser there is no such thing.
+    await nav(page, 'Profile');
+    await expect(page.getByRole('region', { name: 'Morning reminder' })).toHaveCount(0);
+  });
+
   test('joggers are called joggers, not trousers', async () => {
     await nav(page, 'Wardrobe');
     await page.getByRole('button', { name: /^Jeans,/ }).click();
