@@ -268,7 +268,7 @@ test.describe.serial('Accounts and sync', () => {
       localStorage.setItem('wm.shopAsk', JSON.stringify([items[0].imageId]));
       const tx = db.transaction(['images', 'items'], 'readwrite');
       tx.objectStore('images').delete('cut:' + items[0].imageId);
-      tx.objectStore('items').put({ ...items[0], shopAt: 0 });
+      tx.objectStore('items').put({ ...items[0], shopAt: 0, modifiedAt: Date.now() + 1000 }); // newer than what the account has, or a sync brings its picture back
       await new Promise((r) => (tx.oncomplete = r));
       localStorage.setItem('wm.photosAsTheyAre', JSON.stringify([items[0].imageId]));
     });
