@@ -2,9 +2,10 @@
 // Finds the garment in a photo with U²-Net small (Apache-2.0) on ONNX Runtime Web (MIT), on the device: photos are
 // never sent anywhere. The model and the runtime (8 MB together) are fetched on first use and then kept.
 import * as ort from 'onnxruntime-web/wasm';
-import { CUTOUT_EDGE, MODEL_EDGE, agree, bothLooks, clearGaps, frameOf, garmentBox, isWhole, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput, unhook } from '../image/cutout';
-import type { Answer, Ask, How } from '../image/cutoutClient';
+import { CUTOUT_EDGE, MODEL_EDGE, agree, bothLooks, clearGaps, frameOf, garmentBox, isWhole, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput, unhook, type Box } from '../image/cutout';
+import type { Answer, Ask, How, Mask } from '../image/cutoutClient';
 import { evenOut, tiltOf } from '../image/finish';
+import { boxOf } from '../image/touchup';
 import { LAYER, guessKind, withLayer, type Guess } from '../image/kind';
 import { under } from '../image/truer';
 
@@ -133,22 +134,54 @@ async function cutOut(photo: Blob, how: How): Promise<Blob | null> {
     const box = garmentBox(alpha);
     if (!box) return null;
 
-    const mask = new OffscreenCanvas(MODEL_EDGE, MODEL_EDGE);
-    const m = mask.getContext('2d')!;
-    const pixels = m.createImageData(MODEL_EDGE, MODEL_EDGE);
-    for (let i = 0; i < alpha.length; i++) pixels.data[i * 4 + 3] = alpha[i];
-    m.putImageData(pixels, 0, 0);
+    return await cutTo(image, { alpha, w: MODEL_EDGE, h: MODEL_EDGE }, box, how !== 'drawn');
+  } finally {
+    image.close();
+  }
+}
 
-    const [bw, bh] = [(box.right - box.left) * image.width, (box.bottom - box.top) * image.height];
-    const scale = Math.min(1, CUTOUT_EDGE / Math.max(bw, bh));
-    const [w, h] = [Math.max(1, Math.round(bw * scale)), Math.max(1, Math.round(bh * scale))];
-    const out = new OffscreenCanvas(w, h);
-    const c = out.getContext('2d')!;
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(mask, box.left * MODEL_EDGE, box.top * MODEL_EDGE, (box.right - box.left) * MODEL_EDGE, (box.bottom - box.top) * MODEL_EDGE, 0, 0, w, h);
-    c.globalCompositeOperation = 'source-in';
-    c.drawImage(image, box.left * image.width, box.top * image.height, bw, bh, 0, 0, w, h);
-    return await lift(how === 'drawn' ? out : finished(out)).convertToBlob({ type: 'image/webp', quality: 0.9 }); // PNG where WebP cannot be written
+/** The part of the photo in [box], without what [mask] leaves out. */
+async function cutTo(image: ImageBitmap, { alpha, w: mw, h: mh }: Mask, box: Box, finish: boolean): Promise<Blob> {
+  const mask = new OffscreenCanvas(mw, mh);
+  const m = mask.getContext('2d')!;
+  const pixels = m.createImageData(mw, mh);
+  for (let i = 0; i < alpha.length; i++) pixels.data[i * 4 + 3] = alpha[i];
+  m.putImageData(pixels, 0, 0);
+
+  const [bw, bh] = [(box.right - box.left) * image.width, (box.bottom - box.top) * image.height];
+  const scale = Math.min(1, CUTOUT_EDGE / Math.max(bw, bh));
+  const [w, h] = [Math.max(1, Math.round(bw * scale)), Math.max(1, Math.round(bh * scale))];
+  const out = new OffscreenCanvas(w, h);
+  const c = out.getContext('2d')!;
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(mask, box.left * mw, box.top * mh, (box.right - box.left) * mw, (box.bottom - box.top) * mh, 0, 0, w, h);
+  c.globalCompositeOperation = 'source-in';
+  c.drawImage(image, box.left * image.width, box.top * image.height, bw, bh, 0, 0, w, h);
+  return await lift(finish ? finished(out) : out).convertToBlob({ type: 'image/webp', quality: 0.9 }); // PNG where WebP cannot be written
+}
+
+/** Its best guess, with both looks put together; nothing at all may be found. */
+async function outline(photo: Blob): Promise<Mask> {
+  const s = await getSession();
+  const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
+  try {
+    const rgba = shrink(image);
+    const look = async (pixels: Uint8ClampedArray) => toAlpha((await run(s, pixels, [s.outputNames[0]]))[0]);
+    const seen = await look(rgba);
+    const again = mirror(await look(mirror(rgba, 4)), 1);
+    return { alpha: unhook(tidy(clearGaps(seen.map((a, i) => Math.max(a, again[i])), rgba)), rgba), w: MODEL_EDGE, h: MODEL_EDGE };
+  } finally {
+    image.close();
+  }
+}
+
+/** What the user made of that. Needs no model. */
+async function cutAlong(photo: Blob, mask: Mask): Promise<Blob | null> {
+  const box = boxOf(mask);
+  if (!box) return null;
+  const image = await createImageBitmap(photo, { imageOrientation: 'from-image' });
+  try {
+    return await cutTo(image, mask, box, true);
   } finally {
     image.close();
   }
@@ -235,7 +268,7 @@ function cover(c: OffscreenCanvasRenderingContext2D, others: number[][], rgba: U
 let last: Promise<unknown> = Promise.resolve();
 self.onmessage = (e: MessageEvent<{ id: number; photo: Blob; what: Ask }>) => {
   const { id, photo, what } = e.data;
-  last = last.then((): Promise<Answer> => (what === 'guess' ? seeKind(photo) : what === 'split' ? split(photo) : cutOut(photo, what))).then(
+  last = last.then((): Promise<Answer> => (what === 'guess' ? seeKind(photo) : what === 'split' ? split(photo) : what === 'outline' ? outline(photo) : typeof what === 'object' ? cutAlong(photo, what) : cutOut(photo, what))).then(
     (answer) => self.postMessage({ id, answer }),
     (err) => self.postMessage({ id, error: String((err as Error)?.message ?? err) }),
   );

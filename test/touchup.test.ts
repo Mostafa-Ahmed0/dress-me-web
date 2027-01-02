@@ -1,6 +1,6 @@
 // What is left of a picture after the user wiped something off it.
 import { describe, expect, it } from 'vitest';
-import { clean, pinch } from '../src/image/touchup';
+import { boxOf, bringBack, clean, pinch, soften, wipeOff } from '../src/image/touchup';
 
 const W = 100, H = 120;
 /** A garment at 20–80 × 40–110 with its shadow 4 around it; [more] is painted on top: [x0, y0, x1, y1, alpha]. */
@@ -46,5 +46,53 @@ describe('two fingers on the picture', () => {
     const far = pinch({ zoom: 2, x: 0, y: 0 }, [[10, 10], [20, 10]], [[290, 390], [300, 390]], 300, 400);
     expect(far).toEqual({ zoom: 2, x: 0, y: 0 });
     expect(pinch(still, [[100, 100], [101, 100]], [[0, 100], [300, 100]], 300, 400).zoom).toBe(6);
+  });
+});
+
+describe('a part that was missing', () => {
+  /** A striped jumper on a wooden table: body 60–140 × 30–150, its sleeve 20–60 × 40–70. */
+  const [w, h] = [180, 180];
+  const onBody = (x: number, y: number) => x >= 60 && x < 140 && y >= 30 && y < 150;
+  const onSleeve = (x: number, y: number) => x >= 20 && x < 60 && y >= 40 && y < 70;
+  const noise = (k: number) => ((k * 7919) % 13) - 6;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  const mask = new Uint8ClampedArray(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    const c = onBody(x, y) || onSleeve(x, y) ? [[90, 70, 50], [80, 140, 60], [150, 145, 150]][Math.floor((x + y) / 18) % 3] : [225, 215, 195];
+    rgba.set([...c.map((v) => v + noise(i)), 255], i * 4);
+    if (onBody(x, y)) mask[i] = 255;
+  }
+  const wrong = (got: Uint8ClampedArray, want: (x: number, y: number) => boolean) => got.reduce((n, a, i) => n + (a >= 128 !== want(i % w, Math.floor(i / w)) ? 1 : 0), 0);
+  const rub = { width: 30, at: [[58, 56], [40, 53], [26, 56]] as [number, number][] };
+
+  it('comes back to its edges where a finger rubbed along it', () => {
+    const got = bringBack(mask, rgba, w, h, rub);
+    expect(wrong(got, (x, y) => onBody(x, y) || onSleeve(x, y))).toBeLessThan(100); // of 1,200: a pixel or so along the edge
+    expect(mask[56 * w + 40], 'what was before stays, for Undo').toBe(0);
+  });
+  it('leaves nothing half there under the finger', () => {
+    const half = mask.slice();
+    for (let y = 50; y < 60; y++) half.fill(150, y * w + 30, y * w + 60);
+    expect(bringBack(half, rgba, w, h, rub)[52 * w + 45]).toBe(255);
+    expect(bringBack(half, rgba, w, h, { ...rub, at: [[50, 65]] })[59 * w + 50]).toBe(255);
+  });
+  it('can be wiped off again', () => {
+    const all = bringBack(mask, rgba, w, h, rub);
+    const got = wipeOff(all, w, h, { width: 20, at: [[40, 55]] });
+    expect([got[55 * w + 40], got[55 * w + 52], all[55 * w + 40]]).toEqual([0, 255, 255]);
+  });
+  it('is where the picture ends, unless it is next to nothing', () => {
+    expect(boxOf({ alpha: mask, w, h })).toEqual({ left: 59 / w, top: 29 / h, right: 141 / w, bottom: 151 / h });
+    const speck = new Uint8ClampedArray(w * h);
+    speck[500] = 255;
+    expect(boxOf({ alpha: speck, w, h })).toBeNull();
+  });
+  it('has a soft edge', () => {
+    const got = soften(mask, w, h);
+    expect([got[90 * w + 100], got[90 * w + 20]]).toEqual([255, 0]);
+    expect(got[90 * w + 60]).toBeGreaterThan(128);
+    expect(got[90 * w + 59]).toBeLessThan(128);
+    expect(got[90 * w + 59]).toBeGreaterThan(0);
   });
 });

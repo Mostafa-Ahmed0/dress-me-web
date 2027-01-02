@@ -19,7 +19,7 @@ import { useWorth, worthText } from './Wishes';
 import { backToPhoto, allowWhole, drawOne, drawShopPictures, forgetShopPicture, setShopOn, shopMark, shopOn, useDrawing, whatIsSent, type Sent } from '../shop';
 import { back, changeCutout, go, hasCutout, toast, useAsync, usePhotoUrl, useUnsavedWork, type AppData } from '../store';
 import { Draft, type ItemDraft } from '../draft';
-import { TouchUp } from './TouchUp';
+import { Missing, TouchUp } from './TouchUp';
 import { ReviewForm, colourAt } from './ReviewForm';
 
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
@@ -420,13 +420,14 @@ export function AskShopPicture({ item, onMake, onClose }: { item: ClothingItem; 
 
 /** Not while its shop picture is on the way: that would take the place of what was touched up. */
 function TouchUpButton({ item }: { item: ClothingItem }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'wipe' | 'missing' | null>(null);
   const drawing = useDrawing();
   if (!hasCutout(item.imageId)) return null;
   return (
     <>
-      <button className="btn action" onClick={() => setOpen(true)} disabled={drawing.left > 0 && !shopMark(item)}><Icon name="edit" size={18} /> Touch up</button>
-      {open && <TouchUp imageId={item.imageId} onClose={() => setOpen(false)} />}
+      <button className="btn action" onClick={() => setOpen('wipe')} disabled={drawing.left > 0 && !shopMark(item)}><Icon name="edit" size={18} /> Touch up</button>
+      {open === 'wipe' && <TouchUp imageId={item.imageId} onClose={() => setOpen(null)} onMissing={() => setOpen('missing')} />}
+      {open === 'missing' && <Missing imageId={item.imageId} onClose={() => setOpen(null)} />}
     </>
   );
 }
@@ -450,6 +451,7 @@ function UndoShopPicture({ item }: { item: ClothingItem }) {
 function CutOutButton({ imageId }: { imageId: string }) {
   const [busy, setBusy] = useState(false);
   const [cut, setCut] = useState<{ blob: Blob; url: string } | null>(null);
+  const [missing, setMissing] = useState(false);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -466,7 +468,7 @@ function CutOutButton({ imageId }: { imageId: string }) {
       const blob = photo ? await cutOut(photo, 'anyway') : null;
       if (!live.current) return;
       if (blob) setCut({ blob, url: URL.createObjectURL(blob) });
-      else toast("Couldn't tell the garment from its background. The photo stays as it is.");
+      else setMissing(true); // nothing it is sure of: the user shows it where the garment is
     } catch {
       if (live.current) toast(CUT_FAILED);
     } finally {
@@ -490,8 +492,10 @@ function CutOutButton({ imageId }: { imageId: string }) {
             <button className="btn outlined grow" onClick={() => setCut(null)}>Keep the photo</button>
             <button className="btn filled grow" onClick={keep}>Use this</button>
           </div>
+          <button className="btn text" onClick={() => (setCut(null), setMissing(true))}>Is something missing?</button>
         </Sheet>
       )}
+      {missing && <Missing imageId={imageId} onClose={() => setMissing(false)} />}
     </>
   );
 }

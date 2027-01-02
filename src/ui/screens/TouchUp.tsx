@@ -1,26 +1,19 @@
-// Wiping off a picture what does not belong to the piece: a clip, a hanger, a bit of the floor. Only the picture without its
-// background changes; the photo stays, and so does every pixel that was not wiped.
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+// Putting the picture of a piece right by hand. What does not belong there is wiped off (a clip, a hanger, a bit of the
+// floor); what the app missed, like a sleeve, is rubbed along on the photo and comes back to its edges. Every pixel is the
+// photo's own, and the photo stays.
+import { useEffect, useRef, useState, type PointerEventHandler, type ReactNode, type RefObject } from 'react';
 import { DEVICE_FULL, cutoutId, getImage, isFull } from '../../data/db';
-import { clean, pinch, type View } from '../../image/touchup';
+import { cutAlong, outline } from '../../image/cutoutClient';
+import { bringBack, clean, soften, wipeOff, type Stroke, type View } from '../../image/touchup';
 import { Confirm, Icon, Sheet } from '../components';
+import { line, useRub } from '../rub';
 import { keepTouchedUp } from '../shop';
 import { toast } from '../store';
 
-type Point = [number, number];
-interface Stroke { width: number; at: Point[] }
-/** As wide as on the screen, so that a picture brought nearer is wiped more finely. */
-const WIDTHS = { Fine: 14, Broad: 36 };
-
-const wipe = (c: CanvasRenderingContext2D, { width, at }: Stroke, from = 0) => {
+type State = 'loading' | 'ready' | 'saving';
+const wipe = (c: CanvasRenderingContext2D, stroke: Stroke) => {
   c.globalCompositeOperation = 'destination-out';
-  c.lineCap = c.lineJoin = 'round';
-  c.lineWidth = width;
-  c.beginPath();
-  const [first, ...rest] = at.slice(from);
-  c.moveTo(...first);
-  for (const p of rest.length ? rest : [first]) c.lineTo(...p);
-  c.stroke();
+  line(c, stroke);
   c.globalCompositeOperation = 'source-over';
 };
 
@@ -37,21 +30,63 @@ async function kept(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((done) => out.toBlob(done, 'image/webp', 0.95)); // PNG where WebP cannot be written
 }
 
-export function TouchUp({ imageId, onClose }: { imageId: string; onClose: () => void }) {
+/** What both ways have in common: the picture, how wide the finger is, Undo and Save. */
+function Editor({ title, text, canvas, label, state, count, rub, onUndo, make, imageId, onClose, children }: {
+  title: string; text: string; canvas: RefObject<HTMLCanvasElement>; label: string; state: State; count: number; onUndo: () => void;
+  rub: { broad: boolean; setBroad: (b: boolean) => void; view: View; touch: Record<'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel', PointerEventHandler> };
+  make: () => Promise<Blob | null>; imageId: string; onClose: () => void; children?: ReactNode;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const busy = saving || state !== 'ready';
+  const save = async () => {
+    setSaving(true);
+    try {
+      const blob = await make();
+      if (blob) {
+        await keepTouchedUp(imageId, blob);
+        return onClose();
+      }
+      toast('Nothing is left of the piece. Undo some of it first.');
+    } catch (e) {
+      toast(isFull(e) ? DEVICE_FULL : "Couldn't save the picture. Please try again.");
+    }
+    setSaving(false);
+  };
+  const { view } = rub;
+  return (
+    <>
+      <Sheet title={title} onClose={() => { if (!saving) (count ? setLeaving(true) : onClose()); }}>
+        <p className="body-m muted">{text}</p>
+        {state === 'loading' && <p className="row center-v gap12 body-m muted" role="status"><span className="spinner small" aria-hidden="true" /> Getting the picture ready…</p>}
+        <div className="touch-up" hidden={state === 'loading'} {...rub.touch}>
+          <canvas ref={canvas} role="img" aria-label={label} style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }} />
+        </div>
+        {children}
+        <div className="row gap12 center-v">
+          <div className="segmented grow" role="group" aria-label="How wide it rubs">
+            <button className={rub.broad ? '' : 'on'} aria-pressed={!rub.broad} onClick={() => rub.setBroad(false)}>Fine</button>
+            <button className={rub.broad ? 'on' : ''} aria-pressed={rub.broad} onClick={() => rub.setBroad(true)}>Broad</button>
+          </div>
+          <button className="btn outlined" onClick={onUndo} disabled={!count || busy}><Icon name="back" size={18} /> Undo</button>
+        </div>
+        <button className="btn filled" onClick={() => void save()} disabled={!count || busy}>{saving ? 'Saving…' : 'Save'}</button>
+      </Sheet>
+      {leaving && <Confirm title="Leave without saving?" confirmLabel="Leave" cancelLabel="Keep going" onConfirm={onClose} onCancel={() => setLeaving(false)} />}
+    </>
+  );
+}
+
+/** Wipes something off the picture there is. [onMissing]: to the other way. */
+export function TouchUp({ imageId, onClose, onMissing }: { imageId: string; onClose: () => void; onMissing: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const picture = useRef<ImageBitmap | null>(null);
   const strokes = useRef<Stroke[]>([]);
-  const fingers = useRef(new Map<number, Point>());
-  /** The stroke being made; none while two fingers move the picture, until both are up. */
-  const now = useRef<Stroke | null>(null);
   const [count, setCount] = useState(0);
-  const [broad, setBroad] = useState(false);
-  const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
-  const [state, setState] = useState<'loading' | 'ready' | 'saving'>('loading');
-  const [leaving, setLeaving] = useState(false);
-
+  const [state, setState] = useState<State>('loading');
+  const context = () => canvas.current!.getContext('2d')!;
   const redraw = () => {
-    const c = canvas.current!.getContext('2d')!;
+    const c = context();
     c.clearRect(0, 0, c.canvas.width, c.canvas.height);
     c.drawImage(picture.current!, 0, 0);
     for (const s of strokes.current) wipe(c, s);
@@ -76,92 +111,112 @@ export function TouchUp({ imageId, onClose }: { imageId: string; onClose: () => 
       picture.current = null;
     };
   }, [imageId]);
-
-  const onPicture = (e: PointerEvent): { at: Point; scale: number } => {
-    const r = canvas.current!.getBoundingClientRect();
-    const scale = canvas.current!.width / r.width;
-    return { at: [(e.clientX - r.left) * scale, (e.clientY - r.top) * scale], scale };
-  };
-  const inWindow = (e: PointerEvent): Point => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return [e.clientX - r.left, e.clientY - r.top];
-  };
-  const down = (e: PointerEvent) => {
-    if (state !== 'ready' || e.button) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    fingers.current.set(e.pointerId, inWindow(e));
-    if (fingers.current.size > 1) { // not a stroke after all
-      if (now.current) redraw();
-      now.current = null;
-      return;
-    }
-    const { at, scale } = onPicture(e);
-    now.current = { width: WIDTHS[broad ? 'Broad' : 'Fine'] * scale, at: [at] };
-    wipe(canvas.current!.getContext('2d')!, now.current);
-  };
-  const move = (e: PointerEvent) => {
-    const all = fingers.current;
-    if (!all.has(e.pointerId)) return;
-    if (now.current) {
-      now.current.at.push(onPicture(e).at);
-      wipe(canvas.current!.getContext('2d')!, now.current, -2);
-    } else if (all.size === 2) {
-      const ids = [...all.keys()];
-      const before = ids.map((id) => all.get(id)!) as [Point, Point];
-      const after = ids.map((id, k) => (id === e.pointerId ? inWindow(e) : before[k])) as [Point, Point];
-      const { clientWidth: w, clientHeight: h } = e.currentTarget;
-      setView((v) => pinch(v, before, after, w, h));
-    }
-    all.set(e.pointerId, inWindow(e));
-  };
-  const up = (e: PointerEvent) => {
-    if (!fingers.current.delete(e.pointerId) || !now.current) return;
-    if (e.type === 'pointercancel') redraw();
-    else setCount(strokes.current.push(now.current));
-    now.current = null;
-  };
+  const rub = useRub(canvas, state === 'ready', {
+    onRub: (last) => wipe(context(), last),
+    onDone: (s) => setCount(strokes.current.push(s)),
+    onDrop: redraw,
+  });
   const undo = () => {
     strokes.current.pop();
     setCount(strokes.current.length);
     redraw();
   };
-  const save = async () => {
-    setState('saving');
-    try {
-      const blob = await kept(canvas.current!);
-      if (blob) {
-        await keepTouchedUp(imageId, blob);
-        return onClose();
-      }
-      toast('Nothing is left of the piece. Undo some of it first.');
-    } catch (e) {
-      toast(isFull(e) ? DEVICE_FULL : "Couldn't save the picture. Please try again.");
-    }
-    setState('ready');
-  };
-  const close = () => {
-    if (state === 'saving') return;
-    if (count) setLeaving(true);
-    else onClose();
-  };
-
   return (
-    <>
-      <Sheet title="Touch up the picture" onClose={close}>
-        <p className="body-m muted">Wipe over what doesn't belong there, like a clip or a hanger. Use two fingers to zoom in.</p>
-        <div className="touch-up" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <canvas ref={canvas} role="img" aria-label="Your piece without its background" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }} />
-        </div>
-        <div className="row gap12 center-v">
-          <div className="segmented grow" role="group" aria-label="How wide it wipes">
-            <button className={broad ? '' : 'on'} aria-pressed={!broad} onClick={() => setBroad(false)}>Fine</button>
-            <button className={broad ? 'on' : ''} aria-pressed={broad} onClick={() => setBroad(true)}>Broad</button>
-          </div>
-          <button className="btn outlined" onClick={undo} disabled={!count || state !== 'ready'}><Icon name="back" size={18} /> Undo</button>
-        </div>
-        <button className="btn filled" onClick={() => void save()} disabled={!count || state !== 'ready'}>{state === 'saving' ? 'Saving…' : 'Save'}</button>
-      </Sheet>
-      {leaving && <Confirm title="Leave without saving?" confirmLabel="Leave" cancelLabel="Keep wiping" onConfirm={onClose} onCancel={() => setLeaving(false)} />}
-    </>
+    <Editor title="Touch up the picture" text="Wipe over what doesn't belong there, like a clip or a hanger. Use two fingers to zoom in." label="Your piece without its background"
+      canvas={canvas} state={state} count={count} rub={rub} onUndo={undo} make={() => kept(canvas.current!)} imageId={imageId} onClose={onClose}>
+      <button className="btn text self-start" disabled={count > 0} onClick={onMissing}>Is something missing?</button>{/* stays, or the picture would jump under the finger */}
+    </Editor>
+  );
+}
+
+/** The longer edge of the photo while it is worked on: enough to see the edge of a sleeve, and quick on a phone. */
+const WORK_EDGE = 640;
+/** Steps that can be undone. */
+const MOST_STEPS = 20;
+
+/** Brings back on the photo what the app missed. */
+export function Missing({ imageId, onClose }: { imageId: string; onClose: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const work = useRef<{ photo: Blob; image: ImageData; masks: Uint8ClampedArray[] } | null>(null);
+  const [count, setCount] = useState(0);
+  const [wiping, setWiping] = useState(false);
+  const [state, setState] = useState<State>('loading');
+  const mask = () => work.current!.masks[work.current!.masks.length - 1];
+  /** The photo, faint where it is left out. */
+  const redraw = () => {
+    const { image } = work.current!;
+    const shown = new ImageData(new Uint8ClampedArray(image.data), image.width, image.height);
+    mask().forEach((a, i) => { shown.data[i * 4 + 3] = 50 + (a * 205) / 255; });
+    canvas.current!.getContext('2d')!.putImageData(shown, 0, 0);
+  };
+  useEffect(() => {
+    let live = true;
+    const open = async () => {
+      const photo = (await getImage(imageId))!;
+      const [found, image] = await Promise.all([outline(photo), createImageBitmap(photo)]);
+      if (!live) return;
+      const scale = Math.min(1, WORK_EDGE / Math.max(image.width, image.height));
+      const [w, h] = [Math.round(image.width * scale), Math.round(image.height * scale)];
+      canvas.current!.width = w;
+      canvas.current!.height = h;
+      const c = canvas.current!.getContext('2d', { willReadFrequently: true })!;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(image, 0, 0, w, h);
+      image.close();
+      const pixels = c.getImageData(0, 0, w, h);
+      // What was found, as large as the photo here.
+      const small = document.createElement('canvas');
+      small.width = found.w;
+      small.height = found.h;
+      const s = small.getContext('2d')!;
+      const alpha = s.createImageData(found.w, found.h);
+      found.alpha.forEach((a, i) => { alpha.data[i * 4 + 3] = a; });
+      s.putImageData(alpha, 0, 0);
+      c.clearRect(0, 0, w, h);
+      c.drawImage(small, 0, 0, w, h);
+      const first = c.getImageData(0, 0, w, h).data.filter((_, i) => i % 4 === 3);
+      work.current = { photo, image: pixels, masks: [first] };
+      redraw();
+      setState('ready');
+    };
+    void open().catch(() => {
+      if (!live) return;
+      toast("Couldn't load the tool for this. The first time, it needs an internet connection.");
+      onClose();
+    });
+    return () => { live = false; };
+  }, [imageId]);
+  const rub = useRub(canvas, state === 'ready', {
+    onRub: (last) => {
+      const c = canvas.current!.getContext('2d')!;
+      c.strokeStyle = wiping ? '#d33' : '#2a7fff';
+      line(c, last);
+    },
+    onDone: (stroke) => {
+      const { image, masks } = work.current!;
+      masks.push(wiping ? wipeOff(mask(), image.width, image.height, stroke) : bringBack(mask(), image.data, image.width, image.height, stroke));
+      if (masks.length > MOST_STEPS + 1) masks.shift();
+      setCount(masks.length - 1);
+      redraw();
+    },
+    onDrop: redraw,
+  });
+  const undo = () => {
+    work.current!.masks.pop();
+    setCount(work.current!.masks.length - 1);
+    redraw();
+  };
+  const make = () => {
+    const { photo, image: { width: w, height: h } } = work.current!;
+    return cutAlong(photo, { alpha: soften(mask(), w, h), w, h });
+  };
+  return (
+    <Editor title="What is missing?" text="Rub along what is faint but belongs to it, like a sleeve. The app finds its edges." label="Your photo, faint where it is left out"
+      canvas={canvas} state={state} count={count} rub={rub} onUndo={undo} make={make} imageId={imageId} onClose={onClose}>
+      <div className="segmented" role="group" aria-label="What the finger does">
+        <button className={wiping ? '' : 'on'} aria-pressed={!wiping} onClick={() => setWiping(false)}>Bring back</button>
+        <button className={wiping ? 'on' : ''} aria-pressed={wiping} onClick={() => setWiping(true)}>Wipe off</button>
+      </div>
+    </Editor>
   );
 }
