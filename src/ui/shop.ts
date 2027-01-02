@@ -58,6 +58,8 @@ export function stopAsking(imageIds: string[]) {
   tell();
 }
 export const toAsk = (items: ClothingItem[]) => items.filter((i) => i.createdAt >= from() && asks().includes(i.imageId) && !shopMark(i));
+/** Those the app could not cut out, whether or not there are to be shop pictures. */
+export const notCut = (items: ClothingItem[]) => items.filter((i) => asks().includes(i.imageId) && !shopMark(i));
 /** The user agreed to whole photos being sent without asking each time. */
 export const wholeAllowed = () => getFlag(WHOLE_KEY);
 export const allowWhole = () => setFlag(WHOLE_KEY, true);

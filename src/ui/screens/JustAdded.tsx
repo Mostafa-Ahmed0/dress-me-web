@@ -8,9 +8,10 @@ import { forgetAdded, useAdded } from '../added';
 import { clearsLater, drawOlder, noRoom, olderOnes, useClearing } from '../clear';
 import { Icon, Photo } from '../components';
 import { titleOf } from '../format';
-import { allowWhole, drawOne, drawShopPictures, shopMark, shopOn, stopAsking, toAsk, useDrawing, wholeAllowed, type Sent } from '../shop';
+import { allowWhole, drawOne, drawShopPictures, notCut, shopMark, shopOn, stopAsking, toAsk, useDrawing, wholeAllowed, type Sent } from '../shop';
 import { go, hasCutout, toast, type AppData } from '../store';
 import { AskShopPicture } from './ItemDetail';
+import { Missing } from './TouchUp';
 
 export function JustAdded({ data }: { data: AppData }) {
   const ids = useAdded();
@@ -18,6 +19,7 @@ export function JustAdded({ data }: { data: AppData }) {
   const clearing = useClearing();
   const drawing = useDrawing();
   const [asking, setAsking] = useState<ClothingItem | null>(null);
+  const [byHand, setByHand] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const added = data.items.filter((i) => ids.includes(i.id));
   const wanted = accountsConfigured && canCutOut() && shopOn();
@@ -27,7 +29,9 @@ export function JustAdded({ data }: { data: AppData }) {
   if (!shown.length) return wanted && acct.user ? <OlderOnes items={data.owned} /> : null;
 
   const ask = open.find((i) => shown.includes(i));
-  const waiting = added.some((i) => !hasCutout(i.imageId) && !open.includes(i));
+  const left = notCut(shown).filter((i) => !hasCutout(i.imageId));
+  const uncut = ask ?? left[0];
+  const waiting = added.some((i) => !hasCutout(i.imageId) && !left.includes(i));
   const one = shown.length === 1 ? shown[0] : null;
   let status: string, working = false;
   const drawn = added.filter((i) => hasCutout(i.imageId) && !shopMark(i));
@@ -36,19 +40,19 @@ export function JustAdded({ data }: { data: AppData }) {
   else if (clearing && waiting) [status, working] = ['Taking the background away…', true];
   else if (waiting && noRoom() || (drawn.length && drawing.stopped === 'full')) status = DEVICE_FULL;
   else if (added.some((i) => clearsLater(i.imageId))) status = 'No connection. The background goes away by itself once it is back.';
-  else if (ask) status = `The app couldn't cut ${one ? 'it' : `${open.length === 1 ? 'one piece' : `${open.length} pieces`}`} out. A shop picture needs the whole photo.`;
+  else if (uncut) status = `The app couldn't cut ${one ? 'it' : left.length === 1 ? 'one piece' : `${left.length} pieces`} out by itself. Help it with your finger${ask ? ', or let an AI draw it from the whole photo' : ''}.`;
   else if (wanted && !acct.user) status = 'Sign in, and your clothes get pictures as in a shop by themselves.';
   else if (drawn.length && drawing.stopped === 'today') status = 'No more shop pictures today. The rest follow tomorrow.';
   else if (drawn.length && drawing.stopped === 'failed') status = "Couldn't reach the service for shop pictures. The app tries again by itself.";
   else if (added.some((i) => shopMark(i) === 'refused')) status = "The shop picture didn't look like your piece, so your own picture stays.";
-  else if (added.some((i) => shopMark(i) === 'made')) status = one ? 'Its shop picture is ready.' : 'The shop pictures are ready.';
+  else if (added.some((i) => shopMark(i) === 'made')) status = one ? 'Its picture is ready.' : 'The pictures are ready.';
   else status = one ? "It's in your wardrobe." : "They're in your wardrobe.";
 
-  const signIn = !ask && wanted && !acct.user;
+  const signIn = !uncut && wanted && !acct.user;
   const matched = added.length > 0 && one != null && itemSlot(one) !== 'ACCESSORY';
-  const buttons = signIn || matched || (ask && !busy);
+  const buttons = signIn || matched || (uncut && !busy);
   const close = () => {
-    stopAsking(open.map((i) => i.imageId));
+    stopAsking([...open, ...left].map((i) => i.imageId));
     forgetAdded();
   };
   const make = async (item: ClothingItem, sent: Sent, always: boolean) => {
@@ -78,11 +82,13 @@ export function JustAdded({ data }: { data: AppData }) {
         <button className="icon-btn" aria-label="Close" onClick={close}><Icon name="close" /></button>
       </div>
       {buttons && <div className="row wrap">
-        {ask && !busy && <button className="btn text small" onClick={() => setAsking(ask)}>Look at the photo</button>}
+        {uncut && !busy && <button className="btn text small" onClick={() => setByHand(uncut.imageId)}>Cut it out</button>}
+        {ask && !busy && <button className="btn text small" onClick={() => setAsking(ask)}>Make a shop picture</button>}
         {signIn && <button className="btn text small" onClick={() => go('account')}>Sign in</button>}
         {matched && <button className="btn text small" onClick={() => go(`match/${one.id}`)}>See its outfits</button>}
       </div>}
       {asking && <AskShopPicture item={asking} onMake={(sent, always) => void make(asking, sent, always)} onClose={() => setAsking(null)} />}
+      {byHand && <Missing imageId={byHand} onClose={() => setByHand(null)} />}
     </section>
   );
 }

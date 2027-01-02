@@ -199,7 +199,7 @@ test.describe.serial('Accounts and sync', () => {
     await add(one, 'Shop tee');
     await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Making the shop picture', { timeout: 60_000 });
     await expect.poll(() => server.shop.asked.length, { timeout: 30_000 }).toBeGreaterThan(first);
-    await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Its shop picture is ready', { timeout: 60_000 });
+    await expect(one.getByRole('region', { name: 'Just added' })).toContainText('Its picture is ready', { timeout: 60_000 });
     await go(one, 'profile');
     const on = one.getByRole('switch', { name: /Shop-style pictures/ });
     await expect(on).toBeChecked();
@@ -275,7 +275,11 @@ test.describe.serial('Accounts and sync', () => {
     await one.reload();
     await go(one, 'today');
     const card = one.getByRole('region', { name: 'Just added' });
-    await expect(card).toContainText('A shop picture needs the whole photo');
+    await expect(card).toContainText('Help it with your finger, or let an AI draw it from the whole photo');
+    await expect(card.getByRole('button', { name: 'Make a shop picture' })).toBeVisible();
+    await card.getByRole('button', { name: 'Cut it out' }).click();
+    await expect(one.getByRole('dialog', { name: 'What is missing?' }).locator('canvas')).toBeVisible({ timeout: 60_000 });
+    await one.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
     expect(server.shop.asked).toHaveLength(whole);
     await card.getByRole('button', { name: 'Close' }).click();
     await expect(card).toHaveCount(0);
