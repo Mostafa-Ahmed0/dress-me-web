@@ -1,7 +1,7 @@
 // Naming-only colours (engine/color.ts NAMING_ONLY); the same cases run on Android in ColorNamingTest.kt.
 import { describe, expect, it } from 'vitest';
 import { nameOf, personalPalette } from '../src/engine/analyzer';
-import { emptyProfile, newItem } from '../src/engine/model';
+import { emptyProfile, itemColor, newItem } from '../src/engine/model';
 import { Draft } from '../src/ui/draft';
 import { kindLabel, plainReasons, titleOf } from '../src/ui/format';
 
@@ -68,5 +68,22 @@ describe('an item that is being edited', () => {
     expect(Draft.changes({ ...draft, name: 'Old ones' }, item)).toBe(true);
     expect(Draft.changes(Draft.removeColor(draft, 1), item)).toBe(true);
     expect(Draft.changes({ ...draft, seasons: [] }, item)).toBe(true);
+  });
+});
+
+describe('a piece that changes while it is being edited', () => {
+  const opened = newItem({ id: 1, category: 'BELT', colors: [itemColor(c(0xaa8866), 1)], warmth: 1 });
+  // The background was removed meanwhile, which corrected the colours; another device made it warmer.
+  const now = { ...opened, colors: [itemColor(c(0x112244), 1)], warmth: 3, away: true };
+  it('gets only what was changed in the form', () => {
+    const saved = Draft.applyTo(Draft.onto({ ...Draft.from(opened), name: 'Silk belt' }, opened, now), now);
+    expect(saved).toEqual({ ...now, name: 'Silk belt' });
+  });
+  it('keeps what was chosen in the form', () => {
+    const saved = Draft.applyTo(Draft.onto({ ...Draft.withCategory(Draft.from(opened), 'SCARF'), warmth: 5 }, opened, now), now);
+    expect([saved.category, saved.warmth, saved.colors]).toEqual(['SCARF', 5, now.colors]);
+  });
+  it('asks about nothing if the form was left as it was', () => {
+    expect(Draft.changes(Draft.onto(Draft.from(opened), opened, now), now)).toBe(false);
   });
 });

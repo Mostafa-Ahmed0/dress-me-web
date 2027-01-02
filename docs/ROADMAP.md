@@ -154,6 +154,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **An edited outfit can stay beside the one it came from** ("Keep both" in `Build.tsx`): saving other pieces replaced the original, a complaint about Whering too. Taking an outfit out of the saved ones can be undone and keeps its name, also by tapping the bookmark again on Today or Match (`namesBefore` in `src/data/db.ts`).
 - **Planning a day that is planned already** (`takenBy`, `firstFree` in `src/data/week.ts`) says what it replaces, and suggests the next free day; before, a second plan two weeks ahead silently took the place of the first.
 - **New versions take over by themselves** (`updateWhenIdle` in `src/ui/reload.ts`): they were loaded but waited until the app had been closed completely, as the service worker was never told to go ahead. Now they come as soon as nothing is open, typed or being photographed; the old version keeps its files until then.
+- **Saving the form of a piece changes only what was changed in it** (`Draft.onto`): opened while the background was still being removed, it put back the colours from before they were corrected, or undid what another device had changed.
 - **A new picture shows at once** (`changeCutout`, `usePhotoUrl`): one that replaced another, such as a finished shop picture, stayed hidden until one left the screen and came back. Found by the test of touching up.
 
 ## Next

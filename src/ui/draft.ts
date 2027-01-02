@@ -77,6 +77,14 @@ export const Draft = {
     waterResistant: d.waterResistant,
     seasons: d.seasons,
   }),
+  /** What was changed in the form since it was [opened], onto the piece as it is [now]: meanwhile its colours may have been
+   *  corrected as the background went, or another device may have changed it. */
+  onto: (d: ItemDraft, opened: ClothingItem, now: ClothingItem): ItemDraft => {
+    const [a, b] = [Draft.from(opened), Draft.from(now)];
+    const same = (...keys: (keyof ItemDraft)[]) => keys.every((k) => JSON.stringify(d[k]) === JSON.stringify(a[k]));
+    const left = (...keys: (keyof ItemDraft)[]) => (same(...keys) ? Object.fromEntries(keys.map((k) => [k, b[k]])) : {});
+    return { ...d, ...left('category', 'kind'), ...left('colors'), ...left('warmth'), ...left('formality'), ...left('pattern'), ...left('waterResistant'), ...left('name'), ...left('seasons') };
+  },
   /** Whether saving would change anything about [i]. */
   changes: (d: ItemDraft, i: ClothingItem): boolean => JSON.stringify(Draft.applyTo(d, i)) !== JSON.stringify(Draft.applyTo(Draft.from(i), i)),
 };

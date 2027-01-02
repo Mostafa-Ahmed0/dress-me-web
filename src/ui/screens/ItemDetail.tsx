@@ -25,6 +25,8 @@ import { ReviewForm, colourAt } from './ReviewForm';
 export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const item = [...data.owned, ...data.wanted].find((i) => i.id === id);
   const [edit, setEdit] = useState<ItemDraft | null>(null);
+  /** The piece as it was when the form was opened. */
+  const opened = useRef<ClothingItem | null>(null);
   const [saving, setSaving] = useState(false);
   const [pricing, setPricing] = useState(false);
   const [noting, setNoting] = useState(false);
@@ -33,7 +35,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
   const url = usePhotoUrl(item?.imageId);
   useTint(item ? dominantColor(item) : null);
   // Asks only if there is something to lose.
-  const stopEditing = () => (edit && item && Draft.changes(edit, item) ? setConfirmDiscard(true) : setEdit(null));
+  const stopEditing = () => (edit && item && Draft.changes(Draft.onto(edit, opened.current ?? item, item), item) ? setConfirmDiscard(true) : setEdit(null));
   useUnsavedWork(edit != null && item != null, stopEditing);
 
   if (!data.loaded) return <div className="screen"><TopBar title="Item" onBack={() => back()} /><Loading text="Loading item…" /></div>;
@@ -60,7 +62,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
     if (!edit || !edit.category) return;
     setSaving(true);
     try {
-      await updateItem(Draft.applyTo(edit, item));
+      await updateItem(Draft.applyTo(Draft.onto(edit, opened.current ?? item, item), item));
       setEdit(null);
       toast('Changes saved.');
     } catch {
@@ -105,7 +107,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               <button className="icon-btn" onClick={toggleFav} aria-pressed={item.favorite} aria-label={item.favorite ? 'Remove from favourites' : 'Add to favourites'}>
                 <Icon name={item.favorite ? 'heart' : 'heartOutline'} className={item.favorite ? 'primary' : ''} />
               </button>
-              <button className="icon-btn" onClick={() => setEdit(Draft.from(item))} aria-label="Edit item"><Icon name="edit" /></button>
+              <button className="icon-btn" onClick={() => { opened.current = item; setEdit(Draft.from(item)); }} aria-label="Edit item"><Icon name="edit" /></button>
             </>
           }
         />
