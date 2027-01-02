@@ -1,7 +1,7 @@
 // Plan: everything that looks further than today. The week, a trip, the user's own outfits, and what was worn.
 import { useState } from 'react';
 import { isComplete, makeOutfit, type ClothingItem, type Outfit } from '../../engine/model';
-import { toggleSavedOutfit } from '../../data/db';
+import { saveOutfit, toggleSavedOutfit } from '../../data/db';
 import { loadTrip, outfitThere, restoreTrip } from '../../data/trip';
 import { laterDays, loadWeek } from '../../data/week';
 import { engine } from '../../worker/client';
@@ -68,10 +68,18 @@ function SavedOutfit({ data, id, name, items, onClose }: { data: AppData; id: nu
     makeOutfit(items, await engine.scoreOutfit(makeOutfit(items), { profile: data.profile, weather, targetFormality: null }).catch(() => makeOutfit(items).score)), '');
   const o = scored.state === 'ready' ? scored.value : makeOutfit(items);
   const ids = o.items.map((i) => i.id);
+  const remove = async () => {
+    try {
+      await toggleSavedOutfit(ids);
+      toast('Removed from saved outfits.', { label: 'Undo', run: () => void saveOutfit(ids, name ?? '').catch(() => toast("Couldn't undo that.")) });
+    } catch {
+      toast("Couldn't update saved outfits. Please try again.");
+    }
+  };
   return (
     <Sheet title="Saved outfit" onClose={onClose}>
       <OutfitCard outfit={o} title={name ?? outfitName(orderedItems(o))} saved
-        onToggleSave={() => toggleSavedOutfit(ids).catch(() => toast("Couldn't update saved outfits. Please try again."))}
+        onToggleSave={() => void remove()}
         wornToday={isComplete(o) ? wornOn(data.wears, ids, localDay()) != null : undefined} onToggleWorn={() => void toggleWornToday(o, data.wears)}
         footer={<button className="btn text small" onClick={() => go(`build/${id}`)}><Icon name="edit" size={16} /> Edit or name it</button>} />
     </Sheet>

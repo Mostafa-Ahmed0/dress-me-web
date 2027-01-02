@@ -394,7 +394,7 @@ export async function toggleSavedOutfit(itemIds: number[]): Promise<void> {
   notify();
 }
 
-/** Saves an outfit put together by hand, or changes the saved outfit [id]. The same pieces are saved once. */
+/** Saves an outfit put together by hand, or changes the saved outfit [id]. The same pieces are saved once, and keep their name if none is given. */
 export async function saveOutfit(itemIds: number[], name: string, id?: number): Promise<number> {
   const tx = (await db()).transaction(['outfits', 'pending'], 'readwrite');
   const store = tx.objectStore('outfits');
@@ -408,7 +408,7 @@ export async function saveOutfit(itemIds: number[], name: string, id?: number): 
     await markPending(tx, 'outfits', o.uid, true, nextEditTime(o.modifiedAt, now));
   }
   const record = {
-    ...(keep ?? { createdAt: now }), itemIds, name: name.trim() || null, uid: keep?.uid ?? crypto.randomUUID(), modifiedAt: nextEditTime(keep?.modifiedAt, now),
+    ...(keep ?? { createdAt: now }), itemIds, name: name.trim() || (id == null ? keep?.name : null) || null, uid: keep?.uid ?? crypto.randomUUID(), modifiedAt: nextEditTime(keep?.modifiedAt, now),
   };
   const key = (await store.put(record as SavedOutfit)) as number;
   await markPending(tx, 'outfits', record.uid, false, record.modifiedAt);

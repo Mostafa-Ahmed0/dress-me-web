@@ -806,11 +806,32 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.getByLabel('Name (optional)').fill('Monday');
     await page.goBack();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Keep editing' }).click();
-    await page.getByRole('button', { name: 'Save outfit' }).click();
-    await page.getByRole('button', { name: 'Monday', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Keep both' })).toHaveCount(0); // only a name has changed
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    const monday = page.getByRole('button', { name: 'Monday', exact: true });
+    await monday.click();
+    const looks = page.locator('.saved-grid > li');
+    const before = await looks.count();
+    // Other pieces: the outfit one started from can stay.
+    await page.getByRole('article', { name: 'Monday' }).getByRole('button', { name: 'Edit or name it' }).click();
+    await piece('Jeans').click();
+    await shot(page, '83_outfit_keep_both');
+    await page.getByRole('button', { name: 'Keep both' }).click();
+    await expect(looks).toHaveCount(before + 1);
+    await expect(monday).toHaveCount(1);
+    await monday.click();
+    await expect(page.getByRole('article', { name: 'Monday' }).getByRole('button', { name: /chinos/i })).toBeVisible();
+    // Taken out by mistake, it comes back with its name.
     await page.getByRole('article', { name: 'Monday' }).getByRole('button', { name: 'Remove from saved outfits' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByRole('article', { name: 'Monday' })).toHaveCount(0);
+    await expect(monday).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(monday).toBeVisible();
+    for (let n = before + 1; n >= before; n--) { // both, the newest come first
+      await looks.first().getByRole('button').click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Remove from saved outfits' }).click();
+      await expect(looks).toHaveCount(n - 1);
+    }
   });
 
   test('the Back button does not throw away unsaved work', async () => {

@@ -1,7 +1,7 @@
 // Put an outfit together by hand: pick pieces, see the score change, give it a name and keep it.
 import { useEffect, useState } from 'react';
 import { isComplete, makeOutfit, missingSlots, type ClothingItem, type Outfit } from '../../engine/model';
-import { saveOutfit } from '../../data/db';
+import { saveOutfit, wearKey } from '../../data/db';
 import { engine } from '../../worker/client';
 import { Confirm, EmptyState, Loading, OutfitCard, PickGrid, TopBar } from '../components';
 import { back, go, toast, useAsync, useUnsavedWork, type AppData } from '../store';
@@ -26,12 +26,15 @@ export function BuildScreen({ data, id }: { data: AppData; id: number | null }) 
   const [scored] = useAsync<Outfit>(items.length ? JSON.stringify([data.rev, items.map((i) => i.id)]) : null,
     async () => makeOutfit(items, await engine.scoreOutfit(makeOutfit(items), { profile: data.profile, weather, targetFormality: null })), "Couldn't score this outfit.");
 
-  const save = async () => {
+  /** Other pieces than the saved outfit has: it can stay as it is, beside this one. */
+  const other = saved != null && items.length >= 2 && wearKey(items.map((i) => i.id)) !== wearKey(saved.itemIds);
+  const save = async (both = false) => {
     try {
-      await saveOutfit(items.map((i) => i.id), name, saved?.id);
+      // The name stays with the outfit that had it, unless a new one was typed.
+      await saveOutfit(items.map((i) => i.id), both && name.trim() === saved?.name ? '' : name, both ? undefined : saved?.id);
       setChanged(false);
       go('plan');
-      toast('Outfit saved.');
+      toast(both ? 'Saved as another outfit.' : 'Outfit saved.');
     } catch {
       toast("Couldn't save the outfit. Please try again.");
     }
@@ -53,7 +56,10 @@ export function BuildScreen({ data, id }: { data: AppData; id: number | null }) 
       </main>
       <footer className="bottom-bar">
         {items.length > 0 && !isComplete(makeOutfit(items)) && <p className="body-s muted">You can save it like this and finish it later ({missingSlots(makeOutfit(items)).length} missing).</p>}
-        <button className="btn filled" disabled={items.length < 2 || (saved != null && !changed)} onClick={() => void save()}>{items.length < 2 ? 'Pick at least 2 pieces' : 'Save outfit'}</button>
+        <div className="actions">
+          {other && <button className="btn outlined" onClick={() => void save(true)}>Keep both</button>}
+          <button className="btn filled" disabled={items.length < 2 || (saved != null && !changed)} onClick={() => void save()}>{items.length < 2 ? 'Pick at least 2 pieces' : saved ? 'Save changes' : 'Save outfit'}</button>
+        </div>
       </footer>
       {leaving && (
         <Confirm title="Discard this outfit?" confirmLabel="Discard" cancelLabel="Keep editing" onCancel={() => setLeaving(false)} onConfirm={() => { setLeaving(false); back('plan'); }} />

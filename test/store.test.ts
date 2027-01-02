@@ -180,6 +180,8 @@ describe('own outfits', () => {
     expect(await saved()).toEqual([[[11, 12], 'Friday']]);
     expect(await saveOutfit([12, 11], 'Office')).toBe(id); // the same pieces: renamed, not doubled
     expect(await saved()).toEqual([[[12, 11], 'Office']]);
+    await saveOutfit([11, 12], '');
+    expect(await saved()).toEqual([[[11, 12], 'Office']]); // saved again without a name: it keeps the one it has
     await saveOutfit([11, 13], '', id);
     expect(await saved()).toEqual([[[11, 13], null]]);
     const o = (await allSavedOutfits())[0];
