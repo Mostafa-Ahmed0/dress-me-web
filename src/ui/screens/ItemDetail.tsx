@@ -4,7 +4,7 @@ import { kindName, kindOf, MAX_NOTE, FORMALITY_NAME, PATTERN_NAME, SEASONS, SEAS
 import { clash } from '../../engine/clash';
 import { DEVICE_FULL, deleteItem, getImage, getItem, isFull, replacePhoto, setAway, setStored, setNote, setPrice, updateItem } from '../../data/db';
 import { canCutOut, cutOut } from '../../image/cutoutClient';
-import { importPhoto } from '../../image/photo';
+import { importPhoto, type ImportedPhoto } from '../../image/photo';
 import { engine } from '../../worker/client';
 import { localDay, relativeDay, toggleWornToday, wearStats, wornOn } from '../wear';
 import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
@@ -275,35 +275,65 @@ function GoesWith({ item, data }: { item: ClothingItem; data: AppData }) {
 
 export const CUT_FAILED = "Couldn't load the tool for this. The first time, it needs an internet connection.";
 
-/** Takes another photo of the same garment. Its colours are only changed if the user wants that. */
+/** Takes another photo of the same garment, shown before it replaces the old one for good. Its colours are only changed if the user wants that. */
 function ChangePhotoButton({ id }: { id: number }) {
   const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<(ImportedPhoto & { url: string }) | null>(null);
+  const [recolour, setRecolour] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const change = async (file: File | undefined) => {
+  useEffect(() => () => { if (found) URL.revokeObjectURL(found.url); }, [found]);
+  const look = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
     try {
       const p = await importPhoto(file);
-      await replacePhoto(id, p.jpeg);
-      const changed = await getItem(id);
-      if (changed) clearByItself([changed], true);
-      const recolour = async () => {
-        const colors = await engine.extractColors(p.analysis.pixels, p.analysis.width, p.analysis.height);
+      setRecolour(false);
+      setFound({ ...p, url: URL.createObjectURL(p.jpeg) });
+    } catch {
+      toast("Couldn't open that photo. The old one stays.");
+    }
+    setBusy(false);
+  };
+  const use = async ({ jpeg, analysis }: ImportedPhoto) => {
+    setFound(null);
+    setBusy(true);
+    try {
+      await replacePhoto(id, jpeg);
+      let said = 'Photo changed.';
+      if (recolour) {
+        const colors = await engine.extractColors(analysis.pixels, analysis.width, analysis.height).catch(() => []);
         const now = await getItem(id);
         if (now && colors.length) await updateItem({ ...now, colors });
-        else toast("Couldn't find colours in the new photo. The old ones stay.");
-      };
-      toast('Photo changed. The colours are still the old ones.', { label: 'Use new colours', run: () => void recolour().catch(() => toast("Couldn't update the colours.")) });
+        else said = "Photo changed. Couldn't find its colours, so the old ones stay.";
+      }
+      const changed = await getItem(id);
+      if (changed) clearByItself([changed], true);
+      toast(said);
     } catch (e) {
-      toast(isFull(e) ? DEVICE_FULL : "Couldn't open that photo. The old one stays.");
-    } finally {
-      setBusy(false);
+      toast(isFull(e) ? DEVICE_FULL : "Couldn't change the photo. Please try again.");
     }
+    setBusy(false);
   };
   return (
     <>
-      <input ref={input} type="file" accept="image/*" hidden data-testid="change-photo" onChange={(e) => { void change(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={input} type="file" accept="image/*" hidden data-testid="change-photo" onChange={(e) => { void look(e.target.files?.[0]); e.target.value = ''; }} />
       <button className="btn action" onClick={() => input.current?.click()} disabled={busy}><Icon name="camera" size={18} /> {busy ? 'Changing…' : 'Change photo'}</button>
+      {found && (
+        <Sheet title="Use this photo instead?" onClose={() => setFound(null)}>
+          <div className="photo shop-ask"><img src={found.url} alt="The new photo" /></div>
+          <label className="row switch-row">
+            <span className="col grow">
+              <span className="title-s">Take its colours too</span>
+              <span className="body-s muted">Otherwise the piece keeps the colours it has.</span>
+            </span>
+            <input type="checkbox" role="switch" checked={recolour} onChange={(e) => setRecolour(e.target.checked)} />
+          </label>
+          <div className="row gap12">
+            <button className="btn outlined grow" onClick={() => setFound(null)}>Keep the old one</button>
+            <button className="btn filled grow" onClick={() => void use(found)}>Use this</button>
+          </div>
+        </Sheet>
+      )}
     </>
   );
 }
