@@ -31,10 +31,10 @@ async function kept(canvas: HTMLCanvasElement): Promise<Blob | null> {
 }
 
 /** What both ways have in common: the picture, how wide the finger is, Undo and Save. */
-function Editor({ title, text, canvas, label, state, count, rub, onUndo, make, imageId, onClose, children }: {
+function Editor({ title, text, canvas, label, state, count, rub, onUndo, make, imageId, onClose, onSaved, children }: {
   title: string; text: string; canvas: RefObject<HTMLCanvasElement>; label: string; state: State; count: number; onUndo: () => void;
   rub: { broad: boolean; setBroad: (b: boolean) => void; view: View; touch: Record<'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel', PointerEventHandler> };
-  make: () => Promise<Blob | null>; imageId: string; onClose: () => void; children?: ReactNode;
+  make: () => Promise<Blob | null>; imageId: string; onClose: () => void; onSaved?: () => void; children?: ReactNode;
 }) {
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -45,6 +45,7 @@ function Editor({ title, text, canvas, label, state, count, rub, onUndo, make, i
       const blob = await make();
       if (blob) {
         await keepTouchedUp(imageId, blob);
+        onSaved?.();
         return onClose();
       }
       toast('Nothing is left of the piece. Undo some of it first.');
@@ -78,7 +79,7 @@ function Editor({ title, text, canvas, label, state, count, rub, onUndo, make, i
 }
 
 /** Wipes something off the picture there is. [onMissing]: to the other way. */
-export function TouchUp({ imageId, onClose, onMissing }: { imageId: string; onClose: () => void; onMissing: () => void }) {
+export function TouchUp({ imageId, onClose, onSaved, onMissing }: { imageId: string; onClose: () => void; onSaved?: () => void; onMissing: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const picture = useRef<ImageBitmap | null>(null);
   const strokes = useRef<Stroke[]>([]);
@@ -123,7 +124,7 @@ export function TouchUp({ imageId, onClose, onMissing }: { imageId: string; onCl
   };
   return (
     <Editor title="Touch up the picture" text="Wipe over what doesn't belong there, like a clip or a hanger. Use two fingers to zoom in." label="Your piece without its background"
-      canvas={canvas} state={state} count={count} rub={rub} onUndo={undo} make={() => kept(canvas.current!)} imageId={imageId} onClose={onClose}>
+      canvas={canvas} state={state} count={count} rub={rub} onUndo={undo} make={() => kept(canvas.current!)} imageId={imageId} onClose={onClose} onSaved={onSaved}>
       <button className="btn text self-start" disabled={count > 0} onClick={onMissing}>Is something missing?</button>{/* stays, or the picture would jump under the finger */}
     </Editor>
   );
@@ -135,7 +136,7 @@ const WORK_EDGE = 640;
 const MOST_STEPS = 20;
 
 /** Brings back on the photo what the app missed. */
-export function Missing({ imageId, onClose }: { imageId: string; onClose: () => void }) {
+export function Missing({ imageId, onClose, onSaved }: { imageId: string; onClose: () => void; onSaved?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const work = useRef<{ photo: Blob; image: ImageData; masks: Uint8ClampedArray[] } | null>(null);
   const [count, setCount] = useState(0);
@@ -212,7 +213,7 @@ export function Missing({ imageId, onClose }: { imageId: string; onClose: () => 
   };
   return (
     <Editor title="What is missing?" text="Rub along what is faint but belongs to it, like a sleeve. The app finds its edges." label="Your photo, faint where it is left out"
-      canvas={canvas} state={state} count={count} rub={rub} onUndo={undo} make={make} imageId={imageId} onClose={onClose}>
+      canvas={canvas} state={state} count={count} rub={rub} onUndo={undo} make={make} imageId={imageId} onClose={onClose} onSaved={onSaved}>
       <div className="segmented" role="group" aria-label="What the finger does">
         <button className={wiping ? '' : 'on'} aria-pressed={!wiping} onClick={() => setWiping(false)}>Bring back</button>
         <button className={wiping ? 'on' : ''} aria-pressed={wiping} onClick={() => setWiping(true)}>Wipe off</button>

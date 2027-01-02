@@ -149,6 +149,7 @@ What is being worked on, in order. Each item goes through a branch, tests first,
 - **Backups hold the pictures too** (`exportBackup`), not only the photos: what was touched up by hand was lost when a backup was restored, and shop pictures were drawn again, at the cost of the day's. Older backups still work.
 - **Undo for the picture of a piece** (`withWayBack` in `src/ui/clear.ts`): going back to the photo, or making the picture from it again, deleted for good what had been touched up by hand.
 - **Another photo is shown before it replaces the old one**, with the choice to take its colours; before, a wrong tap in the gallery lost the old photo for good.
+- **After a change to its picture, the page of a piece goes back up to it** (`showPicture` in `ItemDetail.tsx`): the buttons are at the other end, and one could not see what had happened. The tools for it stood 500 random strokes and 28 saves without an error.
 - **The wardrobe by most or least worn** (`filterAndSort`): what is never worn comes first, to wear it again, put it away or part with it.
 - **A new picture shows at once** (`changeCutout`, `usePhotoUrl`): one that replaced another, such as a finished shop picture, stayed hidden until one left the screen and came back. Found by the test of touching up.
 

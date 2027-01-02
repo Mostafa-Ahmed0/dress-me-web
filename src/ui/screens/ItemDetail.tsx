@@ -11,7 +11,7 @@ import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, 
 import { warmthLabel, titleOf } from '../format';
 import { alike, alikeText } from '../like';
 import { clearByItself, showPhoto, useClearing, withWayBack } from '../clear';
-import { useTint } from '../motion';
+import { calm, useTint } from '../motion';
 import { noteParts } from '../note';
 import { costPerWear, parsePrice, showMoney } from '../worth';
 import { accountsConfigured, useAccount } from '../../sync/account';
@@ -308,6 +308,7 @@ function ChangePhotoButton({ id }: { id: number }) {
       }
       const changed = await getItem(id);
       if (changed) clearByItself([changed], true);
+      showPicture();
       toast(said);
     } catch (e) {
       toast(isFull(e) ? DEVICE_FULL : "Couldn't change the photo. Please try again.");
@@ -456,17 +457,21 @@ function TouchUpButton({ item }: { item: ClothingItem }) {
   return (
     <>
       <button className="btn action" onClick={() => setOpen('wipe')} disabled={drawing.left > 0 && !shopMark(item)}><Icon name="edit" size={18} /> Touch up</button>
-      {open === 'wipe' && <TouchUp imageId={item.imageId} onClose={() => setOpen(null)} onMissing={() => setOpen('missing')} />}
-      {open === 'missing' && <Missing imageId={item.imageId} onClose={() => setOpen(null)} />}
+      {open === 'wipe' && <TouchUp imageId={item.imageId} onClose={() => setOpen(null)} onSaved={showPicture} onMissing={() => setOpen('missing')} />}
+      {open === 'missing' && <Missing imageId={item.imageId} onClose={() => setOpen(null)} onSaved={showPicture} />}
     </>
   );
 }
+
+/** The buttons for the picture are at the other end of the page: back up to see what became of it. */
+const showPicture = () => window.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
 
 /** With Undo, for the picture it takes away may have been made by hand. */
 async function changePicture(item: ClothingItem, change: () => Promise<void>, done: string) {
   const failed = () => toast("Couldn't change the picture.");
   try {
     const undo = await withWayBack(item, change);
+    showPicture();
     toast(done, { label: 'Undo', run: () => void undo().catch(failed) });
   } catch {
     failed();
@@ -520,6 +525,7 @@ function CutOutButton({ item }: { item: ClothingItem }) {
   const keep = () => {
     changeCutout(imageId, cut!.blob).then(() => forgetShopPicture(imageId)).then(drawShopPictures).catch(() => toast("Couldn't save the picture. The device may be full."));
     setCut(null);
+    showPicture();
   };
   return (
     <>
@@ -537,7 +543,7 @@ function CutOutButton({ item }: { item: ClothingItem }) {
           <button className="btn text" onClick={() => (setCut(null), setMissing(true))}>Is something missing?</button>
         </Sheet>
       )}
-      {missing && <Missing imageId={imageId} onClose={() => setMissing(false)} />}
+      {missing && <Missing imageId={imageId} onClose={() => setMissing(false)} onSaved={showPicture} />}
     </>
   );
 }

@@ -388,6 +388,7 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     const [left, now] = await solid();
     expect(left, 'the rest is still there').toBeGreaterThan(all * 0.5);
     expect(now, 'no empty space where it was').toBeLessThan(shape * 0.95);
+    await expect(picture, 'one sees what became of it').toBeInViewport({ ratio: 0.8 });
     await shot(page, '20c_touched_up');
     await page.getByRole('button', { name: 'Show the photo again' }).click();
     await expect(page.locator('main .detail-photo.cutout')).toHaveCount(0);
