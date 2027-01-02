@@ -375,22 +375,29 @@ export async function allSavedOutfits(): Promise<SavedOutfit[]> {
   return (await (await db()).getAll('outfits')).sort((a, b) => b.createdAt - a.createdAt);
 }
 
+/** The names of outfits taken out of the saved ones since the app was opened: a second tap on the bookmark brings them back whole. */
+export const namesBefore = new Map<string, string>();
+
 export async function toggleSavedOutfit(itemIds: number[]): Promise<void> {
   const tx = (await db()).transaction(['outfits', 'pending'], 'readwrite');
   const key = [...itemIds].sort((a, b) => a - b).join('-');
   // More than one if two devices saved the same outfit: all of them go.
   const existing = (await tx.objectStore('outfits').getAll()).filter((o) => [...o.itemIds].sort((a, b) => a - b).join('-') === key);
   const now = editClock();
+  const named = existing.find((o) => o.name)?.name;
+  const name = namesBefore.get(key) ?? null;
   for (const o of existing) {
     await tx.objectStore('outfits').delete(o.id);
     await markPending(tx, 'outfits', o.uid, true, nextEditTime(o.modifiedAt, now));
   }
   if (!existing.length) {
     const uid = crypto.randomUUID();
-    await tx.objectStore('outfits').add({ itemIds, name: null, createdAt: now, uid, modifiedAt: now } as unknown as SavedOutfit);
+    await tx.objectStore('outfits').add({ itemIds, name, createdAt: now, uid, modifiedAt: now } as unknown as SavedOutfit);
     await markPending(tx, 'outfits', uid, false, now);
   }
   await tx.done;
+  if (named) namesBefore.set(key, named);
+  else if (existing.length) namesBefore.delete(key);
   notify();
 }
 
@@ -632,6 +639,7 @@ export async function clearAll(): Promise<void> {
   const tx = d.transaction([...names], 'readwrite');
   await Promise.all(names.map((s) => tx.objectStore(s).clear()));
   await tx.done;
+  namesBefore.clear();
   writeJson(WEEK_KEY, null); // the plan names items that are gone
   writeJson(TRIP_KEY, null);
   writeJson(WAITING_KEY, null);

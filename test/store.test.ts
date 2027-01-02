@@ -187,6 +187,14 @@ describe('own outfits', () => {
     const o = (await allSavedOutfits())[0];
     expect(await (await db()).get('pending', `outfits:${o.uid}`)).toMatchObject({ deleted: false, modifiedAt: o.modifiedAt });
   });
+  it('get their name back when the bookmark is tapped off and on again', async () => {
+    await saveOutfit([31, 32], 'Interview');
+    await toggleSavedOutfit([32, 31]);
+    expect((await saved()).map((o) => o[1])).not.toContain('Interview');
+    await toggleSavedOutfit([31, 32]);
+    expect((await saved())[0]).toEqual([[31, 32], 'Interview']);
+    await toggleSavedOutfit([31, 32]);
+  });
   it('merge when one is changed into another', async () => {
     const other = await saveOutfit([21, 22], 'Other');
     const first = (await allSavedOutfits()).find((o) => o.id !== other)!;

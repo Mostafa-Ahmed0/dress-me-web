@@ -6,7 +6,7 @@ import {
 } from '../engine/model';
 import { nextEditTime } from './clock';
 import { isPrice } from '../sync/format';
-import { SYNC_TABLES, TRIP_KEY, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, cutoutId, db, getImage, imageRecord, loadProfile, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
+import { SYNC_TABLES, TRIP_KEY, WEEK_KEY, allItems, allRatings, allSavedOutfits, allWears, cutoutId, db, getImage, imageRecord, loadProfile, namesBefore, notify, pendingTx, saveProfile, waitingPhotos, writeJsonValue, type StoredImage, type SyncTable } from './db';
 import { applyTrip, encodeTrip, type TripData } from './trip';
 import { applyWeek, encodeWeek, type WeekData } from './week';
 
@@ -186,6 +186,7 @@ export async function importBackup(file: Blob): Promise<number> {
     const kept = new Set([...items, ...outfits, ...wears, ...ratings].map((r) => r.uid));
     const waiting = await Promise.all(waitingPhotos().map((id) => tx.objectStore('images').get(id))); // not in the wardrobe yet: they stay
     for (const s of ['items', 'images', 'outfits', 'wears', 'ratings', 'pending'] as const) await tx.objectStore(s).clear();
+    namesBefore.clear(); // they belong to the numbers of other clothes
     for (const p of [...waiting, ...photos.filter((p) => used.has(p.id))]) if (p) await tx.objectStore('images').put(p);
     for (const it of items) {
       await tx.objectStore('items').put(it);
