@@ -31,13 +31,20 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
   const turn = useRef(0);
   useEffect(() => () => void turn.current++, []);
   const [looking, setLooking] = useState(false);
+  /** When something was last found, and when that last changed what is to be tapped. */
+  const foundAt = useRef(-Infinity);
+  const moved = useRef(-Infinity);
   const fill = async (jpeg: Blob) => {
     const mine = ++turn.current;
+    foundAt.current = moved.current = -Infinity;
     setLooking(true);
-    const found = await findParts(jpeg).catch(() => []); // then it is tapped
-    if (mine !== turn.current) return;
-    setLook((l) => withFound(l, found, items));
-    setLooking(false);
+    await findParts(jpeg, (found) => {
+      if (mine !== turn.current) return false;
+      foundAt.current = performance.now();
+      setLook((l) => withFound(l, [found], items));
+      return true;
+    }).catch(() => {}); // then it is tapped
+    if (mine === turn.current) setLooking(false);
   };
   const open = async (file: File) => {
     setOpening(true);
@@ -60,8 +67,12 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
   }, [given]);
 
   const part = asked ?? nextPart(look, items);
+  useEffect(() => {
+    const now = performance.now();
+    if (now - foundAt.current < 200) moved.current = now;
+  }, [part]);
   const tap = async (x: number, y: number) => {
-    if (!part) return;
+    if (!part || performance.now() - moved.current < 700) return; // that tap was meant for the piece asked for before
     const argb = await colourAt(photo?.jpeg, x, y);
     if (argb == null) return;
     setLook((l) => withPart(l, part, argb, items));

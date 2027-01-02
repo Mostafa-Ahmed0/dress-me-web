@@ -36,16 +36,14 @@ export function withPart(look: Part[], slot: Slot, argb: number, items: Clothing
 }
 
 export type Spot = Pick<Part, 'slot' | 'argb'>;
-/** The garments on a picture on which they lie next to each other; empty for one of a person. Throws if it could not look, such as offline at first. */
-export async function findParts(picture: Blob): Promise<Spot[]> {
-  if (!canCutOut()) return [];
-  const found: Spot[] = [];
+/** Tells each garment on a picture on which they lie next to each other, as long as [tell] says to go on; none for one of a person. Throws if it could not look, such as offline at first. */
+export async function findParts(picture: Blob, tell: (found: Spot) => boolean): Promise<void> {
+  if (!canCutOut()) return;
   for (const piece of await splitPhoto(picture)) {
     let colours: ItemColor[] = [];
     const looks = guessOf(await lookAt(piece, [], (c) => { colours = c; }));
-    if (looks && colours.length) found.push({ slot: looks.slot, argb: colours[0].argb });
+    if (looks && colours.length && !tell({ slot: looks.slot, argb: colours[0].argb })) return;
   }
-  return found;
 }
 /** [look] with what was [found], as far as nothing else was chosen for it yet. */
 export const withFound = (look: Part[], found: Spot[], items: ClothingItem[]): Part[] =>

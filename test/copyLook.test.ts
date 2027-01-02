@@ -1,7 +1,7 @@
 // A look from a picture, put together from one's own clothes.
 import { describe, expect, it, vi } from 'vitest';
 import { newItem, type Category, type ClothingItem } from '../src/engine/model';
-import { closest, findParts, nextPart, piecesOf, withFound, withPart } from '../src/ui/copyLook';
+import { closest, findParts, nextPart, piecesOf, withFound, withPart, type Spot } from '../src/ui/copyLook';
 
 const photos = vi.hoisted(() => ({ apart: [] as Blob[] }));
 vi.mock('../src/image/cutoutClient', () => ({
@@ -29,11 +29,22 @@ describe('a look from a picture', () => {
   });
   it('is filled in by itself where the clothes lie apart, without what it is not sure of', async () => {
     photos.apart = [seen('t-shirt', WHITE), seen('pants', TAN), seen('hat', RED, 0.3), seen('shoes', WHITE)];
-    const found = await findParts(new Blob());
+    const found: Spot[] = [];
+    await findParts(new Blob(), (s) => found.push(s) > 0);
     expect(found).toEqual([{ slot: 'TOP', argb: WHITE }, { slot: 'BOTTOM', argb: TAN }, { slot: 'SHOES', argb: WHITE }]);
     expect(piecesOf(withFound([], found, all), all)).toEqual([white, chinos, shoes]);
+  });
+  it('finds nothing on a picture of a person', async () => {
     photos.apart = [];
-    expect(await findParts(new Blob())).toEqual([]);
+    const tell = vi.fn(() => true);
+    await findParts(new Blob(), tell);
+    expect(tell).not.toHaveBeenCalled();
+  });
+  it('tells each piece as it is found, and stops when the picture is no longer wanted', async () => {
+    photos.apart = [seen('t-shirt', WHITE), seen('pants', TAN), seen('shoes', WHITE)];
+    const found: Spot[] = [];
+    await findParts(new Blob(), (s) => found.push(s) < 2);
+    expect(found.map((f) => f.slot)).toEqual(['TOP', 'BOTTOM']);
   });
   it('keeps what was tapped meanwhile, and takes one of each kind that one has', () => {
     const tapped = withPart([], 'TOP', NAVY, all);
