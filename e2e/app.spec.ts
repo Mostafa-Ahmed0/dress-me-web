@@ -1273,6 +1273,24 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await expect(fourth).toContainText("Anna's wedding");
     await expect(fourth.locator('.outfit-card')).toHaveAttribute('data-key', key!);
     await page.goBack();
+    // Moved to tomorrow with a piece in the wash, it stays what was chosen and says so.
+    await row.click();
+    await page.getByLabel('Which day?').fill(await day(1));
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    const wash = page.getByRole('switch', { name: /In the wash/ });
+    await page.goto(`./#/item/${key!.split('-')[0]}`);
+    await wash.click();
+    await expect(wash).toBeChecked();
+    await nav(page, 'Plan');
+    await page.getByRole('button', { name: /^(See|Plan) my week$/ }).click();
+    const tomorrow = page.getByTestId('week-day').nth(1);
+    await expect(tomorrow.locator('.outfit-card')).toHaveAttribute('data-key', key!);
+    await expect(tomorrow.getByText(/^In the wash: /)).toBeVisible();
+    await shot(page, '84_week_in_the_wash');
+    await page.goto(`./#/item/${key!.split('-')[0]}`);
+    await wash.click();
+    await expect(wash).not.toBeChecked();
+    await nav(page, 'Plan');
     await row.click();
     await page.getByRole('button', { name: 'Remove from my plan' }).click();
     await expect(page.getByText('Removed from your plan.')).toBeVisible();

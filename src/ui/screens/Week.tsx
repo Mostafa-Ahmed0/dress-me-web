@@ -4,11 +4,11 @@ import { CONDITION_NAME, FORMALITIES, FORMALITY_NAME, geoLabel, isComplete, make
 import { OfflineError, fetchTripForecast } from '../../data/weather';
 import { engine } from '../../worker/client';
 import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Skeleton, TopBar } from '../components';
-import { stillNeeded, temperature } from '../format';
+import { stillNeeded, temperature, titleOf } from '../format';
 import { useAccount } from '../../sync/account';
 import { thumbs } from '../rank';
 import { back, go, updateProfile, useAsync, type AppData } from '../store';
-import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit } from '../week';
+import { WEEK_DAYS, chooseWeek, weatherTurned, wornOutfit, keptFor } from '../week';
 import { loadTrip, outfitThere, tripNow } from '../../data/trip';
 import { loadWeek, onlyMine, planDay, saveWeek, type StoredWeek } from '../../data/week';
 import { addDays, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
@@ -28,11 +28,6 @@ interface Planned {
   /** Where one is that day, on a trip: its outfit is the one packed for it. */
   away: string | null;
 }
-
-const own = (ids: number[] | undefined, items: ClothingItem[]) => {
-  const found = (ids ?? []).map((id) => items.find((i) => i.id === id)).filter((i) => i != null);
-  return ids?.length && found.length === ids.length ? found : null;
-};
 
 /** Clothes in the wash are not there today or tomorrow; after that they are expected back. */
 const availableOn = (date: string, today: string, items: ClothingItem[]) => (date <= addDays(today, 1) ? wearable(items) : items);
@@ -91,7 +86,7 @@ export function WeekScreen({ data }: { data: AppData }) {
       const ctx = { profile, weather, targetFormality: occasion };
       const clothes = availableOn(date, today, data.items);
       const worn = wornOutfit(data.wears, data.owned, date);
-      const kept = worn ?? own(week.days[date]?.itemIds, clothes);
+      const kept = worn ?? keptFor(week.days[date], clothes, data.items);
       const candidates = kept ? [] : (await engine.outfitsForWeather(clothes, ctx, POOL)).filter(isComplete); // the long part
       const fixed = kept ? makeOutfit(kept, await engine.scoreOutfit(makeOutfit(kept), ctx)) : null;
       return { date, weather, occasion, candidates, fixed, worn: worn != null, skipped: week.days[date]?.skipped ?? [], away: null };
@@ -109,7 +104,7 @@ export function WeekScreen({ data }: { data: AppData }) {
     if (plan.state !== 'ready' || plan.updating) return;
     const now = loadWeek();
     if (plan.value[0]?.from !== JSON.stringify(now.days)) return; // on its way out: a sync or a choice has changed the days since
-    const fresh = plan.value.filter((d) => d.outfit && !d.worn && !d.away && !own(now.days[d.date]?.itemIds, availableOn(d.date, today, data.items)));
+    const fresh = plan.value.filter((d) => d.outfit && !d.worn && !d.away && !keptFor(now.days[d.date], availableOn(d.date, today, data.items), data.items));
     if (!fresh.length) return;
     store((w) => ({ ...w, days: { ...w.days, ...Object.fromEntries(fresh.map((d) => [d.date, { itemIds: d.outfit!.items.map((i) => i.id), skipped: w.days[d.date]?.skipped ?? [], fit: d.outfit!.score.weatherFit }])) } }));
   }, [plan, data.items, today, store]);
@@ -173,6 +168,7 @@ export function WeekScreen({ data }: { data: AppData }) {
                 {FORMALITIES.map((f) => <option key={f} value={f}>{FORMALITY_NAME[f]}</option>)}
               </select>}
             </div>
+            {!d.worn && !d.away && d.date <= addDays(today, 1) && d.outfit?.items.some((i) => i.away) && <p className="body-m">In the wash: {d.outfit.items.filter((i) => i.away).map(titleOf).join(', ')}</p>}
             {d.weatherChanged && <p className="body-m error-text">This may not suit the weather any more.</p>}
             {d.outfit ? (
               <OutfitCard outfit={d.outfit} maxCollapsed={1} rating={thumbs(d.outfit, data, d.occasion)}
@@ -221,10 +217,10 @@ export function PlannedToday({ data, weather }: { data: AppData; weather: Weathe
   const today = localDay();
   const week = loadWeek();
   const trip = tripNow(today); // what was packed for today then counts, not the week at home
-  const ids = trip ? trip.days.find((d) => d.date === today)?.itemIds : week.days[today]?.itemIds;
-  const items = ids?.length ? own(ids, wearable(data.items)) : null;
+  const planned = trip ? trip.days.find((d) => d.date === today) : week.days[today];
+  const items = keptFor(planned && { skipped: [], ...planned }, wearable(data.items), data.items);
   const occasion = trip ? trip.occasion : week.occasions[parseDay(today).getDay()] ?? null;
-  const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, ids, occasion]) : null,
+  const [outfit] = useAsync<Outfit>(items ? JSON.stringify([data.rev, planned!.itemIds, occasion]) : null,
     async () => makeOutfit(items!, await engine.scoreOutfit(makeOutfit(items!), { profile: data.profile, weather, targetFormality: occasion })), '');
   if (!items || outfit.state !== 'ready') return null;
   const worn = wornOutfit(data.wears, data.owned, today);

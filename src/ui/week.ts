@@ -4,6 +4,7 @@ import { isComplete, isTopOf, itemSlot, wornAlone, makeOutfit, outfitKey, type C
 import { clash, outOfPlace } from '../engine/clash';
 import { tasteRanker } from './taste';
 import { daysBetween } from './wear';
+import type { PlannedDay } from '../data/week';
 
 export { WEEK_DAYS } from '../data/week';
 
@@ -34,6 +35,15 @@ export function onDay(date: string, planned: Record<string, { itemIds: number[] 
   const there = (planned[date]?.itemIds ?? []).map((id) => items.find((i) => i.id === id));
   return there.every((i) => i != null) ? there : [];
 }
+
+const all = (ids: number[], items: ClothingItem[]) => {
+  const found = ids.map((id) => items.find((i) => i.id === id)).filter((i) => i != null);
+  return ids.length && found.length === ids.length ? found : null;
+};
+/** The clothes planned for a day if they can still be worn, or null. What the app planned needs all [clean] that day; what
+ *  the user chose stays with a piece in the wash: it may be back in time, and it is not for the app to choose again. */
+export const keptFor = (plan: PlannedDay | undefined, clean: ClothingItem[], items: ClothingItem[]): ClothingItem[] | null =>
+  all(plan?.itemIds ?? [], plan?.mine ? items : clean);
 
 /** The two pieces that tell an outfit from the next day's; the coat and the shoes are often the same. */
 export function atAGlance(outfit: ClothingItem[]): ClothingItem[] {

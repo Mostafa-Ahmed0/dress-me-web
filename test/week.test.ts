@@ -1,7 +1,7 @@
 // Planning a week: variety between days, choices that stay, and what the user turned down.
 import { describe, expect, it } from 'vitest';
 import { UNSCORED, emptyProfile, makeOutfit, newItem, outfitKey, type Category, type ClothingItem, type Outfit } from '../src/engine/model';
-import { atAGlance, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
+import { atAGlance, keptFor, onDay, wornOutfit, chooseWeek, weatherTurned, type WeekDay } from '../src/ui/week';
 import { applyWeek, encodeWeek, firstFree, laterDays, loadWeek, onlyMine, planDay, saveWeek, takenBy, unplanDay } from '../src/data/week';
 
 let id = 0;
@@ -165,5 +165,20 @@ describe('a day that is planned already', () => {
   it('is not suggested for another plan', () => {
     expect(firstFree(week, '2027-03-01')).toBe('2027-03-03');
     expect(firstFree(week, '2027-02-28')).toBe('2027-02-28');
+  });
+});
+
+describe('a planned outfit with a piece in the wash', () => {
+  const clean = items.filter((i) => i !== b1), ids = [t1.id, b1.id, shoes.id];
+  const there = (plan: Parameters<typeof keptFor>[0], owned = items) => keptFor(plan, clean, owned)?.map((i) => i.id) ?? null;
+  it('stays if the user chose it, and makes way if the app did', () => {
+    expect(there({ itemIds: ids, skipped: [], mine: true })).toEqual(ids);
+    expect(there({ itemIds: ids, skipped: [] })).toBeNull();
+    expect(there({ itemIds: [t1.id, b2.id, shoes.id], skipped: [] })).toEqual([t1.id, b2.id, shoes.id]);
+  });
+  it('makes way if a piece is gone for good, or if there is none', () => {
+    expect(there({ itemIds: ids, skipped: [], mine: true }, clean)).toBeNull();
+    expect(there({ itemIds: [], skipped: [], mine: true })).toBeNull();
+    expect(there(undefined)).toBeNull();
   });
 });
