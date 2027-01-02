@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { FORMALITIES, FORMALITY_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot } from '../../engine/model';
+import { FORMALITIES, FORMALITY_NAME, SEASONS, SEASON_NAME, SLOTS, SLOT_NAME, categoryOrdinal, dominantColor, itemSlot, slotOrdinal, type ClothingItem, type Slot, type WearEntry } from '../../engine/model';
 import { DEVICE_FULL, PROMPT_KEY, changeItems, deleteItems, getFlag, setAway, setStored, setFavorite, setFlag, type Change } from '../../data/db';
 import { Chip, Confirm, EmptyState, FilterRow, Icon, ItemThumb, Loading, Sheet, TopBar, useDismiss } from '../components';
 import { CUT_FAILED } from './ItemDetail';
@@ -10,12 +10,13 @@ import { useArriving, usePieces } from '../batch';
 import { canCutOut } from '../../image/cutoutClient';
 import { inApp } from '../phone';
 import { notKeptNow, remindLater, saveBackupFile } from '../keep';
+import { wearStats } from '../wear';
 import { accountsConfigured, useAccount } from '../../sync/account';
 
-type Sort = 'NEWEST' | 'CATEGORY' | 'COLOUR';
+type Sort = 'NEWEST' | 'CATEGORY' | 'COLOUR' | 'MOST' | 'LEAST';
 /** From this many items on, a search field is shown. */
 const SEARCH_FROM = 8;
-const SORT_LABEL: Record<Sort, string> = { NEWEST: 'Newest', CATEGORY: 'Category', COLOUR: 'Colour' };
+const SORT_LABEL: Record<Sort, string> = { NEWEST: 'Newest', CATEGORY: 'Category', COLOUR: 'Colour', MOST: 'Most worn', LEAST: 'Least worn' };
 
 function readUi<T>(key: string, fallback: T): T {
   try {
@@ -36,12 +37,18 @@ function writeUi(key: string, v: unknown) {
 /** Opens the wardrobe on the clothes in the wash. */
 export const showWash = () => writeUi('wm.wash', true);
 
-export function filterAndSort(all: ClothingItem[], slot: Slot | null, fav: boolean, sort: Sort): ClothingItem[] {
+export function filterAndSort(all: ClothingItem[], slot: Slot | null, fav: boolean, sort: Sort, wears: WearEntry[] = []): ClothingItem[] {
   const f = all.filter((i) => (slot == null || itemSlot(i) === slot) && (!fav || i.favorite));
-  return inOrder(f, sort).sort((a, b) => Number(!!a.stored) - Number(!!b.stored)); // what is put away comes last
+  return inOrder(f, sort, wears).sort((a, b) => Number(!!a.stored) - Number(!!b.stored)); // what is put away comes last
 }
 
-function inOrder(f: ClothingItem[], sort: Sort): ClothingItem[] {
+function inOrder(f: ClothingItem[], sort: Sort, wears: WearEntry[]): ClothingItem[] {
+  if (sort === 'MOST' || sort === 'LEAST') {
+    const stats = wearStats(wears);
+    const [count, last] = [(i: ClothingItem) => stats.get(i.id)?.count ?? 0, (i: ClothingItem) => stats.get(i.id)?.last ?? ''];
+    const less = (a: ClothingItem, b: ClothingItem) => count(a) - count(b) || last(a).localeCompare(last(b)) || a.createdAt - b.createdAt;
+    return f.sort((a, b) => (sort === 'LEAST' ? less(a, b) : less(b, a)));
+  }
   if (sort === 'NEWEST') return f.sort((a, b) => b.createdAt - a.createdAt);
   if (sort === 'CATEGORY')
     return f.sort((a, b) => slotOrdinal(itemSlot(a)) - slotOrdinal(itemSlot(b)) || categoryOrdinal(a.category) - categoryOrdinal(b.category) || b.createdAt - a.createdAt);
@@ -89,7 +96,7 @@ export function WardrobeScreen({ data }: { data: AppData }) {
     if (putS && !putAway.length) setPut(false);
     if (washS && !inWash.length) setWash(false);
   });
-  const items = filterAndSort((put ? putAway : search ? data.owned : data.items).filter((i) => !search || matchesSearch(i, search)).filter((i) => !wash || i.away), slot, fav, sort);
+  const items = filterAndSort((put ? putAway : search ? data.owned : data.items).filter((i) => !search || matchesSearch(i, search)).filter((i) => !wash || i.away), slot, fav, sort, data.wears);
   const present = new Set((put ? putAway : data.items).map(itemSlot));
   const label = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 
