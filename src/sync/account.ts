@@ -166,6 +166,17 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/** How long a backup waits for a sync in progress. */
+const ARRIVE_MS = 60_000;
+/** Whether all that is in the account has come to this device once. A new phone gets the clothes little by little. */
+export async function allArrived(): Promise<boolean> {
+  if (running) await Promise.race([running, new Promise((r) => setTimeout(r, ARRIVE_MS))]);
+  if (!state.user) return true;
+  const { userId, cursors } = browserLocalSync.state();
+  // The profile is pulled last. An account that began on this device has none to pull until the sync after.
+  return userId === state.user.id && (state.lastSync != null || cursors.profiles != null);
+}
+
 /** Whether the server says that the account no longer exists. Any other failure is left to the sync to report. */
 async function accountGone(sb: SupabaseClient) {
   const { error } = await sb.auth.getUser();

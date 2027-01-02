@@ -117,6 +117,31 @@ describe('account', () => {
     await A.deleteAccount(true);
     expect(D.readJsonValue(D.KEPT_KEY)).toBeNull(); // the copy here is the only one again
   });
+  it('knows whether everything in the account has arrived, and waits for a sync in progress', async () => {
+    expect(await A.allArrived(), 'synced a moment ago').toBe(true);
+    vi.resetModules(); // the app is opened anew, offline
+    vi.stubGlobal('navigator', { onLine: false });
+    A = await import('../src/sync/account');
+    await A.startAccount();
+    await A.syncNow();
+    D.writeJsonValue('wm.sync', { userId: 'u', cursors: { items: '2027-01-01T00:00:00Z' } });
+    expect(await A.allArrived(), 'cut off halfway').toBe(false);
+    D.writeJsonValue('wm.sync', { userId: 'u', cursors: { profiles: '2027-01-01T00:00:00Z' } });
+    expect(await A.allArrived(), 'all had come before').toBe(true);
+    D.writeJsonValue('wm.sync', { userId: 'u', cursors: {} });
+    vi.stubGlobal('navigator', { onLine: true });
+    let finish = () => undefined as void;
+    run = () => new Promise<void>((resolve) => { finish = resolve; });
+    void A.syncNow();
+    const asked = A.allArrived();
+    await vi.waitFor(() => expect(log).toContain('sync start'));
+    finish();
+    expect(await asked).toBe(true);
+    run = () => uploaded();
+    await A.signOut(true);
+    expect(await A.allArrived(), 'without an account there is nothing to wait for').toBe(true);
+  });
+
   it('syncs again after an attempt made offline', async () => {
     vi.stubGlobal('navigator', { onLine: false });
     await A.syncNow();

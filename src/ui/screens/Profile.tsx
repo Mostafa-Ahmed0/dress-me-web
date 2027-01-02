@@ -10,7 +10,7 @@ import { circleToNormRect, fitImage } from '../../image/skin';
 import { engine } from '../../worker/client';
 import { Confirm, Icon, InstallCard, Loading, Segmented, Sheet, Swatch, TopBar } from '../components';
 import { MONK_SCALE, UNDERTONE_HINT, WEARABLE, adjustSkin, hslToArgb, knownName } from '../profileColors';
-import { accountsConfigured, useAccount } from '../../sync/account';
+import { accountsConfigured, allArrived, useAccount } from '../../sync/account';
 import { appVersion, here, inApp } from '../phone';
 import type { ClothingItem } from '../../engine/model';
 import { setShopOn, shopOn, useDrawing } from '../shop';
@@ -493,7 +493,7 @@ function DataCard({ count }: { count: number }) {
   const doExport = async () => {
     setBusy('export');
     try {
-      toast(await saveBackupFile(acct.user != null));
+      toast(await saveBackupFile(await allArrived()));
     } catch {
       toast("Couldn't export the backup.");
     } finally {

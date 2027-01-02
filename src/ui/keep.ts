@@ -18,14 +18,11 @@ export const notKeptNow = (items: { createdAt: number }[]) => notKept(items, rea
 export const markKept = (at = Date.now()) => writeJsonValue(KEPT_KEY, at);
 export const remindLater = () => writeJsonValue(LATER_KEY, Date.now());
 
-/** Puts the backup into the downloads. Returns what to tell the user. [synced]: photos that are not
- *  here may still come from the account; without one they never will, and the backup is as whole as it can be. */
-export async function saveBackupFile(synced = false): Promise<string> {
+/** Puts the backup into the downloads. Returns what to tell the user. [whole]: false while clothes are still arriving from the account. */
+export async function saveBackupFile(whole = true): Promise<string> {
   const begun = Date.now();
-  const missing: string[] = [];
-  await saveFile(new File([await exportBackup(missing)], backupFileName(), { type: 'application/json' }));
-  const n = synced ? missing.length : 0;
-  if (n) return `Backup exported, but without ${n === 1 ? "1 photo that isn't" : `${n} photos that aren't`} on this device yet. Export again once all your clothes show.`;
+  await saveFile(new File([await exportBackup()], backupFileName(), { type: 'application/json' }));
+  if (!whole) return 'Backup exported, but not all your clothes are on this device yet. Export again once the sync is done.';
   markKept(begun);
   return 'Backup exported.';
 }

@@ -48,14 +48,12 @@ async function dataUrlToBlob(url: string): Promise<Blob> {
   return new Blob([bytes], { type: m[1] || 'image/jpeg' });
 }
 
-/** [missing] gets the photos that are not on this device, such as those still on their way from the account. */
-export async function exportBackup(missing: string[] = []): Promise<Blob> {
+export async function exportBackup(): Promise<Blob> {
   const items = await allItems();
   const images: Record<string, string> = {};
   for (const it of items) {
     const b = await getImage(it.imageId);
     if (b) images[it.imageId] = await blobToDataUrl(b);
-    else if (it.imageId) missing.push(it.imageId);
     // Its picture too: what was touched up by hand could not be made again, and a drawn one costs one of the day's.
     const cut = b && (await getImage(cutoutId(it.imageId)));
     if (cut) images[cutoutId(it.imageId)] = await blobToDataUrl(cut);

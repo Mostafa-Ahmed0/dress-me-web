@@ -22,7 +22,7 @@ vi.mock('../src/ui/phone', async (original) => ({ ...(await original<object>()),
 };
 
 import { exportBackup } from '../src/data/backup';
-import { addItem, db, clearAll, cutoutId, getImage, getItem, setCutout } from '../src/data/db';
+import { addItem, clearAll, cutoutId, getImage, getItem, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
 import { keepPhotos, setByItself, showPhoto, withWayBack } from '../src/ui/clear';
 import { restoreBackup } from '../src/ui/restore';
@@ -105,17 +105,12 @@ it('Undo leaves a piece alone that is gone by then', async () => {
 it('says what is wrong with a file', async () => {
   expect(await restoreBackup(new Blob(['x']))).toBe("That file isn't a Wardrobe Match backup.");
 });
-it('says when photos are missing from the backup, as on a new phone where they are still arriving', async () => {
+it('says when the clothes are not all in the backup, as on a new phone where they are still arriving', async () => {
   await add('jeans');
-  const late = await add('late');
-  expect(await saveBackupFile(true)).toBe('Backup exported.');
-  expect(mem.has('wm.keptAt')).toBe(true);
-  mem.clear();
-  await (await db()).delete('images', late.imageId);
-  expect(await saveBackupFile(true)).toBe("Backup exported, but without 1 photo that isn't on this device yet. Export again once all your clothes show.");
-  expect(files).toHaveLength(2);
-  expect(mem.has('wm.keptAt'), 'so it still counts as not safe').toBe(false);
-  // Without an account nothing more will arrive: no reason to ask again and again.
   expect(await saveBackupFile()).toBe('Backup exported.');
   expect(mem.has('wm.keptAt')).toBe(true);
+  mem.clear();
+  expect(await saveBackupFile(false)).toBe("Backup exported, but not all your clothes are on this device yet. Export again once the sync is done.");
+  expect(files).toHaveLength(2);
+  expect(mem.has('wm.keptAt'), 'so it still counts as not safe').toBe(false);
 });
