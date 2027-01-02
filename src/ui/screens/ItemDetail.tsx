@@ -10,7 +10,7 @@ import { localDay, relativeDay, toggleWornToday, wearStats, wornOn } from '../we
 import { ColorBar, Confirm, EmptyState, Icon, ItemThumb, Loading, Photo, Sheet, Swatch, TopBar } from '../components';
 import { warmthLabel, titleOf } from '../format';
 import { alike, alikeText } from '../like';
-import { clearByItself, keepPhotos, useClearing } from '../clear';
+import { clearByItself, showPhoto, useClearing, withWayBack } from '../clear';
 import { useTint } from '../motion';
 import { noteParts } from '../note';
 import { costPerWear, parsePrice, showMoney } from '../worth';
@@ -187,7 +187,7 @@ export function ItemDetailScreen({ id, data }: { id: number; data: AppData }) {
               )}
             </section>
             <div className="actions">
-              <CutOutButton key={item.imageId} imageId={item.imageId} />
+              <CutOutButton key={item.imageId} item={item} />
               <TouchUpButton key={`touch-${item.imageId}`} item={item} />
               <UndoShopPicture key={`shop-${item.imageId}`} item={item} />
               <ChangePhotoButton id={item.id} />
@@ -432,12 +432,23 @@ function TouchUpButton({ item }: { item: ClothingItem }) {
   );
 }
 
+/** With Undo, for the picture it takes away may have been made by hand. */
+async function changePicture(item: ClothingItem, change: () => Promise<void>, done: string) {
+  const failed = () => toast("Couldn't change the picture.");
+  try {
+    const undo = await withWayBack(item, change);
+    toast(done, { label: 'Undo', run: () => void undo().catch(failed) });
+  } catch {
+    failed();
+  }
+}
+
 function UndoShopPicture({ item }: { item: ClothingItem }) {
   const [busy, setBusy] = useState(false);
   if (!isMade(item)) return null;
   const undo = async () => {
     setBusy(true);
-    await backToPhoto(item).catch(() => toast("Couldn't change the picture."));
+    await changePicture(item, () => backToPhoto(item), 'Made from your photo again.');
     setBusy(false);
   };
   return (
@@ -448,7 +459,8 @@ function UndoShopPicture({ item }: { item: ClothingItem }) {
 }
 
 /** Offers the garment without its background; the photo stays, and the user decides which one to see. */
-function CutOutButton({ imageId }: { imageId: string }) {
+function CutOutButton({ item }: { item: ClothingItem }) {
+  const { imageId } = item;
   const [busy, setBusy] = useState(false);
   const [cut, setCut] = useState<{ blob: Blob; url: string } | null>(null);
   const [missing, setMissing] = useState(false);
@@ -460,7 +472,7 @@ function CutOutButton({ imageId }: { imageId: string }) {
   useEffect(() => () => { if (cut) URL.revokeObjectURL(cut.url); }, [cut]);
   if (!canCutOut()) return null;
   if (hasCutout(imageId))
-    return <button className="btn action" onClick={() => changeCutout(imageId, null).then(() => keepPhotos([imageId])).catch(() => toast("Couldn't change the picture."))}><Icon name="gallery" size={18} /> Show the photo again</button>;
+    return <button className="btn action" onClick={() => void changePicture(item, () => showPhoto(item), 'This is your photo.')}><Icon name="gallery" size={18} /> Show the photo again</button>;
   const start = async () => {
     setBusy(true);
     try {

@@ -2,11 +2,11 @@
 // The photo is always kept, and whoever wants to see it again is not asked a second time.
 import { useSyncExternalStore } from 'react';
 import type { ClothingItem } from '../engine/model';
-import { getFlag, getImage, isFull, readJsonValue, setFlag, writeJsonValue } from '../data/db';
+import { cutoutId, getFlag, getImage, isFull, readJsonValue, setFlag, writeJsonValue } from '../data/db';
 import { canCutOut, cutOut } from '../image/cutoutClient';
 import { rightColours } from './colours';
 import { holdReload } from './reload';
-import { addedHere, askAbout, drawShopPictures, forgetRefusal, isFromHere, olderPieces, setShopOn } from './shop';
+import { addedHere, askAbout, bringPictureBack, drawShopPictures, forgetRefusal, isFromHere, olderPieces, setShopOn } from './shop';
 import { changeCutout, hasCutout } from './store';
 
 const KEPT_KEY = 'wm.photosAsTheyAre';
@@ -24,6 +24,23 @@ export const keepPhotos = (ids: string[]) => {
   writeJsonValue(KEPT_KEY, [...new Set([...kept(), ...ids])]);
   tell();
 };
+
+/** From the picture of a piece back to its photo. */
+export async function showPhoto(item: ClothingItem): Promise<void> {
+  await changeCutout(item.imageId, null);
+  keepPhotos([item.imageId]);
+}
+/** Makes a [change] to the picture of a piece, and returns how to undo it: what was touched up by hand could not be made again. */
+export async function withWayBack(item: ClothingItem, change: () => Promise<void>): Promise<() => Promise<void>> {
+  const id = item.imageId;
+  const before = await getImage(cutoutId(id));
+  await change();
+  return async () => {
+    if (!before || !(await getImage(id))) return; // the piece is gone, or has another photo
+    writeJsonValue(KEPT_KEY, kept().filter((k) => k !== id));
+    await bringPictureBack(item, before);
+  };
+}
 
 /** What is left to do, for the next time the app opens. [tries]: how often work on the first photo has begun. */
 interface Left { ids: string[]; tries: number }

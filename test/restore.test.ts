@@ -21,9 +21,9 @@ vi.mock('../src/image/cutoutClient', () => ({ canCutOut: () => true, cutOut: asy
 import { exportBackup } from '../src/data/backup';
 import { addItem, clearAll, cutoutId, getImage, getItem, setCutout } from '../src/data/db';
 import { newItem } from '../src/engine/model';
-import { keepPhotos, setByItself } from '../src/ui/clear';
+import { keepPhotos, setByItself, showPhoto, withWayBack } from '../src/ui/clear';
 import { restoreBackup } from '../src/ui/restore';
-import { keepTouchedUp, shopMark } from '../src/ui/shop';
+import { backToPhoto, keepTouchedUp, shopMark } from '../src/ui/shop';
 import { photoUrl, refreshCutouts } from '../src/ui/store';
 
 const add = async (name: string) => (await getItem(await addItem(newItem({ category: 'JEANS' }), new Blob([name]))))!;
@@ -74,6 +74,29 @@ it('brings back the picture that the user touched up, and shows it', async () =>
   await clearAll(); // and on a new phone
   await restoreBackup(file);
   expect(await (await getImage(cutoutId(jeans.imageId)))!.text()).toBe('by hand');
+});
+it('a picture that was given up comes back with Undo', async () => {
+  const jeans = await add('jeans');
+  const id = jeans.imageId;
+  await keepTouchedUp(id, new Blob(['by hand']));
+  await refreshCutouts();
+  const item = (await getItem(jeans.id))!;
+  for (const change of [() => showPhoto(item), () => backToPhoto(item)]) {
+    const undo = await withWayBack(item, change);
+    expect(await (await getImage(cutoutId(id)))?.text()).not.toBe('by hand');
+    await undo();
+    expect(await (await getImage(cutoutId(id)))!.text()).toBe('by hand');
+    expect(shopMark((await getItem(jeans.id))!)).toBe('made');
+    expect(JSON.parse(mem.get('wm.photosAsTheyAre')!), 'the photo is no longer wanted').toEqual([]);
+  }
+});
+it('Undo leaves a piece alone that is gone by then', async () => {
+  const jeans = await add('jeans');
+  await keepTouchedUp(jeans.imageId, new Blob(['by hand']));
+  const undo = await withWayBack((await getItem(jeans.id))!, () => showPhoto(jeans));
+  await clearAll();
+  await undo();
+  expect(await getImage(cutoutId(jeans.imageId))).toBeUndefined();
 });
 it('says what is wrong with a file', async () => {
   expect(await restoreBackup(new Blob(['x']))).toBe("That file isn't a Wardrobe Match backup.");

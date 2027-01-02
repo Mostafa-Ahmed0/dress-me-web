@@ -284,6 +284,11 @@ export async function keepTouchedUp(imageId: string, picture: Blob): Promise<voi
   stopAsking([imageId]);
   await setMark(imageId, 'made');
 }
+/** The [picture] that [item] had, with what was known about it then. */
+export async function bringPictureBack(item: ClothingItem, picture: Blob): Promise<void> {
+  await changeCutout(item.imageId, picture);
+  await setMark(item.imageId, item.shopAt ? shopMark(item) : undefined);
+}
 /** Back to the user's own photo, without its background if that can be done cleanly. */
 export async function backToPhoto(item: ClothingItem): Promise<void> {
   const photo = await getImage(item.imageId);

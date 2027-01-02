@@ -389,6 +389,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     expect(left, 'the rest is still there').toBeGreaterThan(all * 0.5);
     expect(now, 'no empty space where it was').toBeLessThan(shape * 0.95);
     await shot(page, '20c_touched_up');
+    await page.getByRole('button', { name: 'Show the photo again' }).click();
+    await expect(page.locator('main .detail-photo.cutout')).toHaveCount(0);
+    await page.locator('.snackbar').getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(async () => (await solid())[0], 'the touched up picture is back').toBe(left);
     await page.getByRole('button', { name: 'Undo picture changes' }).click();
     await expect.poll(async () => Math.abs((await solid())[0] / all - 1), { timeout: 60_000 }).toBeLessThan(0.05);
   });
