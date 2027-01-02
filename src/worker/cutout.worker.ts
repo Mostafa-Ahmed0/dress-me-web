@@ -4,6 +4,7 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { CUTOUT_EDGE, MODEL_EDGE, agree, bothLooks, clearGaps, frameOf, garmentBox, isWhole, lacksPart, mirror, offWhite, piecesOn, tidy, toAlpha, toModelInput } from '../image/cutout';
 import type { Answer, Ask, How } from '../image/cutoutClient';
+import { evenOut, tiltOf } from '../image/finish';
 import { LAYER, guessKind, withLayer, type Guess } from '../image/kind';
 import { under } from '../image/truer';
 
@@ -53,6 +54,32 @@ function lift(garment: OffscreenCanvas): OffscreenCanvas {
     c.shadowOffsetY = edge * down;
     c.drawImage(garment, pad, pad);
   }
+  return out;
+}
+
+/** The piece in even light and hanging straight, without the empty space around it. */
+function finished(piece: OffscreenCanvas): OffscreenCanvas {
+  const { width: w, height: h } = piece;
+  const c = piece.getContext('2d')!;
+  const pixels = c.getImageData(0, 0, w, h);
+  evenOut(pixels.data, w, h);
+  c.putImageData(pixels, 0, 0);
+  const turn = tiltOf(pixels.data.filter((_, i) => i % 4 === 3), w, h);
+  if (!turn) return piece;
+  const side = Math.ceil(Math.hypot(w, h));
+  const round = new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true })!;
+  round.imageSmoothingQuality = 'high';
+  round.translate(side / 2, side / 2);
+  round.rotate((turn * Math.PI) / 180);
+  round.drawImage(piece, -w / 2, -h / 2);
+  const { data } = round.getImageData(0, 0, side, side);
+  let [left, top, right, bottom] = [side, side, 0, 0];
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+    if (data[(y * side + x) * 4 + 3] < 16) continue;
+    [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+  }
+  const out = new OffscreenCanvas(right - left, bottom - top);
+  out.getContext('2d')!.drawImage(round.canvas, -left, -top);
   return out;
 }
 
@@ -121,7 +148,7 @@ async function cutOut(photo: Blob, how: How): Promise<Blob | null> {
     c.drawImage(mask, box.left * MODEL_EDGE, box.top * MODEL_EDGE, (box.right - box.left) * MODEL_EDGE, (box.bottom - box.top) * MODEL_EDGE, 0, 0, w, h);
     c.globalCompositeOperation = 'source-in';
     c.drawImage(image, box.left * image.width, box.top * image.height, bw, bh, 0, 0, w, h);
-    return await lift(out).convertToBlob({ type: 'image/webp', quality: 0.9 }); // PNG where WebP cannot be written
+    return await lift(how === 'drawn' ? out : finished(out)).convertToBlob({ type: 'image/webp', quality: 0.9 }); // PNG where WebP cannot be written
   } finally {
     image.close();
   }
