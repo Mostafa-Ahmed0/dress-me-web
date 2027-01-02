@@ -1,7 +1,7 @@
 // Port of ui/outfit/OutfitFormat.kt and small wording helpers.
 import { nameOf } from '../engine/analyzer';
 import {
-  CATEGORY, SLOT_NAME, capFirst, fromCelsius, itemSlot, itemColor, missingSlots, kindName, kindOf, kindsForSlot, shortName, specialOf, UNIT_SYMBOL, wornAlone,
+  CATEGORY, SLOT_NAME, capFirst, fromCelsius, itemSlot, itemColor, missingSlots, categoryOf, newItem, kindName, kindOf, kindsForSlot, shortName, specialOf, UNIT_SYMBOL, wornAlone,
   type Kind, type ClothingItem, type GapPriority, type ItemColor, type Outfit, type OutfitScore, type ScoreReason, type Slot, type TemperatureUnit,
 } from '../engine/model';
 
@@ -71,6 +71,14 @@ export function stillNeeded(items: ClothingItem[]): string | null {
   const part = top ? 'a bottom' : 'a top';
   if (!shoes) return `Add ${part} and shoes.`;
   return `Add ${part}, for example ${top ? 'jeans or a skirt' : 'a T-shirt or a jumper'}.`;
+}
+
+/** Why a piece of this [kind] would make no good outfit with [items]. */
+export function whyNone(items: ClothingItem[], kind: Kind): string {
+  const piece = newItem({ category: categoryOf(kind) });
+  const part = itemSlot(piece) === 'TOP' || itemSlot(piece) === 'BOTTOM'; // not worn with a dress
+  const needed = stillNeeded([piece, ...items.filter((i) => !part || itemSlot(i) !== 'ONE_PIECE')]);
+  return needed ? `It makes no full outfit yet. ${needed}` : 'Nothing you own goes well enough with it. Another colour or kind may do better.';
 }
 
 export const priorityLabel = (p: GapPriority) => (p === 'HIGH' ? 'High priority' : p === 'MEDIUM' ? 'Medium priority' : 'Nice to have');

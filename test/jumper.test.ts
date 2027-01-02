@@ -6,7 +6,7 @@ import { planTrip } from '../src/engine/trip';
 import { whatIf } from '../src/engine/whatif';
 import { weather } from './fixtures';
 import { Draft, emptyDraft } from '../src/ui/draft';
-import { stillNeeded } from '../src/ui/format';
+import { stillNeeded, whyNone } from '../src/ui/format';
 
 let id = 0;
 const piece = (category: Category, argb = 0xff1b2a41, o: Partial<ClothingItem> = {}) => newItem({ id: ++id, category, colors: [{ argb, proportion: 1 }], ...o });
@@ -61,6 +61,12 @@ describe('what is said while there is no full outfit yet', () => {
     expect(stillNeeded([piece('DRESS'), tee])).toBe('Add shoes.');
     expect(stillNeeded([shoes])).toBe('Add a top and a bottom, or a dress.');
     expect(stillNeeded([tee, jeans, shoes])).toBeNull();
+  });
+  it('a piece that makes no outfit: says what is missing only if something is', () => {
+    expect(whyNone([tee], 'JOGGERS')).toBe('It makes no full outfit yet. Add shoes.');
+    expect(whyNone([piece('DRESS'), shoes], 'JOGGERS')).toBe('It makes no full outfit yet. Add a top, for example a T-shirt or a jumper.'); // a dress is not worn with them
+    expect(whyNone([piece('DRESS'), shoes], 'GILET')).toMatch(/goes well/);
+    expect(whyNone([tee, jeans, shoes], 'JOGGERS')).toBe('Nothing you own goes well enough with it. Another colour or kind may do better.');
   });
 });
 

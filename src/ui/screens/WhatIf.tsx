@@ -7,7 +7,7 @@ import { SLOTS, SLOT_NAME, categoryOf, displayName, dominantColor, kindName, kin
 import { GOOD_FROM, compareWhatIf, type WhatIf } from '../../engine/whatif';
 import { engine } from '../../worker/client';
 import { Chip, EmptyState, ItemThumb, Loading, Swatch, TopBar } from '../components';
-import { cssColor, onColor } from '../format';
+import { cssColor, onColor, whyNone } from '../format';
 import { WEARABLE, knownName } from '../profileColors';
 import { back, go, type AppData } from '../store';
 
@@ -109,7 +109,7 @@ export function WhatIfScreen({ data, category, hex }: { data: AppData; category?
           )}
         </section>
         {owned && <p className="body-m">You already have something like this: {displayName(owned)}.</p>}
-        {now && now.added === 0 && <p className="body-m muted">Nothing you own makes a good outfit with it yet. An outfit needs a top and a bottom (or a dress) plus shoes.</p>}
+        {now && now.added === 0 && <p className="body-m muted">{whyNone(data.items, kind)}</p>}
 
         {partners.length > 0 && (
           <section className="col gap8" aria-labelledby="with-h">
