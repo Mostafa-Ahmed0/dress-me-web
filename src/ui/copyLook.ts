@@ -1,6 +1,8 @@
 // "Copy a look": what is tapped on a picture of someone's outfit, and the own pieces that come nearest to it.
 import { distance } from '../engine/color';
-import { itemSlot, wornAlone, type ClothingItem, type Slot } from '../engine/model';
+import { itemSlot, wornAlone, type ClothingItem, type ItemColor, type Slot } from '../engine/model';
+import { canCutOut, splitPhoto } from '../image/cutoutClient';
+import { guessOf, lookAt } from './looks';
 
 /** Nearer than this, it passes for the same colour in another light. */
 const NEAR = 0.13;
@@ -32,6 +34,23 @@ export function withPart(look: Part[], slot: Slot, argb: number, items: Clothing
   const taken = rest.map((p) => p.id);
   return [...rest, { slot, argb, id: closest(slot, argb, items).find((f) => !taken.includes(f.item.id))?.item.id ?? null }];
 }
+
+export type Spot = Pick<Part, 'slot' | 'argb'>;
+/** The garments on a picture on which they lie next to each other; empty for one of a person. Throws if it could not look, such as offline at first. */
+export async function findParts(picture: Blob): Promise<Spot[]> {
+  if (!canCutOut()) return [];
+  const found: Spot[] = [];
+  for (const piece of await splitPhoto(picture)) {
+    let colours: ItemColor[] = [];
+    const looks = guessOf(await lookAt(piece, [], (c) => { colours = c; }));
+    if (looks && colours.length) found.push({ slot: looks.slot, argb: colours[0].argb });
+  }
+  return found;
+}
+/** [look] with what was [found], as far as nothing else was chosen for it yet. */
+export const withFound = (look: Part[], found: Spot[], items: ClothingItem[]): Part[] =>
+  found.filter((f) => slotsOf(items).includes(f.slot))
+    .reduce((l, f) => (l.some((p) => p.slot === f.slot || INSTEAD[f.slot]?.includes(p.slot)) ? l : withPart(l, f.slot, f.argb, items)), look);
 
 /** What to tap next: an outfit needs these. Everything else is offered, not asked for. */
 export function nextPart(look: Part[], items: ClothingItem[]): Slot | null {

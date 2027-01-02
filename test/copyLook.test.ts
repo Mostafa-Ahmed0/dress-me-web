@@ -1,7 +1,15 @@
 // A look from a picture, put together from one's own clothes.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { newItem, type Category, type ClothingItem } from '../src/engine/model';
-import { closest, nextPart, piecesOf, withPart } from '../src/ui/copyLook';
+import { closest, findParts, nextPart, piecesOf, withFound, withPart } from '../src/ui/copyLook';
+
+const photos = vi.hoisted(() => ({ apart: [] as Blob[] }));
+vi.mock('../src/image/cutoutClient', () => ({
+  canCutOut: () => true,
+  splitPhoto: async () => photos.apart,
+  guess: async (b: Blob) => JSON.parse(await b.text()),
+}));
+const seen = (is: string, argb: number, chance = 0.9) => new Blob([JSON.stringify({ is, chance, pieces: 1, colours: [{ argb, proportion: 1 }] })]);
 
 let id = 0;
 const piece = (category: Category, ...colours: [number, number][]) =>
@@ -18,6 +26,19 @@ describe('a look from a picture', () => {
     expect(closest('TOP', NAVY, all)[0].item).toBe(navy);
     expect(closest('TOP', NAVY, all)[1].item, 'a stripe of it comes before none').toBe(striped);
     expect(closest('TOP', RED, all)[0].item, 'a jumper is a top too').toBe(jumper);
+  });
+  it('is filled in by itself where the clothes lie apart, without what it is not sure of', async () => {
+    photos.apart = [seen('t-shirt', WHITE), seen('pants', TAN), seen('hat', RED, 0.3), seen('shoes', WHITE)];
+    const found = await findParts(new Blob());
+    expect(found).toEqual([{ slot: 'TOP', argb: WHITE }, { slot: 'BOTTOM', argb: TAN }, { slot: 'SHOES', argb: WHITE }]);
+    expect(piecesOf(withFound([], found, all), all)).toEqual([white, chinos, shoes]);
+    photos.apart = [];
+    expect(await findParts(new Blob())).toEqual([]);
+  });
+  it('keeps what was tapped meanwhile, and takes one of each kind that one has', () => {
+    const tapped = withPart([], 'TOP', NAVY, all);
+    const found = [{ slot: 'TOP' as const, argb: WHITE }, { slot: 'ONE_PIECE' as const, argb: BLACK }, { slot: 'BOTTOM' as const, argb: TAN }, { slot: 'BOTTOM' as const, argb: NAVY }, { slot: 'ACCESSORY' as const, argb: RED }];
+    expect(piecesOf(withFound(tapped, found, all), all)).toEqual([navy, chinos]);
   });
   it('says when nothing is near', () => {
     expect(closest('BOTTOM', TAN, all)[0].near).toBe(true);

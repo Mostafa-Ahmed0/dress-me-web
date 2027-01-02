@@ -6,7 +6,7 @@ import { SLOT_NAME, slotOrdinal, type Slot } from '../../engine/model';
 import { DEVICE_FULL, isFull, saveOutfit } from '../../data/db';
 import { importPhoto } from '../../image/photo';
 import { Chip, EmptyState, FilterRow, Icon, ItemThumb, Loading, Swatch, TopBar } from '../components';
-import { closest, nextPart, piecesOf, slotsOf, withPart, type Part } from '../copyLook';
+import { closest, findParts, nextPart, piecesOf, slotsOf, withFound, withPart, type Part } from '../copyLook';
 import { back, go, goInstead, toast, type AppData } from '../store';
 import { IMPORT_FAILED, PhotoInputs } from './AddItem';
 import { GarmentPhoto, colourAt } from './ReviewForm';
@@ -24,8 +24,21 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const url = photo?.url;
+  const items = data.items;
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
+  /** Which picture is looked at: an answer about an earlier one is of no use. */
+  const turn = useRef(0);
+  useEffect(() => () => void turn.current++, []);
+  const [looking, setLooking] = useState(false);
+  const fill = async (jpeg: Blob) => {
+    const mine = ++turn.current;
+    setLooking(true);
+    const found = await findParts(jpeg).catch(() => []); // then it is tapped
+    if (mine !== turn.current) return;
+    setLook((l) => withFound(l, found, items));
+    setLooking(false);
+  };
   const open = async (file: File) => {
     setOpening(true);
     try {
@@ -33,6 +46,7 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
       setPhoto({ jpeg, url: URL.createObjectURL(jpeg) });
       setLook([]);
       setAsked(null);
+      void fill(jpeg);
     } catch {
       toast(IMPORT_FAILED);
     }
@@ -45,7 +59,6 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
     void open(given);
   }, [given]);
 
-  const items = data.items;
   const part = asked ?? nextPart(look, items);
   const tap = async (x: number, y: number) => {
     if (!part) return;
@@ -81,7 +94,7 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
           <div className="source-chooser">
             <Icon name="gallery" size={64} className="primary" />
             <h2 className="headline-s">A look you like, from your own clothes</h2>
-            <p className="body-m muted">Choose a picture of someone's outfit, such as a screenshot. Tap the clothes in it, and the app finds yours that come closest. The picture stays on this device.</p>
+            <p className="body-m muted">Choose a picture of someone's outfit, such as a screenshot. The app finds your own clothes that come closest. What it can't make out, you tap. The picture stays on this device.</p>
             <button className="btn filled wide" onClick={() => gallery.current?.click()}><Icon name="gallery" /> Choose a picture</button>
             <button className="btn tonal wide" onClick={() => camera.current?.click()}><Icon name="camera" /> Take a photo</button>
           </div>
@@ -89,6 +102,7 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
           <>
             <div className="look-photo"><GarmentPhoto url={photo.url} alt="The look" hint={null} picking={part != null} onPick={(x, y) => void tap(x, y)} /></div>
             <h2 className="title-m" aria-live="polite">{part ? `Tap the ${NAME[part]}` : 'More in the picture? Choose it here, then tap it.'}</h2>
+            {looking && <p className="row gap8 center-v body-s muted" role="status"><span className="spinner small" aria-hidden="true" /> Looking for the clothes by itself…</p>}
             <FilterRow label="What you tap" chosen={part}>
               {slotsOf(items).map((s) => <Chip key={s} icon={look.some((p) => p.slot === s) ? 'check' : undefined} selected={part === s} onClick={() => setAsked(s)}>{SLOT_NAME[s]}</Chip>)}
             </FilterRow>
