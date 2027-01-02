@@ -1159,6 +1159,10 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await nav(page, 'Ideas');
     await page.getByRole('button', { name: 'Copy a look from a picture' }).click();
     await expect(page.getByRole('heading', { name: 'A look you like, from your own clothes' })).toBeVisible();
+    // Clothes that lie apart are found without a tap: a grey top, dark trousers and shoes.
+    await page.getByTestId('gallery-input').setInputFiles(QA('09_four_pieces.jpg'));
+    for (const part of [/^Top,/, /^Bottom,/, /^Shoes,/]) await expect(page.getByRole('region', { name: part }).locator('.thumb.on')).toHaveCount(1, { timeout: 60_000 });
+    // Another picture starts afresh.
     // Someone in a white top, tan trousers and brown shoes, in front of a blue wall.
     const picture = await page.evaluate(() => {
       const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 600 });
