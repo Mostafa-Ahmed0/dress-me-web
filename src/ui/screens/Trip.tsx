@@ -11,7 +11,7 @@ import { engine } from '../../worker/client';
 import { inApp, shareText } from '../phone';
 import { Icon, InfoCard, Loading, OutfitCard, Photo, PickOutfit, Segmented, TopBar } from '../components';
 import { temperature, titleOf } from '../format';
-import { back, go, toast, type AppData } from '../store';
+import { back, go, toast, type AppData, useUnsavedWork } from '../store';
 import { addDays, daysBetween, localDay, parseDay, toggleWornToday, wornOn } from '../wear';
 import { CitySheet } from './Today';
 
@@ -37,6 +37,7 @@ export function TripScreen({ data }: { data: AppData }) {
   const [picking, setPicking] = useState(false);
   const [choosing, setChoosing] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>({ s: 'idle' });
+  useUnsavedWork(asking && place != null, undefined, true); // what was answered so far
   const packed = new Set(trip?.packed);
   const run = useRef(0);
   const unit = data.profile.temperatureUnit;

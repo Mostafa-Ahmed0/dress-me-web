@@ -6,7 +6,7 @@ import { engine } from '../../worker/client';
 import { Icon, InfoCard, Loading, OutfitCard, PickOutfit, Segmented, Skeleton, TopBar } from '../components';
 import { stillNeeded } from '../format';
 import { pool, rank } from '../rank';
-import { back, go, toast, useAsync, type AppData } from '../store';
+import { back, go, toast, useAsync, useUnsavedWork, type AppData } from '../store';
 import { addDays, localDay, parseDay } from '../wear';
 
 const YEAR = 365;
@@ -51,6 +51,7 @@ export function DayScreen({ data, given }: { data: AppData; given?: string }) {
     back('plan');
   };
   const changed = was != null && (was !== date || name.trim() !== wasCalled);
+  useUnsavedWork(changed || (was == null && name.trim() !== ''), undefined, true);
   const taken = date === was ? null : takenBy(loadWeek(), date);
 
   return (

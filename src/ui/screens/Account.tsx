@@ -17,7 +17,7 @@ import {
 } from '../../sync/account';
 import { Confirm, Icon, Sheet, TopBar } from '../components';
 import { here, inApp } from '../phone';
-import { back, toast } from '../store';
+import { useUnsavedWork, back, toast } from '../store';
 
 const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`;
 const MIN_PASSWORD = 8;
@@ -182,6 +182,7 @@ function SignInCard() {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [google, setGoogle] = useState(false);
+  useUnsavedWork(email !== '' || password !== '' || busy, undefined, true);
 
   useEffect(() => {
     let live = true;

@@ -7,7 +7,7 @@ import { DEVICE_FULL, isFull, saveOutfit } from '../../data/db';
 import { importPhoto } from '../../image/photo';
 import { Chip, EmptyState, FilterRow, Icon, ItemThumb, Loading, Swatch, TopBar } from '../components';
 import { closest, findParts, nextPart, piecesOf, slotsOf, withFound, withPart, type Part } from '../copyLook';
-import { back, go, goInstead, toast, type AppData } from '../store';
+import { useUnsavedWork, back, go, goInstead, toast, type AppData } from '../store';
 import { IMPORT_FAILED, PhotoInputs } from './AddItem';
 import { GarmentPhoto, colourAt } from './ReviewForm';
 
@@ -26,6 +26,8 @@ export function CopyLookScreen({ data, given }: { data: AppData; given?: File })
   const url = photo?.url;
   const items = data.items;
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
+
+  useUnsavedWork(photo != null || opening, undefined, true);
 
   /** Which picture is looked at: an answer about an earlier one is of no use. */
   const turn = useRef(0);

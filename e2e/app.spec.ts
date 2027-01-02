@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const QA = (f: string) => fileURLToPath(new URL(`../test/qa-images/${f}`, import.meta.url));
@@ -1408,6 +1408,51 @@ test.describe.serial('Wardrobe Match on a phone', () => {
     await page.goto('./#/add/shared');
     await expect(page.locator('.snackbar')).toContainText('No picture arrived.');
     await page.goto('./#/wardrobe');
+  });
+
+  test('a new version of the app waits until what one is doing is done', async () => {
+    test.skip(!OFFLINE_APP(), 'needs the service worker');
+    const file = fileURLToPath(new URL('../dist/sw.js', import.meta.url));
+    const fresh = async () => {
+      await page.goto('./#/wardrobe');
+      await page.reload();
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.evaluate(() => void ((window as never as { old: boolean }).old = true));
+    };
+    const old = () => page.evaluate(() => (window as never as { old?: boolean }).old === true);
+    /** As if one had been published, and the app was taken up again. */
+    const publish = async () => {
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => void ((window as never as { sw: unknown }).sw = r!.active)));
+      appendFileSync(file, `\n// ${Date.now()}`);
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r!.update()).then(() => undefined));
+      await page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => r!.waiting != null || r!.active !== (window as never as { sw: unknown }).sw));
+      await page.waitForTimeout(3000);
+    };
+    await fresh();
+    await publish().catch(() => undefined); // the page may be gone before it answers
+    await expect.poll(() => old().catch(() => true)).toBe(false); // nothing is open: at once
+    // A look that is being copied.
+    await fresh();
+    await nav(page, 'Ideas');
+    await page.getByRole('button', { name: 'Copy a look from a picture' }).click();
+    await page.getByTestId('gallery-input').setInputFiles(QA('09_four_pieces.jpg'));
+    await expect(page.getByRole('img', { name: 'The look' })).toBeVisible();
+    await publish();
+    expect(await old()).toBe(true);
+    await expect(page.getByRole('img', { name: 'The look' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect.poll(() => old().catch(() => true), { timeout: 40_000 }).toBe(false); // a while after choosing a photo it waits anyway
+    // A sheet, such as the one for touching up.
+    await fresh();
+    await nav(page, 'Plan');
+    await page.getByRole('button', { name: /^Plan a day further ahead/ }).click();
+    await page.getByRole('button', { name: 'Choose myself' }).click();
+    await publish();
+    expect(await old()).toBe(true);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+    await page.goBack();
+    await expect.poll(() => old().catch(() => true), { timeout: 15_000 }).toBe(false);
   });
 
   test('copies a look from a picture with the own clothes nearest in colour', async () => {

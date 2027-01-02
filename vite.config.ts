@@ -66,7 +66,7 @@ export default defineConfig({
     contentSecurityPolicy(),
     cutoutRuntime(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // nobody is asked: src/main.tsx lets it take over when nothing is in the way
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
